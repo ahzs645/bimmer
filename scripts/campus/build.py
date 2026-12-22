@@ -563,6 +563,26 @@ class Builder:
                 n += 1
         self.report["kerb_steps"] = self.report.get("kerb_steps", 0) + n
 
+    def blocks_way(self, r, c, y, also=None, reach=6):
+        """Would filling this cell part the walkable cells around it?"""
+        w = self.world
+
+        def open_(q):
+            return q != also and w.kind(*q, y) in ("air", "door") and w.kind(*q, y + 1) in ("air", "door") \
+                and w.kind(*q, y - 1) in ("floor", "landing", "keep")
+        side = [(r + a, c + b) for a, b, _ in st.DIRS if open_((r + a, c + b))]
+        if len(side) < 2:
+            return False
+        seen, queue = {side[0]}, [side[0]]
+        while queue:
+            at = queue.pop()
+            for a, b, _ in st.DIRS:
+                n = at[0] + a, at[1] + b
+                if n not in seen and n != (r, c) and max(abs(n[0] - r), abs(n[1] - c)) <= reach and open_(n):
+                    seen.add(n)
+                    queue.append(n)
+        return not all(q in seen for q in side)
+
     def lifts(self):
         """Each lift shaft becomes a ladder shaft with a way off at every stop."""
         w = self.world
@@ -578,8 +598,8 @@ class Builder:
             y0, y1 = at[0][0], at[-1][0]
             cx, cz = np.median([p for _, p in at], axis=0)
             best = None
-            for r in range(int(cz) - 3, int(cz) + 4):
-                for c in range(int(cx) - 3, int(cx) + 4):
+            for r in range(int(cz) - 4, int(cz) + 5):
+                for c in range(int(cx) - 4, int(cx) + 5):
                     if any(w.kind(r, c, y) in ("keep", "landing") or w.held(r, c, y) for y in range(y0 - 1, y1 + 2)):
                         continue
                     offs = []
@@ -597,7 +617,12 @@ class Builder:
                             continue
                         built = sum(w.kind(*q) != "wall" for q in back)
                         cut = sum(w.kind(r, c, y) == "wall" for y in range(y0, y1 + 2))
-                        cost = built + 2 * cut + np.hypot(r + .5 - cz, c + .5 - cx)
+                        if best is not None and built + 2 * cut >= best[0]:
+                            continue
+                        blocked = sum(self.blocks_way(r, c, y, (r - dr, c - dc)) or
+                                      w.kind(r - dr, c - dc, y) == "air" and self.blocks_way(r - dr, c - dc, y, (r, c))
+                                      for y, _ in at)
+                        cost = built + 2 * cut + 100 * blocked + np.hypot(r + .5 - cz, c + .5 - cx)
                         if best is None or cost < best[0]:
                             best = cost, (r, c), face, back, ways
             if best is None:
