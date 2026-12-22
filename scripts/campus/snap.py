@@ -156,8 +156,13 @@ def find_runs(layer, number, shape):
     return layer
 
 
-def solve_axis(runs, scale):
-    """Place all runs of one axis. Returns their lines and how many gaps gave way."""
+def solve_axis(runs, scale, before=None):
+    """Place all runs of one axis. Returns their lines and how many gaps gave way.
+
+    `before` gives the line a run had in the last build (NaN: a new run). Such a
+    run aims for that line instead of its own middle, and leaves it only for a
+    price no alignment pays, so walls the source did not touch stay put.
+    """
     n = len(runs)
     c = np.array([r.centre for r in runs]) - 0.5
     a, b = np.array([r.a for r in runs]), np.array([r.b for r in runs])
@@ -189,9 +194,13 @@ def solve_axis(runs, scale):
             elif d < 0.45 and lap > 0.5:
                 same.append((i, j, 1.0 * min(lap, 10)))
     # x = floor + p + u - v: convex, with breakpoints only at whole numbers.
-    base = np.floor(c)
-    s = (np.abs(base + 1 - c) - np.abs(base - c))
-    w = np.sqrt(size + 0.5)
+    aim, w = c.copy(), np.sqrt(size + 0.5)
+    known = np.zeros(n, bool) if before is None else ~np.isnan(before)
+    if known.any():
+        aim[known] = before[known]
+        w[known] = w[known] * 20
+    base = np.floor(aim)
+    s = (np.abs(base + 1 - aim) - np.abs(base - aim))
     ng, ns = len(gap), len(same)
     gi, gj, gk, gl = (np.array(v) for v in zip(*gap))
     si, sj, sw = (np.array(v) for v in zip(*same))
@@ -219,7 +228,7 @@ def solve_axis(runs, scale):
     if np.abs(x - line).max() > 1e-4:
         raise RuntimeError("wall lines did not come out whole")
     broke = line[gj] - line[gi] < gk
-    return line, dict(walls=n, gaps=ng, aligned=ns, squeezed=int(broke.sum()),
+    return line, dict(walls=n, new_walls=int((~known).sum()), rerouted=int((line != aim)[known].sum()), gaps=ng, aligned=ns, squeezed=int(broke.sum()),
                       moved=np.abs(line - c), max_moved=float(np.abs(line - c).max()))
 
 
@@ -265,13 +274,14 @@ def wall_cells(layer, shape):
     return out
 
 
-def snap(layers, shape, scale=1.0):
+def snap(layers, shape, scale=1.0, before=None):
     with ProcessPoolExecutor() as pool:
         layers[:] = pool.map(find_runs, layers, range(len(layers)), [shape] * len(layers))
     report = {}
     for axis, name in enumerate("xz"):
         runs = [r for layer in layers for r in layer.runs if r.axis == axis]
-        line, report[name] = solve_axis(runs, scale)
+        old = None if before is None else before.lines(runs, ["-".join(l.key) for l in layers])
+        line, report[name] = solve_axis(runs, scale, old)
         for r, v in zip(runs, line):
             r.line = int(v)
     for layer in layers:

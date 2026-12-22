@@ -13,7 +13,7 @@ PY    := .venv/bin/python
 WORLD ?= out/unbc_1m
 MCWEB_WORLD ?= $(WORLD)
 
-.PHONY: campus campus-check campus-facilities campus-world help setup parser-setup parser-check contract rectify-preview \
+.PHONY: campus campus-check campus-facilities campus-world campus-rest campus-update campus-keep campus-load help setup parser-setup parser-check contract rectify-preview \
         fixture fixture-recovery walk inspect confirm selftest rectify-plan p1 p05 all voxels rvt \
         viewer mcweb blockcraft blockcraft-static blockcraft-stop clean
 
@@ -38,6 +38,9 @@ help:
 	@echo "  make campus-facilities the Sport Centre and the Forestry Laboratory, same way"
 	@echo "  make campus-check      walk and audit the build that is already there"
 	@echo "  make campus-world      Minecraft world save (.zip) of the build"
+	@echo "  make campus-keep       SAVE=world.zip -> keep what was built in the game"
+	@echo "  make campus-update     newest PGMaps, and everything kept put back on it"
+	@echo "  make campus-load       [PIECES=\"07 04/2\"] schematics from the stored pieces, no build"
 	@echo ""
 	@echo "Checking a build by walking it (no model, no client, no network):"
 	@echo "  make fixture           build a small IFC test building with an off-grid wing"
@@ -136,22 +139,49 @@ selftest:
 
 # PGMaps floor plans -> straightened -> snapped to blocks -> every stair walked
 # with real Minecraft physics. CAMPUS.md explains the stages.
-PGMAPS ?= ../PGMaps
+PGMAPS ?= campus/source
 CAMPUS ?= out/campus
 SCALE  ?= 1.0
+# Where this world's layout, edits and pieces are kept. Another scale is another world.
+KEEP   ?= $(if $(filter 1 1.0,$(SCALE)),campus/main,$(CAMPUS)/keep)
 campus:
 	$(PY) scripts/campus/source.py "$(PGMAPS)" $(CAMPUS)/plan.pkl
-	$(PY) scripts/campus/build.py $(CAMPUS)/plan.pkl $(CAMPUS) --scale $(SCALE)
-	$(PY) scripts/campus/picture.py $(CAMPUS)
-	$(MAKE) campus-check CAMPUS=$(CAMPUS)
+	$(MAKE) campus-rest
 
 campus-facilities:
 	for code in 14 11; do \
 	  $(PY) scripts/campus/facility.py "$(PGMAPS)" $$code out/campus-$$code/plan.pkl && \
-	  $(PY) scripts/campus/build.py out/campus-$$code/plan.pkl out/campus-$$code --scale $(SCALE) && \
-	  $(PY) scripts/campus/picture.py out/campus-$$code && \
-	  $(MAKE) campus-check CAMPUS=out/campus-$$code || exit 1; \
+	  $(MAKE) campus-rest CAMPUS=out/campus-$$code KEEP=campus/$$code || exit 1; \
 	done
+
+# The same steps for every world: build on the remembered layout, put the edits
+# back, check it on foot, and only then write the pieces.
+campus-rest:
+	$(PY) scripts/campus/build.py $(CAMPUS)/plan.pkl $(CAMPUS) --scale $(SCALE) --layout $(KEEP)/layout
+	$(PY) scripts/campus/edits.py apply $(CAMPUS) $(KEEP)
+	$(PY) scripts/campus/picture.py $(CAMPUS)
+	$(MAKE) campus-check CAMPUS=$(CAMPUS)
+	$(PY) scripts/campus/pieces.py split $(CAMPUS) $(KEEP)
+
+# Newest PGMaps -> campus/source, then everything again on top of it.
+campus-update:
+	$(PY) scripts/campus/fetch.py $(FROM) $(if $(REF),--ref $(REF))
+	$(MAKE) campus PGMAPS=campus/source
+	$(MAKE) campus-facilities PGMAPS=campus/source
+
+# Keep what was built in the game: make campus-keep SAVE=my_world.zip
+campus-keep:
+	@test -n "$(SAVE)" || { echo "usage: make campus-keep SAVE=world.zip (or a world folder, .schem, .litematic)"; exit 2; }
+	$(PY) scripts/campus/edits.py capture $(CAMPUS) $(KEEP) "$(SAVE)"
+	$(MAKE) campus-check CAMPUS=$(CAMPUS)
+	$(PY) scripts/campus/pieces.py split $(CAMPUS) $(KEEP)
+
+# Straight from the pieces in the repository, nothing built. All, or PIECES="07 04/2".
+campus-load:
+	$(PY) scripts/campus/pieces.py join $(KEEP) out/campus-load/blocks.csv $(PIECES)
+	$(PY) scripts/blocks_to_minecraft.py out/campus-load/blocks.csv out/campus-load/campus.schem --format schem > /dev/null
+	$(PY) scripts/blocks_to_minecraft.py out/campus-load/blocks.csv out/campus-load/campus.litematic --format litematic > /dev/null
+	@ls out/campus-load/campus.schem out/campus-load/campus.litematic
 
 campus-check:
 	[ -d walker/node_modules ] || npm ci --prefix walker
@@ -161,8 +191,10 @@ campus-check:
 	node walker/walk_stairs.mjs $(CAMPUS) --tour $(CAMPUS)/tours.json > $(CAMPUS)/tours.txt || { cat $(CAMPUS)/tours.txt; exit 1; }
 	@tail -1 $(CAMPUS)/tours.txt
 
+# The world's name says which build it is, so campus-keep can tell.
 campus-world:
-	renderers/mcweb/run.sh all $(CAMPUS)/blocks.csv $(CAMPUS)/world
+	WORLD_NAME="UNBC campus build $$($(PY) scripts/campus/edits.py stamp $(CAMPUS))" \
+	  renderers/mcweb/run.sh all $(CAMPUS)/blocks.csv $(CAMPUS)/world
 
 # The same wing transforms, drawn by the PARSER's floor viewer instead of by
 # the stick diagram here: real wall poche, door swings, stair arrows. Reads the

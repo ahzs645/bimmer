@@ -1,0 +1,3 @@
+campus/source/** -text linguist-vendored
+campus/*/world/** linguist-generated
+campus/*/layout/** linguist-generated

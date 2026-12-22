@@ -31,6 +31,8 @@ import scipy.sparse.linalg as spla
 import shapely as sh
 from scipy import ndimage
 
+from layout import grain
+
 STEP = 1.5      # lattice pitch, metres
 MARGIN = 45.0   # open ground carried along around the buildings
 
@@ -117,8 +119,13 @@ class Map:
         return du[0] * dv[1] - du[1] * dv[0], np.hypot(*du), np.hypot(*dv)
 
 
-def straighten(plan, scale=1.0, reach=5.0, weights=(1.0, 0.03, 0.002), passes=14):
-    """Solve the straightening map. `scale` is blocks per metre."""
+def straighten(plan, scale=1.0, reach=5.0, weights=(1.0, 0.03, 0.002), passes=14, before=None):
+    """Solve the straightening map. `scale` is blocks per metre.
+
+    `before` is the layout of the last build (layout.py). If the campus still
+    stands on the ground it covers, its map is used as it is. If the campus has
+    grown, the map is solved again with every old place held where it was.
+    """
     seg = wall_segments(plan)
     families = axis_families(seg)
     base = float(fold(families[0][0]))     # the smallest turn, so north stays up
@@ -131,6 +138,18 @@ def straighten(plan, scale=1.0, reach=5.0, weights=(1.0, 0.03, 0.002), passes=14
     gx, gz = x0 + np.arange(nx) * STEP, z0 + np.arange(nz) * STEP
     cx, cz = np.meshgrid(gx[:-1] + STEP / 2, gz[:-1] + STEP / 2)
     inside = sh.contains_xy(footprint, cx, cz)
+    if before is not None and before.map.scale != scale:
+        before = None
+    if before is not None:
+        m = before.map
+        j = np.floor((cx - m.x0) / STEP).astype(int)
+        i = np.floor((cz - m.z0) / STEP).astype(int)
+        on = (i >= 0) & (j >= 0) & (i < m.inside.shape[0]) & (j < m.inside.shape[1])
+        stood = np.zeros_like(inside)
+        stood[on] = m.inside[i[on], j[on]]
+        if (inside & ~stood).sum() * STEP ** 2 < 150 and on[inside].all():
+            m.kept = "all"
+            return m
 
     # Which axis system is each place on? Votes of nearby walls, by length.
     votes = []
@@ -179,6 +198,16 @@ def straighten(plan, scale=1.0, reach=5.0, weights=(1.0, 0.03, 0.002), passes=14
         rx.append(((dx * cos - dz * sin) * STEP).ravel())
         rz.append(((dx * sin + dz * cos) * STEP).ravel())
     a, b, rx, rz = map(np.concatenate, (rows_a, rows_b, rx, rz))
+    hold = np.zeros(nz * nx)
+    was = np.zeros((nz * nx, 2))
+    if before is not None:
+        corner = np.zeros((nz, nx), bool)
+        for di in (0, 1):
+            for dj in (0, 1):
+                corner[di:nz - 1 + di, dj:nx - 1 + dj] |= stood & inside
+        gxx, gzz = np.meshgrid(gx, gz)
+        hold[corner.ravel()] = 1e3
+        was[corner.ravel()] = before.map.forward(np.c_[gxx[corner], gzz[corner]]) / scale
     n = len(a)
     # Where the solution folds or squeezes a cell flat, stiffen it and re-solve:
     # the strain spreads along the seam instead of closing a corridor.
@@ -187,9 +216,9 @@ def straighten(plan, scale=1.0, reach=5.0, weights=(1.0, 0.03, 0.002), passes=14
         rw = np.tile(np.sqrt(w * stiff).ravel(), 4)
         D = sp.csr_matrix((np.r_[-rw, rw], (np.r_[np.arange(n), np.arange(n)], np.r_[a, b])),
                           (n, nz * nx))
-        solve = spla.factorized((D.T @ D + 1e-9 * sp.eye(nz * nx)).tocsc())
-        X = solve(D.T @ (rw * rx)).reshape(nz, nx) * scale
-        Z = solve(D.T @ (rw * rz)).reshape(nz, nx) * scale
+        solve = spla.factorized((D.T @ D + sp.diags(1e-9 + hold)).tocsc())
+        X = solve(D.T @ (rw * rx) + hold * was[:, 0]).reshape(nz, nx) * scale
+        Z = solve(D.T @ (rw * rz) + hold * was[:, 1]).reshape(nz, nx) * scale
         area, su, sv = Map(x0, z0, STEP, X, Z, angle, inside).stretch()
         tight = np.minimum(np.minimum(su, sv), area / scale) / scale
         bad = tight < np.where(inside, 0.6, 0.15)
@@ -197,9 +226,16 @@ def straighten(plan, scale=1.0, reach=5.0, weights=(1.0, 0.03, 0.002), passes=14
             break
         grow = ndimage.maximum_filter(np.where(bad, 1 + 2 * np.clip(0.8 - tight, 0, 1.5), 1), 3)
         stiff = np.minimum(stiff * grow, 1 / w)
-    X -= X.min(); Z -= Z.min()
+    if before is None:
+        X -= X.min(); Z -= Z.min()
+    else:                                  # only whole blocks, or every wall rounds anew
+        dx, dz = -np.floor(X.min()), -np.floor(Z.min())
+        X += dx; Z += dz
+        before.shift(dx, dz)
+    X, Z = grain(X), grain(Z)
     m = Map(x0, z0, STEP, X, Z, angle, inside)
     m.families, m.turn, m.label, m.seam, m.scale = families, turn, label, seam, scale
+    m.kept = "none" if before is None else "old ground"
     return m
 
 
@@ -248,7 +284,7 @@ def drop_islands(label, inside, least):
     return label
 
 
-def levels(plan, storey_blocks=4):
+def levels(plan, storey_blocks=4, extra=True):
     """Slab height (mm) -> the block level a player's feet are at.
 
     Storeys are 3 m apart in the source and a storey needs 4 blocks (one of
@@ -260,10 +296,13 @@ def levels(plan, storey_blocks=4):
         return {h: i * k for h, i in plan["table"].items()}
     table = {-2200: -k - 1, -1000: -1, 0: 0, 1000: 1, 3000: 3,
              4400: 1 + k, 7400: 1 + 2 * k, 9100: 1 + 2 * k + 2, 10400: 1 + 3 * k, 13400: 1 + 4 * k}
-    found = sorted({h for s in plan["storeys"].values() for h in s["levels"]})
-    missing = [h for h in found if h not in table]
-    if missing:
-        raise ValueError(f"No block level for slabs at {missing} mm")
+    # A level the source has added since takes the nearest whole block between
+    # its neighbours. Last in the table, so the main levels keep their names.
+    if not extra:                          # for height_curve: a small new level must not bend the ground
+        return table
+    curve = height_curve(table)
+    for h in sorted({h for s in plan["storeys"].values() for h in s["levels"]} - set(table)):
+        table[h] = int(round(float(curve(h))))
     return table
 
 

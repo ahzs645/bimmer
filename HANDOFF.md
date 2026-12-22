@@ -27,6 +27,8 @@ renderers, and docs.
 IFC. It straightens the whole plan with one continuous map (no torn seams), and
 every stair is walked with real physics. Read [CAMPUS.md](CAMPUS.md) first.
 It shares `blocks.csv`, the exporters and the audits with everything below.
+Its inputs, layout memory, hand-made edits and finished pieces are in `campus/`,
+and `make campus-update` moves it to the newest PGMaps.
 
 ## Where the IFC comes from
 

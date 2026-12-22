@@ -1,0 +1,6 @@
+{"blocks": [
+  [0, 0, 0, "minecraft:spruce_slab[type=top]"],
+  [1, 0, 0, "minecraft:spruce_slab[type=top]"],
+  [0, 1, 0, "minecraft:flower_pot"],
+  [0, 0, 1, "minecraft:oak_stairs[facing=south,half=bottom,shape=straight]"]
+]}

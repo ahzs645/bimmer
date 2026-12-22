@@ -40,9 +40,13 @@ No model at all? The campus can also be compiled from the
 grid, with every stair walked by real Minecraft physics:
 
 ```sh
-git clone https://github.com/ahzs645/PGMaps ../PGMaps
-make campus         # -> out/campus; see CAMPUS.md
+make campus-load    # ready-made schematics from the pieces in campus/
+make campus         # or build it -> out/campus
+make campus-keep SAVE=world.zip   # keep what you built in the game
+make campus-update  # newest map, with your work put back on it
 ```
+
+See [CAMPUS.md](CAMPUS.md).
 
 That's it. See **[PIPELINE.md](PIPELINE.md)** for how it works, the block-mapping
 table, functional doors, per-stage reference, and Minecraft import instructions.
@@ -67,6 +71,7 @@ table, functional doors, per-stage reference, and Minecraft import instructions.
 | `scripts/inspect_interior.py` | sweep the whole interior: where it is cut off, where the envelope leaks, whether stairs bend |
 | `scripts/make_fixture_building.py` | a small IFC test building with an off-grid wing, so the pipeline is testable without the 67 MB model |
 | `scripts/campus/` | **floor plans → campus**: straighten, snap to blocks, re-plan every stair, prove it walks ([CAMPUS.md](CAMPUS.md)) |
+| `campus/` | the campus itself: pinned map source, wall layout, hand-made edits, and the world in pieces per building and storey |
 | `walker/` | walks stairs and routes with Minecraft's own movement physics, up and down, without jumping |
 | `renderers/mcweb/` | export the building to a Java world save for the **minecraft-web-client** renderer (real doors/stairs/slabs/fences) |
 | `Makefile` | `setup` / `p1` / `p05` / `all` / `viewer` / `clean` |

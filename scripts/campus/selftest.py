@@ -20,6 +20,9 @@ from shapely import affinity
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import build  # noqa: E402
+import edits  # noqa: E402
+import layout  # noqa: E402
+import pieces  # noqa: E402
 import stairs as st  # noqa: E402
 
 RISE = 4000
@@ -39,7 +42,8 @@ def treads(place, lo, n):
     return [(lo + int(round((i + 1) * RISE / n)), place(i)) for i in range(n)]
 
 
-def make_plan():
+def make_plan(moved=0.0, renumber=()):
+    """`moved` shifts the wall between rooms 1 and 2 of the straight wing east."""
     n = 26
     straight = treads(lambda i: sh.box(3 + i * .28, 1, 3.3 + i * .28, 2.6), 0, n)
 
@@ -63,13 +67,15 @@ def make_plan():
         floor = sh.union_all([a, b])
         if k:
             floor = floor.difference(sh.union_all(wells))
-        rooms = {f"A{k}{i}": sh.box(4 * i + .2, 7.2, 4 * i + 4, 11.8) for i in range(4)}
+        at = [0, 4, 8 + moved, 12, 16]
+        rooms = {f"A{k}{i}": sh.box(at[i] + .2, 7.2, at[i + 1], 11.8) for i in range(4)}
         rooms |= {f"B{k}{i}": turned(sh.box(4 * i + 4.2, 6.2, 4 * i + 8, 9.8)) for i in range(3)}
         walls = [ring(0, 0, 26, 12), turned(ring(0, 0, 20, 10)), sh.box(0, 7, 16, 7.2), turned(sh.box(4, 6, 20, 6.2))]
-        walls += [sh.box(4 * i, 7, 4 * i + .2, 12) for i in range(1, 5)]
+        walls += [sh.box(x, 7, x + .2, 12) for x in at[1:]]
         walls += [turned(sh.box(4 * i, 6, 4 * i + .2, 10)) for i in range(1, 5)]
         doors = [(base, sh.box(4 * i + 1.5, 7, 4 * i + 2.5, 7.2), "door") for i in range(4)]
         doors += [(base, turned(sh.box(4 * i + 5.5, 6, 4 * i + 6.5, 6.2)), "door") for i in range(2)]   # B?2 has none
+        rooms = {dict(renumber).get(name, name): p for name, p in rooms.items()}
         link = sh.box(24, 3.0, 30, 5.4)
         body = sh.union_all(walls).difference(link).difference(sh.union_all([d for _, d, _ in doors]))
         if not k:
@@ -99,6 +105,70 @@ def make_plan():
     gx, gz = np.meshgrid(np.arange(-30, 80, 2.0), np.arange(-30, 50, 2.0))
     return dict(storeys=storeys, graph=graph, lifts={}, entrances=[], bases={"1": 0, "2": RISE},
                 table={0: 0, RISE: 1}, ground=np.c_[gx.ravel(), gz.ravel(), np.zeros(gx.size)])
+
+
+def make(plan, out, keep):
+    before = layout.Layout.load(keep / "layout")
+    b = build.Builder(plan, before=before)
+    layout.Layout.of(b.map, b.layers).save(keep / "layout")
+    b.lay_out()
+    b.build(out)
+    return b
+
+
+def edits_survive(tmp):
+    """Build in the game, change the source, and look where everything went."""
+    keep, one, two = tmp / "kept" / "main", tmp / "one", tmp / "two"
+    (tmp / "kept" / "things").mkdir(parents=True)
+    (tmp / "kept" / "things" / "desk.json").write_text(json.dumps(dict(blocks=[
+        [0, 0, 0, "minecraft:oak_stairs[facing=north,half=bottom]"], [1, 0, 0, "minecraft:bookshelf"]])))
+    (keep / "edits").mkdir(parents=True)
+    (keep / "edits" / "desks.json").write_text(json.dumps(dict(things=[
+        dict(thing="desk", room="A03", storey="1", corner="nw", at=[1, 0, 1], turn=90)])))
+    make(make_plan(), one, keep)
+    edits.apply(one, keep)
+    good = check(pieces.split(one, keep) and pieces.join(keep) == pieces.read_blocks(one / "blocks.csv"),
+                 "the pieces put together are the build, block for block")
+
+    def room(out, name):
+        x0, y, z0, x1, _, z1 = edits.Place(out, keep).rooms[name, "1"]
+        return x0, y, z0, x1, z1
+    x0, y, z0, x1, z1 = room(one, "A01")
+    world = pieces.read_blocks(one / "blocks.csv")
+    gold, wool, east = "minecraft:gold_block", "minecraft:red_wool", "minecraft:oak_stairs[facing=east,half=bottom]"
+    good &= check(world.get((room(one, "A03")[0] + 1, y, room(one, "A03")[2] + 1)) == east, "a thing from the library, turned")
+    fx, _, fz, *_ = room(one, "A00")
+    bx, _, bz, *_ = room(one, "B00")
+    ax, _, az, *_ = room(one, "A02")
+    stair = json.loads((one / "stairs.json").read_text())["stairs"][0]["path"][1]
+    played = dict(world)
+    played |= {(x0, y, z0): gold, (x1, y, z1): wool, (fx, y, fz): gold, (bx, y, bz): wool, (ax, y, az + 2): gold,
+               (stair[0], stair[1] + 1, stair[2]): "minecraft:stone"}
+    played = {(x + 100, y + 7, z - 40): b.replace("open=false", "open=true") for (x, y, z), b in played.items()}
+    pieces.write_blocks(tmp / "played.csv", played)
+    edits.capture(one, keep, tmp / "played.csv")
+    first = (keep / "edits" / edits.CAPTURED).read_text()
+    good &= check(len(json.loads(first)["things"]) == 6, "six things found in a world standing somewhere else")
+    edits.capture(one, keep, tmp / "played.csv")
+    good &= check(first == (keep / "edits" / edits.CAPTURED).read_text(), "keeping the same world twice changes nothing")
+    rows = json.loads((one / "edits.json").read_text())
+    good &= check(sum(r["left"] for r in rows) == 1 and any("stair" in w for r in rows for w in r["why"]),
+                  "a block on a stair is kept in the file and out of the world")
+
+    make(make_plan(), two, keep)
+    good &= check((two / "base.csv").read_bytes() == (one / "base.csv").read_bytes(), "the same source gives the same blocks")
+    b = make(make_plan(moved=1.0, renumber=[("B00", "B09")]), two, keep)
+    good &= check(sum(r["rerouted"] for r in b.report["snap"].values()) == 0, "no other wall moved when one did")
+    rows = edits.apply(two, keep)
+    now = pieces.read_blocks(two / "blocks.csv")
+    X0, _, Z0, X1, Z1 = room(two, "A01")
+    good &= check((X0, Z0, Z1, X1) == (x0, z0, z1, x1 + 1), "the room grew by the block its wall moved")
+    good &= check(now.get((X0, y, Z0)) == gold and now.get((X1, y, Z1)) == wool,
+                  "what stood by the moved wall went with it, the rest stayed")
+    good &= check(now.get((fx, y, fz)) == gold and now.get((bx, y, bz)) == wool, "a renumbered room keeps its things")
+    good &= check(any("no longer on floor" in w for r in rows for w in r["why"]), "and is reported")
+    code, _ = audit(two)
+    return good & check(code == 0, "every stair and room is still reached with the edits in")
 
 
 def check(ok, what):
@@ -131,6 +201,8 @@ def ladder_works():
 
 def main():
     good = check(ladder_works(), "a shaft too tight for stairs gets a ladder")
+    with tempfile.TemporaryDirectory() as tmp:
+        good &= edits_survive(Path(tmp))
     with tempfile.TemporaryDirectory() as tmp:
         out = Path(tmp)
         b = build.Builder(make_plan())

@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import collections
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -25,12 +26,19 @@ DIRS = {"north": (0, -1), "south": (0, 1), "east": (1, 0), "west": (-1, 0)}
 AIR, SOLID, SLAB, DOOR, LADDER, STAIR, RAIL = 0, 1, 2, 3, 4, 5, 6
 
 
+# Blocks a player walks through (or over: a carpet is a sixteenth high).
+OPEN = re.compile(r":(air|cave_air|light|snow|cobweb|vine|fern|grass|short_grass|tall_grass|dandelion|poppy|allium|"
+                  r"cornflower|.*(lantern|torch|carpet|sign|banner|button|lever|pressure_plate|rail|tulip|orchid|daisy|"
+                  r"bluet|sapling|_mushroom|tripwire|redstone_wire))$")
+
+
 def kind_of(name):
     """What a block state does to a walker, and which way a stair faces."""
     body = name.split("[")[0]
     kind = (DOOR if body.endswith("_door") else LADDER if body.endswith("ladder") else
             STAIR if body.endswith("_stairs") else SLAB if "type=bottom" in name else
-            RAIL if body.endswith("_bars") else AIR if body.endswith("lantern") else SOLID)
+            RAIL if body.endswith(("_bars", "_fence", "_wall", "_pane", "fence_gate")) else
+            AIR if OPEN.search(body) else SOLID)
     return kind, 1 + list(DIRS).index(name.split("facing=")[1].split(",")[0].rstrip("]")) if kind == STAIR else 0
 
 

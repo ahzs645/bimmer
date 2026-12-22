@@ -1,0 +1,5 @@
+{"blocks": [
+  [0, 0, 0, "minecraft:oak_stairs[facing=north,half=bottom,shape=straight]"],
+  [1, 0, 0, "minecraft:oak_stairs[facing=north,half=bottom,shape=straight]"],
+  [2, 0, 0, "minecraft:oak_stairs[facing=north,half=bottom,shape=straight]"]
+]}

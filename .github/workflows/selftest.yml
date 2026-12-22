@@ -89,6 +89,25 @@ jobs:
       - name: make selftest
         run: make selftest PY=python
 
+  # The real campus, from the map files pinned in campus/source: edits applied,
+  # every stair walked. Needs nothing from outside the repository but packages.
+  campus:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: pip install numpy scipy shapely pillow networkx litemapy nbtlib mcschematic
+      - run: npm ci --prefix walker --no-audit --no-fund
+      - run: make campus PY=python
+      - run: make campus-facilities PY=python
+      - run: make campus-load PY=python PIECES="07 04/2"
+
   fixture:
     name: fixture building end to end
     runs-on: ubuntu-latest

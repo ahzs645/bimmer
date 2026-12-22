@@ -57,7 +57,7 @@ case "$cmd" in
     csv="${1:?usage: run.sh all <blocks.csv> [world-dir]}"
     world="${2:-$here/world}"
     ensure_deps
-    node "$here/export_anvil.js" "$csv" --out "$world"
+    node "$here/export_anvil.js" "$csv" --out "$world" --name "${WORLD_NAME:-bimmer}"
     node "$here/verify_save.js" "$world"
     "$here/run.sh" pack "$world"
     ;;

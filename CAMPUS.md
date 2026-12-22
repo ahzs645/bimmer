@@ -6,12 +6,17 @@ its directions run on. This compiler turns those plans into Minecraft blocks.
 It needs no IFC, no RVT and no Revit.
 
 ```sh
-git clone https://github.com/ahzs645/PGMaps ../PGMaps
-make campus             # -> out/campus, then walks every stair
+make campus-load        # schematics from the stored pieces, nothing to build
+make campus             # build it: -> out/campus, then walks every stair
 make campus-facilities  # the Sport Centre (14) and the Forestry Laboratory (11)
 make campus-world       # a world save to open in Minecraft
-make campus SCALE=1.25 CAMPUS=out/campus-1.25     # roomier
+make campus-keep SAVE=world.zip     # keep what you built in the game
+make campus-update      # newest PGMaps, with everything you kept put back
+make campus SCALE=1.25 CAMPUS=out/campus-1.25     # roomier, a world of its own
 ```
+
+Everything the build needs is in this repository. See
+[Updating the map without losing your work](#updating-the-map-without-losing-your-work).
 
 The campus is drawn on three axis systems, up to 58 degrees apart. Voxelising
 that directly gives saw-tooth walls. So nothing is voxelised here: the plan is
@@ -91,7 +96,84 @@ Every stair PGMaps names (87 stops in the three buildings) has a built flight.
 The campus also passes at 1.25 blocks per metre with no change.
 
 `selftest.py` runs it all on a made-up building with a wing at 30 degrees. It
-also takes a step out of each stair and checks that the audit notices.
+also takes a step out of each stair and checks that the audit notices, and it
+builds in that world, moves a wall in its source, renumbers a room, and checks
+where everything went.
+
+## Updating the map without losing your work
+
+Three things are kept apart in [`campus/`](campus/), so that each can change
+without the others:
+
+| Folder | What it is | Who writes it |
+|---|---|---|
+| `campus/source/` | The 20 PGMaps files the build reads, with the commit they came from | `make campus-update` |
+| `campus/main/layout/` | Where every wall went last time | the build |
+| `campus/main/edits/` | **What people added.** | you, or `make campus-keep` |
+| `campus/main/world/` | The finished campus in pieces: one file per building and storey | the build |
+| `campus/things/` | Small things to place again and again: desk, table, shelf, bench, plant | you |
+
+`campus/14/` and `campus/11/` are the same for the two detached buildings.
+
+### Build in the game, then keep it
+
+1. `make campus && make campus-world`, and open `out/campus/world.zip`.
+2. Build. Furniture, signs, repainted walls, holes, trees outside.
+3. `make campus-keep SAVE=your_world.zip`
+
+The save is compared with the build, and every difference becomes a *thing* in
+`edits/in-game.json`. Doors left open and other changes the game makes by itself
+are ignored. A `.schem` or `.litematic` of part of the campus works too, if a
+few stairs are in it to tell where it belongs.
+
+**Keep first, update second.** A world remembers which build it was exported
+from, and `campus-keep` refuses one from another build. Otherwise every change
+in the map would look like something you built.
+
+### Or write it down
+
+```json
+{"things": [
+  {"thing": "desk", "room": "07-212", "storey": "1", "corner": "nw", "at": [1, 0, 1], "turn": 90}
+]}
+```
+
+Put that in any file in `edits/`. `campus/main/world/rooms.csv` lists the rooms.
+`at` counts blocks east, up and south from that corner of the room. A new thing
+for the library is one small file in `campus/things/`.
+
+### What happens on an update
+
+A thing is tied to its room and the nearest corner, not to coordinates. If a
+wall moves, what stood by it moves along. Outdoors a thing is tied to the ground.
+Then each block is merged: it goes in only if the map still has there what it had
+when you placed it.
+
+What does not fit is **reported and stays in the file**, never thrown away: a
+wall now stands there, the room is gone, or the block would block a stair. After
+that every stair is walked again, and the pieces are only written if that passes.
+
+The layout's memory is what makes this work. Without it, one new room in PGMaps
+nudged 378 of 1,206 rooms by a block. On the update of 22 December 2026:
+
+| | Without memory | With it |
+|---|---|---|
+| Blocks that changed | 25,629 | 179 |
+| Pieces that changed | nearly all | 10 of 65 |
+
+Adding all of building 10 to a campus without it moved 5 of 6,292 older walls.
+To have the campus laid out afresh, delete `campus/main/layout`. Things indoors
+follow their rooms even then.
+
+### Limits
+
+* A room is known by its number and floor. If it is renumbered, its things are
+  placed by position and reported.
+* Only blocks are kept: not what is in a chest, written on a sign, or standing
+  around as an entity (paintings, item frames, armour stands).
+* A thing keeps its size. If its room becomes too small, it is reported.
+* A new storey, or a new kind of drawing in PGMaps, needs work in `source.py`.
+  A new floor height does not.
 
 ## What it costs
 
@@ -116,4 +198,4 @@ also takes a step out of each stair and checks that the audit notices.
 * Lift ladders are for climbing. Routes that step on and off them mid-way are
   not covered by the no-jump guarantee.
 
-`out/` is not committed.
+`out/` is not committed. `campus/` is.

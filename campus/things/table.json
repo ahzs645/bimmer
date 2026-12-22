@@ -1,0 +1,8 @@
+{"blocks": [
+  [0, 0, 0, "minecraft:birch_slab[type=top]"],
+  [1, 0, 0, "minecraft:birch_slab[type=top]"],
+  [2, 0, 0, "minecraft:birch_slab[type=top]"],
+  [0, 0, 1, "minecraft:birch_slab[type=top]"],
+  [1, 0, 1, "minecraft:birch_slab[type=top]"],
+  [2, 0, 1, "minecraft:birch_slab[type=top]"]
+]}

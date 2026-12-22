@@ -13,6 +13,7 @@ import collections
 import csv
 import json
 import pickle
+import shutil
 import sys
 import time
 from pathlib import Path
@@ -24,6 +25,7 @@ from scipy import ndimage
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import audit  # noqa: E402
 import correct  # noqa: E402
+import layout  # noqa: E402
 import snap  # noqa: E402
 import stairs as st  # noqa: E402
 
@@ -39,6 +41,9 @@ LANDING = "minecraft:stone_bricks"
 GLASS = "minecraft:glass"
 ROOF, GLASS_ROOF = "minecraft:smooth_stone", "minecraft:light_blue_stained_glass"
 LAMP = "minecraft:lantern[hanging=true,waterlogged=false]"
+
+
+ROOM = 24       # empty blocks kept on every side
 
 
 class World:
@@ -152,19 +157,21 @@ def make_layers(plan, m):
 
 
 class Builder:
-    def __init__(self, plan, scale=1.0, storey=4):
+    def __init__(self, plan, scale=1.0, storey=4, before=None):
         self.plan, self.scale, self.H = plan, scale, storey
         self.report = dict(scale=scale, storey_blocks=storey)
-        self.map = correct.straighten(plan, scale)
+        self.map = correct.straighten(plan, scale, before=before)
+        if before is not None and before.map.scale != scale:
+            before = None
         self.shape = int(self.map.Z.max()) + 2, int(self.map.X.max()) + 2
         self.table = correct.levels(plan, storey)
-        self.curve = correct.height_curve(self.table)
+        self.curve = correct.height_curve(correct.levels(plan, storey, extra=False))
         self.layers = make_layers(plan, self.map)
-        rep = snap.snap(self.layers, self.shape, scale)
+        rep = snap.snap(self.layers, self.shape, scale, before)
         for r in rep.values():
             mv = r.pop("moved")
             r["moved_median"], r["moved_p99"] = (round(float(np.percentile(mv, q)), 2) for q in (50, 99))
-        self.report["snap"] = rep
+        self.report["snap"], self.report["map_kept"] = rep, self.map.kept
         self.world = World(self.shape, min(self.table.values()) - 9, max(self.table.values()) + 8)
 
     def read_ground(self):
@@ -1040,7 +1047,8 @@ class Builder:
     def save(self, out):
         w = self.world
         ys, rs, cs = np.nonzero(w.block)
-        base = np.array([cs.min(), ys.min(), rs.min()])
+        # Room around the campus for things built just outside it.
+        base = np.array([cs.min() - ROOM, ys.min(), rs.min() - ROOM])
         self.origin = base
         names = np.array(w.names, object)[w.block[ys, rs, cs]]
         out.mkdir(parents=True, exist_ok=True)
@@ -1049,13 +1057,19 @@ class Builder:
             quoted = {n: f'"{n}"' if "," in n else n for n in w.names}
             fh.writelines(f"{x},{y},{z},{quoted[n]}\n" for x, y, z, n in
                           zip(cs - base[0], ys - base[1], rs - base[2], names))
+        # The map alone. edits.py puts what people added on top of it.
+        shutil.copyfile(out / "blocks.csv", out / "base.csv")
+
         def feet(p):
             return [int(p[1] - base[0]), int(p[2] - w.y0 - base[1]), int(p[0] - base[2])]
         rows = [dict(id=f.id, option=f.option, low_mm=f.low, high_mm=f.high,
                      rise=self.top(f) - self.table[f.low], source_treads=len(f.treads),
                      blocks=len(f.steps), path=[feet(p) for p in f.path]) for f in self.flights]
         rows += [dict(id=k, option="lift", path=[feet(q) for q in p]) for k, p in self.lift_paths]
-        (out / "places.json").write_text(json.dumps(self.places(feet)))
+        places = self.places(feet)
+        places["origin"] = [int(v) for v in base]
+        places["levels"] = {str(h): int(y - w.y0 - base[1]) for h, y in self.table.items()}
+        (out / "places.json").write_text(json.dumps(places))
         (out / "stairs.json").write_text(json.dumps(dict(stairs=[r for r in rows if r["option"]],
                                                          unsolved=[r for r in rows if not r["option"]]), indent=0))
         label = {-2200: "B", -1000: "1-low", 0: "1", 1000: "1-high", 3000: "2-gallery", 4400: "2", 7400: "3",
@@ -1074,6 +1088,7 @@ def main():
     ap.add_argument("out", type=Path)
     ap.add_argument("--scale", type=float, default=1.0, help="blocks per metre")
     ap.add_argument("--storey", type=int, default=4, help="blocks per storey")
+    ap.add_argument("--layout", type=Path, help="folder that remembers the layout: start from it, then update it")
     ap.add_argument("--reuse", action="store_true", help="start from the laid-out plan of the last run")
     a = ap.parse_args()
     t = time.time()
@@ -1084,7 +1099,10 @@ def main():
     if a.reuse and cache.exists():
         b = pickle.loads(cache.read_bytes())
     else:
-        b = Builder(pickle.loads(a.plan.read_bytes()), a.scale, a.storey)
+        before = layout.Layout.load(a.layout) if a.layout else None
+        b = Builder(pickle.loads(a.plan.read_bytes()), a.scale, a.storey, before)
+        if a.layout:
+            layout.Layout.of(b.map, b.layers).save(a.layout)
         tick("straightened and snapped")
         b.lay_out(tick)
         a.out.mkdir(parents=True, exist_ok=True)

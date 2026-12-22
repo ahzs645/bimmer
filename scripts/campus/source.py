@@ -13,6 +13,7 @@ Axes everywhere: metres, x right, z down the plan, y up from Floor 1's datum.
 """
 from __future__ import annotations
 
+import ast
 import collections
 import gzip
 import json
@@ -231,6 +232,42 @@ def survey(root):
             g["base"] + packed[r, c] / 100)
 
 
+def lower_roofs(root, roofs, panes):
+    """Put the shell's raised buildings back on the drawings' own storeys.
+
+    PGMaps lifts the roofs of some buildings to their measured height and spreads
+    their windows to match (photo_roofs.py), but indoors every storey stays 3 m
+    from the next. A window has to be found on the storey it belongs to.
+    """
+    path = root / "scripts/indoor-maps/photo_roofs.py"
+    tree = ast.parse(path.read_text()) if path.exists() else ast.Module([], [])
+    known = {n.targets[0].id: n.value for n in tree.body if isinstance(n, ast.Assign) and isinstance(n.targets[0], ast.Name)}
+    raised = ast.literal_eval(known["RAISED"]) if "RAISED" in known else {}
+    floors = ast.literal_eval(known["FLOORS"]) if "FLOORS" in known else (4400, 7400, 10400)
+    roofs, panes = list(roofs), list(panes)
+    spots = sh.points([q[0] for q in panes]) if panes else np.array([])
+    for point, heights in raised.values():
+        near = sh.Point(point)
+        for model, measured in heights.items():
+            mine = [p for h, p in roofs if h == measured]
+            block = [sh.Polygon(g.exterior) for g in sh.get_parts(sh.union_all(sh.buffer(mine, 8)))]
+            block = min(block, key=near.distance, default=None)
+            if block is None or block.distance(near) > 60:
+                continue
+            roofs = [(model, p) if h == measured and p.intersects(block) else (h, p) for h, p in roofs]
+            if model != 13400:
+                continue
+            scale = (measured - floors[0]) / (model - floors[0])
+            real = [floors[0] + (f - floors[0]) * scale for f in floors]
+            for i in np.flatnonzero(sh.distance(spots, block.buffer(-8)) < 5):
+                at, lo, hi, wide = panes[i]
+                k = sum(lo * 1000 >= f - 5 for f in real) - 1
+                if k >= 0 and lo * 1000 < measured:
+                    down = (real[k] - floors[k]) / 1000
+                    panes[i] = at, lo - down, hi - down, wide
+    return roofs, panes
+
+
 def read_outdoors(root):
     """The shell and the ground: open decks, roofs, window panes, LiDAR heights."""
     tri = decode(gzip.decompress((root / PAGE / "campus-exterior.bin").read_bytes()))[0]
@@ -253,6 +290,7 @@ def read_outdoors(root):
     panes = tri[(rgb == 0x9CCBD2) & ~level].astype(float) / 1000
     out["panes"] = [(t[:, [0, 2]].mean(0), t[:, 1].min(), t[:, 1].max(),
                      float(np.ptp(t[:, 0]) + np.ptp(t[:, 2]))) for t in panes]
+    out["roofs"], out["panes"] = lower_roofs(root, out["roofs"], out["panes"])
 
     # The public alignment: a similarity through six surveyed corners (alignment.ts).
     ring = np.array(json.loads((root / PAGE / "unbc-187676.geojson").read_text())["geometry"]["coordinates"][0])
