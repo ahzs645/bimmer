@@ -37,13 +37,15 @@ make rvt RVT="UNBC Model ... .rvt"
 
 No model at all? The campus can also be compiled from the
 [PGMaps](https://github.com/ahzs645/PGMaps) floor plans, straightened onto the
-grid, with every stair walked by real Minecraft physics:
+grid and set on its LiDAR ground with paths, roads and trees, every stair walked
+by real Minecraft physics. **[See it and walk in it](https://ahzs645.github.io/bimmer/)**, or:
 
 ```sh
 make campus-load    # ready-made schematics from the pieces in campus/
 make campus         # or build it -> out/campus
 make campus-keep SAVE=world.zip   # keep what you built in the game
 make campus-update  # newest map, with your work put back on it
+make campus-page    # the web page -> out/page
 ```
 
 See [CAMPUS.md](CAMPUS.md).
@@ -90,9 +92,9 @@ table, functional doors, per-stage reference, and Minecraft import instructions.
 
 **Deployed:** enable GitHub Pages (Settings → Pages → Source: *GitHub
 Actions*); `.github/workflows/pages.yml` publishes on every push to `main`:
-the site root boots straight into the building in **minecraft-web-client**,
-`/blockcraft/` is the lightweight fallback, `/choose/` is a landing page
-linking both.
+the site root is the [campus page](CAMPUS.md#the-web-page) (map, slopes,
+downloads), `/play/` opens that world in **minecraft-web-client**, and
+`/choose/` links the two renderers of the earlier IFC model.
 
 **Locally, one command** (plain Node, no dependencies):
 

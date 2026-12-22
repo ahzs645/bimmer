@@ -105,7 +105,6 @@ jobs:
       - run: pip install numpy scipy shapely pillow networkx litemapy nbtlib mcschematic
       - run: npm ci --prefix walker --no-audit --no-fund
       - run: make campus PY=python
-      - run: make campus-facilities PY=python
       - run: make campus-load PY=python PIECES="07 04/2"
 
   fixture:

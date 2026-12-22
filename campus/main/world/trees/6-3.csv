@@ -48,6 +48,10 @@ y,z,x,n,block
 8,112,48,1,air
 9,45,65,1,air
 10,45,65,1,air
+11,45,65,1,air
+12,45,65,1,air
+13,45,65,1,air
+14,45,65,1,air
 15,0,1,2,"spruce_leaves[distance=1,persistent=true,waterlogged=false]"
 17,0,1,1,"spruce_leaves[distance=1,persistent=true,waterlogged=false]"
 19,0,1,1,"spruce_leaves[distance=1,persistent=true,waterlogged=false]"

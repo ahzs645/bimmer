@@ -23,6 +23,7 @@ def crown(h, leafy):
         r, low = min(1.3 + h * 0.085, 3.3), max(1, int(h * 0.22))
         for y in range(low, h + 1):
             w = r * (h + .6 - y) / (h + .6 - low) * (1 if (h - y) % 2 else 0.68)
+            w = max(w, 1.0) if y < h else w          # no bare trunk between the branches
             out += [(y, a, b) for a in range(-3, 4) for b in range(-3, 4) if a * a + b * b <= w * w + .2]
     return out
 

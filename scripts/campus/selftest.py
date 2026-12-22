@@ -22,8 +22,10 @@ sys.path.insert(0, str(HERE))
 import build  # noqa: E402
 import edits  # noqa: E402
 import layout  # noqa: E402
+import grounds  # noqa: E402
 import pieces  # noqa: E402
 import stairs as st  # noqa: E402
+import trees  # noqa: E402
 
 RISE = 4000
 TURN = 30
@@ -171,6 +173,28 @@ def edits_survive(tmp):
     return good & check(code == 0, "every stair and room is still reached with the edits in")
 
 
+def grounds_hold():
+    """The slope rule, a tree stored as one line, and a thing outdoors that goes with the slope."""
+    rng = np.random.default_rng(1)
+    hill = np.cumsum(rng.integers(-2, 4, (30, 40)), 1)
+    open_ = np.ones(hill.shape, bool)
+    open_[10:20, 15:18] = False
+    fixed = np.zeros(hill.shape, bool)
+    fixed[2, 5] = fixed[25, 35] = True
+    flat, missed = grounds.settle(hill, open_, 1, fixed, hill)
+
+    def worst(v, where):
+        return max(np.abs(np.diff(v, axis=a))[np.logical_and(where.take(range(1, where.shape[a]), a),
+                                                             where.take(range(where.shape[a] - 1), a))].max() for a in (0, 1))
+    good = check(worst(hill, open_) > 1 >= worst(flat, open_), "no step on the graded slope is higher than allowed")
+    good &= check(missed == 0 and (flat[fixed] == hill[fixed]).all(), "and it still meets the doors")
+    good &= check(all(trees.blocks(0, 0, 0, h, leafy) and
+                      {p[1] for p, _ in trees.blocks(0, 0, 0, h, leafy)} == set(range(h + 1))
+                      for h in range(4, 30) for leafy in (True, False)), "trees of every height have no gap")
+    good &= check(pieces.grow([(9, 5, 7, 12, False)]) == dict(trees.blocks(9, 5, 7, 12, False)), "a tree grows back from its one line")
+    return good
+
+
 def check(ok, what):
     print(("ok    " if ok else "FAIL  ") + what)
     return ok
@@ -200,7 +224,7 @@ def ladder_works():
 
 
 def main():
-    good = check(ladder_works(), "a shaft too tight for stairs gets a ladder")
+    good = check(ladder_works(), "a shaft too tight for stairs gets a ladder") & grounds_hold()
     with tempfile.TemporaryDirectory() as tmp:
         good &= edits_survive(Path(tmp))
     with tempfile.TemporaryDirectory() as tmp:

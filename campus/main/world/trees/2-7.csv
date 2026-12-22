@@ -114,6 +114,7 @@ y,z,x,n,block
 4,66,129,2,"spruce_leaves[distance=1,persistent=true,waterlogged=false]"
 4,67,130,1,"spruce_leaves[distance=1,persistent=true,waterlogged=false]"
 5,3,37,5,"spruce_leaves[distance=1,persistent=true,waterlogged=false]"
+5,3,129,1,"spruce_leaves[distance=1,persistent=true,waterlogged=false]"
 5,4,37,5,"spruce_leaves[distance=1,persistent=true,waterlogged=false]"
 5,5,39,1,"spruce_leaves[distance=1,persistent=true,waterlogged=false]"
 5,9,129,1,"birch_leaves[distance=1,persistent=true,waterlogged=false]"
@@ -126,7 +127,9 @@ y,z,x,n,block
 5,66,130,1,"spruce_leaves[distance=1,persistent=true,waterlogged=false]"
 5,70,130,1,"birch_leaves[distance=1,persistent=true,waterlogged=false]"
 6,3,38,3,"spruce_leaves[distance=1,persistent=true,waterlogged=false]"
+6,3,129,1,"spruce_leaves[distance=1,persistent=true,waterlogged=false]"
 6,4,39,1,"spruce_leaves[distance=1,persistent=true,waterlogged=false]"
+6,9,128,1,"birch_leaves[distance=1,persistent=true,waterlogged=false]"
 6,64,130,1,"spruce_leaves[distance=1,persistent=true,waterlogged=false]"
 6,65,129,2,"spruce_leaves[distance=1,persistent=true,waterlogged=false]"
 6,66,130,1,"spruce_leaves[distance=1,persistent=true,waterlogged=false]"
@@ -136,7 +139,9 @@ y,z,x,n,block
 7,3,3,1,"spruce_leaves[distance=1,persistent=true,waterlogged=false]"
 7,3,37,5,"spruce_leaves[distance=1,persistent=true,waterlogged=false]"
 7,3,119,3,"spruce_leaves[distance=1,persistent=true,waterlogged=false]"
+7,3,129,1,"spruce_leaves[distance=1,persistent=true,waterlogged=false]"
 7,4,38,3,"spruce_leaves[distance=1,persistent=true,waterlogged=false]"
+7,9,128,1,"birch_leaves[distance=1,persistent=true,waterlogged=false]"
 7,15,46,1,"birch_leaves[distance=1,persistent=true,waterlogged=false]"
 7,21,65,1,"birch_leaves[distance=1,persistent=true,waterlogged=false]"
 7,22,65,1,"birch_leaves[distance=1,persistent=true,waterlogged=false]"
@@ -147,8 +152,10 @@ y,z,x,n,block
 8,3,3,2,"spruce_leaves[distance=1,persistent=true,waterlogged=false]"
 8,3,38,3,"spruce_leaves[distance=1,persistent=true,waterlogged=false]"
 8,3,118,5,"spruce_leaves[distance=1,persistent=true,waterlogged=false]"
+8,3,129,1,"spruce_leaves[distance=1,persistent=true,waterlogged=false]"
 8,4,3,1,"spruce_leaves[distance=1,persistent=true,waterlogged=false]"
 8,4,119,3,"spruce_leaves[distance=1,persistent=true,waterlogged=false]"
+8,9,128,1,"birch_leaves[distance=1,persistent=true,waterlogged=false]"
 8,64,130,1,"spruce_leaves[distance=1,persistent=true,waterlogged=false]"
 8,65,130,1,"spruce_leaves[distance=1,persistent=true,waterlogged=false]"
 8,66,130,1,"spruce_leaves[distance=1,persistent=true,waterlogged=false]"
@@ -158,6 +165,7 @@ y,z,x,n,block
 9,3,37,5,"spruce_leaves[distance=1,persistent=true,waterlogged=false]"
 9,3,120,1,"spruce_leaves[distance=1,persistent=true,waterlogged=false]"
 9,4,38,3,"spruce_leaves[distance=1,persistent=true,waterlogged=false]"
+9,9,128,1,"birch_leaves[distance=1,persistent=true,waterlogged=false]"
 9,21,65,1,"birch_leaves[distance=1,persistent=true,waterlogged=false]"
 9,44,19,1,air
 9,65,130,1,"spruce_leaves[distance=1,persistent=true,waterlogged=false]"
@@ -180,6 +188,7 @@ y,z,x,n,block
 11,4,39,1,"spruce_leaves[distance=1,persistent=true,waterlogged=false]"
 11,43,17,1,air
 11,44,18,3,air
+11,65,130,1,"spruce_leaves[distance=1,persistent=true,waterlogged=false]"
 11,68,130,1,"birch_leaves[distance=1,persistent=true,waterlogged=false]"
 11,69,130,1,"birch_leaves[distance=1,persistent=true,waterlogged=false]"
 11,70,130,1,"birch_leaves[distance=1,persistent=true,waterlogged=false]"
@@ -190,12 +199,15 @@ y,z,x,n,block
 12,3,119,3,"spruce_leaves[distance=1,persistent=true,waterlogged=false]"
 12,43,17,1,air
 12,44,18,3,air
+12,65,130,1,"spruce_leaves[distance=1,persistent=true,waterlogged=false]"
 12,69,130,1,"birch_leaves[distance=1,persistent=true,waterlogged=false]"
 12,70,130,1,"birch_leaves[distance=1,persistent=true,waterlogged=false]"
 12,71,130,1,"birch_leaves[distance=1,persistent=true,waterlogged=false]"
 13,3,38,3,"spruce_leaves[distance=1,persistent=true,waterlogged=false]"
+13,15,47,1,"birch_leaves[distance=1,persistent=true,waterlogged=false]"
 13,43,17,1,air
 13,44,18,3,air
+13,65,130,1,"spruce_leaves[distance=1,persistent=true,waterlogged=false]"
 13,69,130,1,"birch_leaves[distance=1,persistent=true,waterlogged=false]"
 13,70,130,1,"birch_leaves[distance=1,persistent=true,waterlogged=false]"
 13,71,130,1,"birch_leaves[distance=1,persistent=true,waterlogged=false]"
@@ -203,9 +215,11 @@ y,z,x,n,block
 14,3,119,3,"spruce_leaves[distance=1,persistent=true,waterlogged=false]"
 14,43,17,1,air
 14,44,18,3,air
+14,65,130,1,"spruce_leaves[distance=1,persistent=true,waterlogged=false]"
 15,3,39,1,"spruce_leaves[distance=1,persistent=true,waterlogged=false]"
 15,43,17,1,air
 15,44,17,4,air
+16,3,39,1,"spruce_leaves[distance=1,persistent=true,waterlogged=false]"
 16,3,120,1,"spruce_leaves[distance=1,persistent=true,waterlogged=false]"
 16,43,17,1,air
 16,44,17,4,air
@@ -213,8 +227,12 @@ y,z,x,n,block
 17,3,39,1,"spruce_leaves[distance=1,persistent=true,waterlogged=false]"
 17,43,17,1,air
 17,44,17,4,air
+18,3,39,1,"spruce_leaves[distance=1,persistent=true,waterlogged=false]"
 18,43,17,1,air
 18,44,18,3,air
+19,3,39,1,"spruce_leaves[distance=1,persistent=true,waterlogged=false]"
 19,43,17,1,air
 19,44,18,3,air
+20,3,39,1,"spruce_leaves[distance=1,persistent=true,waterlogged=false]"
 20,44,19,1,air
+21,3,39,1,"spruce_leaves[distance=1,persistent=true,waterlogged=false]"

@@ -53,6 +53,8 @@ y,z,x,n,block
 1,26,120,1,"spruce_leaves[distance=1,persistent=true,waterlogged=false]"
 1,27,120,1,"spruce_leaves[distance=1,persistent=true,waterlogged=false]"
 1,28,120,1,"spruce_leaves[distance=1,persistent=true,waterlogged=false]"
+2,27,120,1,"spruce_leaves[distance=1,persistent=true,waterlogged=false]"
+3,27,120,1,"spruce_leaves[distance=1,persistent=true,waterlogged=false]"
 8,66,33,1,air
 8,67,33,1,air
 8,68,33,1,air

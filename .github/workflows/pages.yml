@@ -1,11 +1,15 @@
 name: Deploy renderers to GitHub Pages
 
-# Publishes the walkable browser renderers as one static site:
-#   /            minecraft-web-client (real vanilla block models: doors,
-#                stairs, fences) auto-loading the committed UNBC world
-#                (renderers/mcweb/unbc_world.zip)
-#   /blockcraft  the serverless BlockCraft build (world generated in-browser
-#                from the committed blockcraft/client/public/building.json)
+# Publishes one static site:
+#   /            the campus page: map of every floor, slopes, room search, downloads
+#                (campus/page, filled by scripts/campus/webpage.py)
+#   /play        minecraft-web-client (real vanilla block models) opening the campus
+#                world; ?map=ifc.zip opens the earlier model made from the IFC
+#   /blockcraft  the serverless BlockCraft build of that earlier model
+#   /choose      picks between the two renderers of it
+#
+# The campus is built and walked here from what is in the repository. If a stair
+# or a room cannot be reached, nothing is published.
 #
 # Enable Pages first: Settings -> Pages -> Source: GitHub Actions.
 
@@ -15,7 +19,12 @@ on:
     branches: [main]
     paths:
       - "blockcraft/**"
-      - "renderers/mcweb/unbc_world.zip"
+      - "campus/**"
+      - "scripts/campus/**"
+      - "scripts/blocks_to_minecraft.py"
+      - "walker/**"
+      - "renderers/mcweb/*"
+      - "Makefile"
       - "tools/choose.html"
       - ".github/workflows/pages.yml"
 
@@ -37,39 +46,24 @@ jobs:
         with:
           node-version: 22
 
-      # --- main page: minecraft-web-client (prebuilt self-host bundle) ---
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install numpy scipy shapely pillow networkx litemapy nbtlib mcschematic
+      - run: npm ci --prefix walker --no-audit --no-fund
+
+      # --- the campus: built, walked, exported ---
+      - run: make campus PY=python
+      - run: make campus-world PY=python
+
+      # --- / and /play ---
       - name: Download minecraft-web-client self-host bundle
         run: |
           curl -fL --retry 3 -o self-host.zip \
             https://github.com/zardoy/minecraft-web-client/releases/latest/download/self-host.zip
           mkdir mwc && unzip -q self-host.zip -d mwc
-          mkdir site && cp -r mwc/dist/* site/
-      - name: Fix WASM mesher path for subpath hosting
-        run: |
-          # The bundle's mesher worker hardcodes fetch("/wasm_mesher_bg.wasm").
-          # On a project-Pages subpath (…/bimmer/) that 404s, WASM init fails,
-          # every chunk mesh throws, and visitors spawn in an empty sky.
-          # A relative path resolves against the worker's own URL instead.
-          sed -i 's|"/wasm_mesher_bg.wasm"|"wasm_mesher_bg.wasm"|g' site/mesherWasm.js
-          ! grep -rl '"/wasm_mesher_bg.wasm"' site/
-      - name: Accept GitHub Pages' zip Content-Type on map download
-        run: |
-          # Pages serves .zip as application/x-zip-compressed; the client's
-          # map downloader alerts "Invalid map file" unless the type starts
-          # with application/zip (download still proceeds, but every visitor
-          # gets the popup). Accept any application/* type; a real failure
-          # (an HTML error page, text/html) still alerts.
-          sed -i 's|startsWith("application/zip")|startsWith("application/")|g' site/static/js/index.*.js
-          grep -l 'startsWith("application/")' site/static/js/index.*.js
-      - name: Add the UNBC world and boot straight into it
-        run: |
-          cp renderers/mcweb/unbc_world.zip site/world.zip
-          # No query params -> load the bundled world (with the top-right
-          # FPS/debug reader hidden via setting=renderDebug:"none"). Visitors
-          # can still pass their own ?map=/?singleplayer/... which suppresses
-          # the redirect. NB: \& because & is special in sed replacements.
-          sed -i 's|<head>|<head><script>if(!location.search)location.replace(location.pathname+"?map=world.zip\&setting=renderDebug:%22none%22"+location.hash)</script>|' site/index.html
-          grep -q 'map=world.zip&setting=renderDebug' site/index.html
+      - name: The page, with the world in the client
+        run: make campus-page PY=python PAGE=site CLIENT=mwc
 
       # --- /blockcraft: serverless BlockCraft ---
       - name: Build serverless BlockCraft
@@ -81,7 +75,7 @@ jobs:
         run: |
           mkdir site/blockcraft && cp -r blockcraft/client/dist/* site/blockcraft/
           mkdir site/choose && cp tools/choose.html site/choose/index.html
-          ls site site/blockcraft site/choose | head -40
+          ls site site/play site/blockcraft site/choose site/downloads | head -80
 
       - uses: actions/upload-pages-artifact@v3
         with:

@@ -61,11 +61,16 @@ y,z,x,n,block
 2,24,119,1,"spruce_leaves[distance=1,persistent=true,waterlogged=false]"
 5,3,106,1,"birch_leaves[distance=1,persistent=true,waterlogged=false]"
 6,3,105,2,"birch_leaves[distance=1,persistent=true,waterlogged=false]"
+7,2,105,1,"birch_leaves[distance=1,persistent=true,waterlogged=false]"
+7,3,106,1,"birch_leaves[distance=1,persistent=true,waterlogged=false]"
 8,2,105,1,"birch_leaves[distance=1,persistent=true,waterlogged=false]"
 8,3,106,1,"birch_leaves[distance=1,persistent=true,waterlogged=false]"
 8,91,83,1,air
 8,92,83,1,air
 8,93,83,1,air
+9,2,105,1,"birch_leaves[distance=1,persistent=true,waterlogged=false]"
+9,3,106,1,"birch_leaves[distance=1,persistent=true,waterlogged=false]"
 9,19,75,1,air
+10,3,106,1,"birch_leaves[distance=1,persistent=true,waterlogged=false]"
 12,18,8,1,air
 15,11,14,1,air

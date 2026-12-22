@@ -138,6 +138,11 @@ def main():
             for y, z, x, n, _ in pieces.runs({tuple(q): "r" for q in r["cells"]}):
                 spots[f].append([len(rooms), x, z, n])
             rooms.append([number, name, f, *(int(v) for v in mid), len(c)])
+    drawn = {(r[0], r[2]) for r in rooms}
+    for r in places["rooms"]:                        # known by its door alone: no outline in the plans
+        f, at = r["storey"].split("-")[-1], places["nodes"][r["entries"][0]] if r["entries"] else None
+        if at and (r["number"], f) not in drawn:
+            rooms.append([r["number"], r["name"], f, *at, 0])
     data = dict(
         size=[g.shape[0], g.shape[2]], shift=[-low[0], BASE_Y - low[1], -low[2]], floors=FLOORS, buildings=NAMES,
         spawn=report["spawn"], rooms=rooms, spots=spots, paths=walks(places, rows, ground), slopes=share,
@@ -164,6 +169,7 @@ def main():
             downloads.insert(0, dict(file="unbc-campus.zip", what="The whole campus", blocks=report["blocks"]))
         for d in downloads:
             d["mb"] = round((folder / d["file"]).stat().st_size / 1e6, 1)
+            d["kb"] = round((folder / d["file"]).stat().st_size / 1e3)
     data["downloads"] = downloads
     (a.site / "data/campus.json").write_text(json.dumps(data, separators=(",", ":")))
     print(f"{len(rooms)} rooms, {len(data['paths'])} paths, {len(downloads)} downloads -> {a.site}")

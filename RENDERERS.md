@@ -6,15 +6,16 @@ in this repo; this doc compares them and explains when to use which.
 
 ## GitHub Pages layout
 
-`.github/workflows/pages.yml` publishes both renderers as one static site
+`.github/workflows/pages.yml` publishes the campus page and both renderers as one static site
 (enable Pages: Settings → Pages → Source: *GitHub Actions*):
 
 | URL | renderer | how |
 |---|---|---|
-| `/` (main page) | **minecraft-web-client** — real vanilla block models (openable doors, oriented stairs, connected fences) | the upstream prebuilt `self-host.zip` release bundle + the committed 1 m world snapshot (`renderers/mcweb/unbc_world.zip`); boots straight into the building via `?map=world.zip` (an injected redirect that only fires when no query params are given) |
+| `/` (main page) | none: the campus map, slopes and downloads | [CAMPUS.md](CAMPUS.md#the-web-page) |
+| `/play/` | **minecraft-web-client** — real vanilla block models (openable doors, oriented stairs, connected fences) | the upstream prebuilt `self-host.zip` release bundle + the campus world built in CI; `?map=ifc.zip` opens the committed IFC snapshot (`renderers/mcweb/unbc_world.zip`). Boots straight into the campus via `?map=world.zip` (an injected redirect that only fires when no query params are given) |
 | `/blockcraft/` | **BlockCraft (serverless)** — lightweight cube engine, world generated in-browser | `OFFLINE_MODE=1` static build of the tracked fork (see BLOCKCRAFT.md) |
 
-To refresh the deployed model, regenerate + commit the two snapshots
+To refresh the deployed IFC model, regenerate + commit the two snapshots
 (`renderers/mcweb/unbc_world.zip` from `run.sh export` + `pack`, and
 `blockcraft/client/public/building.json` from `setup_blockcraft.py`).
 

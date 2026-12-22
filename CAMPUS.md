@@ -7,11 +7,11 @@ It needs no IFC, no RVT and no Revit.
 
 ```sh
 make campus-load        # schematics from the stored pieces, nothing to build
-make campus             # build it: -> out/campus, then walks every stair
-make campus-facilities  # the Sport Centre (14) and the Forestry Laboratory (11)
+make campus             # build all of it: -> out/campus, then walks every stair and path
 make campus-world       # a world save to open in Minecraft
 make campus-keep SAVE=world.zip     # keep what you built in the game
 make campus-update      # newest PGMaps, with everything you kept put back
+make campus-page        # the web page: map, slopes, downloads
 make campus SCALE=1.25 CAMPUS=out/campus-1.25     # roomier, a world of its own
 ```
 
@@ -31,7 +31,8 @@ corrected first, and the blocks are laid out from the corrected plan.
 | 3 | `snap.py` | **Puts walls on whole blocks.** Each wall run gets one integer. All storeys are solved together, so walls stay stacked, and no room or corridor may close. |
 | 4 | `stairs.py` | **Re-plans every stair** (below). |
 | 5 | `build.py` | Floors, walls, doors, stairs, lifts, rails, windows, seating, lamps, ground. Writes `blocks.csv` like the rest of this repo. |
-| 6 | `audit.py`, `walker/` | Proves you can walk it (below). |
+| 6 | `grounds.py`, `trees.py` | **Lays the whole site** on the LiDAR ground ([below](#the-ground-the-slopes-and-everything-between-the-buildings)). |
+| 7 | `audit.py`, `walker/` | Proves you can walk it (below). |
 
 A storey is 4 blocks: 1 of slab, 3 of air. Real storeys here are 3 m, but three
 blocks cannot work: a stair block needs 3 clear blocks above the step before it.
@@ -76,24 +77,158 @@ where people do walk, so it is used as a witness: where it passes and the blocks
 do not, the wall is opened at the cheapest place. This runs before the lifts
 exist, so stairs alone have to reach everything.
 
+## The ground, the slopes and everything between the buildings
+
+`grounds.py` puts the three buildings PGMaps has floors for on one site of
+905 × 1050 blocks and builds what lies between them. Everything outdoors comes
+from the 1 m LiDAR survey, or from PGMaps' and OpenStreetMap's lines laid on it.
+
+| What | From | How sure |
+|---|---|---|
+| Height of the ground | LidarBC bare-earth model, 1 m, July 2024 | measured |
+| 57 walking paths | PGMaps' revised network | drawn, checked by PGMaps |
+| Roads and car parks | OpenStreetMap, PGMaps' lots | drawn; bay markings are approximate |
+| About 6,700 trees | tops of the LiDAR canopy | place and height measured, **kind guessed from the height** |
+| 15 buildings without plans (residences, childcare, bioenergy, maintenance and others) | LiDAR roofs | outline and height measured, **empty inside** |
+| The bridge | LiDAR surface over the bare earth | deck measured, parapet assumed |
+| Lamps, fire circle, bus shelter | PGMaps' courtyard and paths | placed by the plans, shapes made up |
+
+`lidar.py` reads the survey once and keeps what the campus needs in
+`campus/source/lidar.npz` (0.7 MB). `make campus-lidar` repeats it if a new
+survey comes out. The build itself never needs the network.
+
+### How a slope becomes blocks
+
+1. **One map for the site.** The map that straightens the buildings is continued
+   over the grounds by the same least squares. Buildings stay rigid and the open
+   ground takes up the strain. The two detached buildings are placed by whole
+   quarter turns and whole blocks, so their walls stay straight.
+2. **Heights.** Storeys here are 4 blocks for 3 metres, so a building's doors do
+   not sit at their true heights. The ground meets every door where it is, and
+   eases to its true height over 40 blocks.
+3. **Grading.** Paths and roads change by at most half a block from one block to
+   the next, and grass by at most one, cutting and filling in equal parts. The
+   doors are fixed points. So every path can be walked without a jump.
+4. **Surface.** Paths are andesite, roads deepslate, and stretches too steep for
+   half blocks are stone brick steps.
+5. **Doors.** Each outside door and outdoor stair gets the easiest walk to the
+   nearest path. 69 are joined. Ten open onto closed courtyards, where there is
+   no way out but through the building.
+
+### How steep the paths really are
+
+Measured along each path on the LiDAR ground, over 8 metres at a time. Up to 5%
+is easy going. Up to 8.3% (1 in 12) is as steep as a ramp may be. 29 of the 57
+paths never go beyond that.
+
+**An estimate, not an access survey.** The ground's height cannot show a kerb, a
+handrail or a single step, and beside a retaining wall or an outdoor stair it is
+smeared. Values over 20% are mostly such places. Do not plan a step-free route
+from this table.
+
+<details><summary>All 57 paths</summary>
+
+| Path | Metres | Lowest to highest, m | Up to 5%, % of length | Up to 8.3% | Steeper | Steepest, % |
+|---|---|---|---|---|---|---|
+| Trail 08 | 1816 | 39.8 | 71 | 23 | 6 | over 20 |
+| Trail 04 | 508 | 5.3 | 94 | 6 | 0 | 7 |
+| Trail 02 | 337 | 6.9 | 96 | 4 | 0 | 6 |
+| Trail 10 | 313 | 1.5 | 100 | 0 | 0 | 4 |
+| building 8 to busloop 2nd floor | 219 | 4.0 | 95 | 3 | 2 | over 20 |
+| Trail 15 | 188 | 1.4 | 100 | 0 | 0 | 3 |
+| Trail 05 | 158 | 8.9 | 48 | 36 | 16 | over 20 |
+| Campus Ring Road · west approach | 143 | 6.9 | 28 | 69 | 3 | 11 |
+| Trail 01 | 118 | 4.9 | 57 | 18 | 25 | 13 |
+| Campus Ring Road · north drive | 118 | 5.3 | 64 | 18 | 18 | 12 |
+| Trail 18 | 110 | 0.8 | 90 | 6 | 4 | 10 |
+| Trail 03 | 108 | 5.4 | 52 | 18 | 30 | 20 |
+| Trail 09 | 104 | 4.0 | 76 | 14 | 10 | 16 |
+| Trail 07 | 98 | 5.1 | 49 | 16 | 36 | 11 |
+| Library · north walk | 96 | 7.6 | 98 | 0 | 2 | over 20 |
+| Trail 14 | 94 | 2.0 | 100 | 0 | 0 | 4 |
+| Agora · cafeteria walk | 82 | 0.8 | 100 | 0 | 0 | 2 |
+| efl to building 4 | 66 | 9.5 | 43 | 3 | 53 | over 20 |
+| Trail 17 | 65 | 1.9 | 100 | 0 | 0 | 4 |
+| Teaching Lab · west sidewalk | 59 | 1.2 | 77 | 12 | 12 | 12 |
+| Teaching Lab · round drive | 58 | 0.6 | 100 | 0 | 0 | 2 |
+| Residence Court · north sidewalk | 57 | 5.2 | 16 | 32 | 52 | 17 |
+| Bioenergy · east sidewalk | 57 | 2.5 | 60 | 16 | 24 | 16 |
+| Northern Medical · east approach | 49 | 0.8 | 100 | 0 | 0 | 5 |
+| Agora · courtyard walk | 45 | 5.3 | 84 | 0 | 16 | over 20 |
+| Sport Centre · southwest sidewalk | 43 | 0.7 | 100 | 0 | 0 | 4 |
+| East parking sidewalk | 41 | 1.8 | 76 | 24 | 0 | 5 |
+| Agora · round outdoor stairs | 41 | 5.5 | 35 | 6 | 59 | over 20 |
+| Agora · east plaza | 40 | 1.4 | 100 | 0 | 0 | 4 |
+| East parking connector | 35 | 2.0 | 29 | 71 | 0 | 8 |
+| Research Laboratory · north entrance | 33 | 0.4 | 100 | 0 | 0 | 4 |
+| Multi Purpose Lounge · north entrance | 33 | 0.5 | 100 | 0 | 0 | 3 |
+| Trail 06 | 31 | 0.8 | 92 | 8 | 0 | 5 |
+| Sport Centre · parking approach | 31 | 0.8 | 100 | 0 | 0 | 5 |
+| Northern Medical · south approach | 31 | 0.5 | 100 | 0 | 0 | 4 |
+| McCaffray Hall · west entrance | 30 | 0.8 | 100 | 0 | 0 | 3 |
+| Keyoh Residence · east approach | 28 | 2.4 | 55 | 0 | 45 | over 20 |
+| Neyoh Residence · north walk | 27 | 2.4 | 50 | 10 | 40 | over 20 |
+| Neyoh Residence · south approach | 26 | 0.4 | 100 | 0 | 0 | 3 |
+| Library · southeast entrance | 26 | 0.9 | 80 | 20 | 0 | 6 |
+| Northern Medical · east corner | 25 | 2.0 | 11 | 22 | 67 | 14 |
+| Agora · straight outdoor stairs | 23 | 5.1 | 0 | 0 | 100 | over 20 |
+| Teaching and Learning · basement entrance | 21 | 1.2 | 29 | 43 | 29 | 9 |
+| pathway to distribution parking lot | 20 | 1.1 | 0 | 100 | 0 | 7 |
+| Agora · north vestibule | 20 | 4.0 | 43 | 43 | 14 | over 20 |
+| Multi Purpose Lounge · south entrance | 18 | 0.9 | 100 | 0 | 0 | 4 |
+| to parking lot c | 17 | 0.6 | 60 | 40 | 0 | 7 |
+| Childcare Centre · main approach | 16 | 0.6 | 60 | 40 | 0 | 6 |
+| Student Centre · upper west walk | 16 | 0.5 | 100 | 0 | 0 | 4 |
+| Lot A · east sidewalk | 15 | 1.1 | 0 | 25 | 75 | 11 |
+| Maintenance · east approach | 14 | 1.6 | 50 | 0 | 50 | 19 |
+| Trail 19 | 12 | 1.4 | 0 | 0 | 100 | 15 |
+| Childcare Centre · southeast sidewalk | 11 | 0.7 | 0 | 100 | 0 | 7 |
+| Teaching Lab · east entrance | 11 | 0.0 | 100 | 0 | 0 | 1 |
+| Teaching and Learning · south entrance | 11 | 0.1 | 100 | 0 | 0 | 0 |
+| Library · east entrance | 10 | 0.9 | 0 | 0 | 100 | 10 |
+| Library · north entrance | 7 | 1.2 | 0 | 0 | 100 | 17 |
+
+</details>
+
+The same numbers are in `out/campus/paths.json` after a build, and drawn on the
+[web page](https://ahzs645.github.io/bimmer/).
+
+## The web page
+
+<https://ahzs645.github.io/bimmer/> has a map of every floor with room search,
+the slopes and paths, the downloads, and the world itself to walk in. GitHub
+builds it from this repository on every push to `main` that touches the campus,
+and publishes nothing if a stair or a room cannot be reached.
+
+```sh
+make campus && make campus-world && make campus-page   # -> out/page
+```
+
+Add `CLIENT=folder` with an unpacked
+[minecraft-web-client](https://github.com/zardoy/minecraft-web-client) release
+to have the playable world too. Rooms carry the `/tp` command that takes you
+there in the downloaded world.
+
 ## What is proved
 
 `audit.py` reads only `blocks.csv` and floods the world with no jumps, no drops
-and **no lifts**. Then `walker/` drives Minecraft's movement physics
+and **no lifts**. It starts on the lawn of the main campus, so the two detached
+buildings count only if you can walk to them. Then `walker/` drives Minecraft's movement physics
 (prismarine-physics) along each stair, up and down, and along one continuous
-route from the lawn to each stair and to every eighth room.
+route from the lawn to each stair, to every eighth room and along each path.
 
-| | Campus | 14 | 11 |
-|---|---|---|---|
-| Stairs walked up and down | 83 of 83 | 9 of 9 | 1 of 1 |
-| Lift ladders climbed | 27 of 27 | 2 of 2 | |
-| Routes from the lawn, both ways | 316 of 316 | 25 of 25 | 6 of 6 |
-| Room stops of the source reached | 999 of 999 | 16 of 16 | 5 of 5 |
-| Rooms entered | 1195 of 1206 | 53 of 53 | 28 of 29 |
-| Junctions of the walking network | 4726 of 4726 | 56 of 56 | 19 of 19 |
+| | Whole site |
+|---|---|
+| Stairs walked up and down | 93 of 93 |
+| Lift ladders climbed | 29 of 29 |
+| Routes from the lawn, both ways | 460 of 460 |
+| Paths joined to each other and walkable | 57 of 57 |
+| Room stops of the source reached | 1020 of 1020 |
+| Rooms entered | 1277 of 1289 |
+| Junctions of the walking network | 4801 of 4801 |
 
 Every stair PGMaps names (87 stops in the three buildings) has a built flight.
-The campus also passes at 1.25 blocks per metre with no change.
+Another `SCALE` is built and walked by the same command, and stops if it fails.
 
 `selftest.py` runs it all on a made-up building with a wing at 30 degrees. It
 also takes a step out of each stair and checks that the audit notices, and it
@@ -107,13 +242,11 @@ without the others:
 
 | Folder | What it is | Who writes it |
 |---|---|---|
-| `campus/source/` | The 20 PGMaps files the build reads, with the commit they came from | `make campus-update` |
-| `campus/main/layout/` | Where every wall went last time | the build |
+| `campus/source/` | The PGMaps files the build reads, with the commit they came from, and what the LiDAR gave | `make campus-update` |
+| `campus/main/layout/` | Where every wall and building went last time | the build |
 | `campus/main/edits/` | **What people added.** | you, or `make campus-keep` |
-| `campus/main/world/` | The finished campus in pieces: one file per building and storey | the build |
+| `campus/main/world/` | The finished campus in pieces: one file per building and storey, and tiles of ground and trees | the build |
 | `campus/things/` | Small things to place again and again: desk, table, shelf, bench, plant | you |
-
-`campus/14/` and `campus/11/` are the same for the two detached buildings.
 
 ### Build in the game, then keep it
 
@@ -145,7 +278,9 @@ for the library is one small file in `campus/things/`.
 ### What happens on an update
 
 A thing is tied to its room and the nearest corner, not to coordinates. If a
-wall moves, what stood by it moves along. Outdoors a thing is tied to the ground.
+wall moves, what stood by it moves along. Outdoors a thing is tied to
+its place on the ground, and `"level": "ground"` keeps it on the slope if the
+slope changes.
 Then each block is merged: it goes in only if the map still has there what it had
 when you placed it.
 
@@ -186,16 +321,29 @@ follow their rooms even then.
   axis to be squared to.
 * **Stairs are shorter than life**, since they climb at 45 degrees. The rest of
   the well becomes landing.
-* Eleven of the 1,206 rooms cannot be entered on foot. Seven are too small to
+* Twelve of the 1,289 rooms cannot be entered on foot. Eight are too small to
   keep any floor. Three are the library lift shaft, which has its ladder. One is
   a real room: 06-219, a narrow crescent behind the raked seats of the lecture
   theatre, which the seating closes off.
 * The physics are prismarine's copy of the game's, not the game itself. Nobody
-  has yet walked this world in a Minecraft client. In the client, placing or
+  has yet walked this world in Minecraft itself; it does open in the browser
+  client of the web page. In the game, placing or
   breaking a block beside a stair can bend it into a corner.
-* The two detached buildings are worlds of their own. They have no windows: the
-  source draws none.
+* The two detached buildings have no windows: the source draws none. They stand
+  about 15 degrees off their true angle, so that their walls are straight.
+* Outdoor distances are stretched like the rest of the plan, and near a building
+  the ground is not at its true height (see above).
 * Lift ladders are for climbing. Routes that step on and off them mid-way are
   not covered by the no-jump guarantee.
 
 `out/` is not committed. `campus/` is.
+
+## Sources
+
+* Floor plans, paths, place names: [PGMaps](https://github.com/ahzs645/PGMaps),
+  MIT. Its `visitor.zip` comes from OpenIndoorMaps, Apache 2.0.
+* Ground, trees, undrawn buildings: contains information licensed under the
+  [Open Government Licence – British Columbia](https://www2.gov.bc.ca/gov/content/data/policy-standards/open-data/open-government-licence-bc)
+  (LidarBC, tile 093G086 4.4.4, 13 July 2024).
+* Roads: © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright),
+  ODbL 1.0.

@@ -25,7 +25,8 @@ renderers, and docs.
 
 `scripts/campus/` compiles the campus from vector floor plans instead of the
 IFC. It straightens the whole plan with one continuous map (no torn seams), and
-every stair is walked with real physics. Read [CAMPUS.md](CAMPUS.md) first.
+every stair is walked with real physics. The whole site stands on its LiDAR
+ground (`grounds.py`), and the main page of the Pages site shows it. Read [CAMPUS.md](CAMPUS.md) first.
 It shares `blocks.csv`, the exporters and the audits with everything below.
 Its inputs, layout memory, hand-made edits and finished pieces are in `campus/`,
 and `make campus-update` moves it to the newest PGMaps.
@@ -62,7 +63,7 @@ Current audited state (2026-07, `scripts/audit_walkability.py`):
 | doors | 4,170 blocks, 0 orphans, 0 stepped | 4,212, 0 orphans, 1 stepped |
 | wing walls clipping the spine | n/a | 27 (source IFC itself interlocks; was 104 rotation-only) |
 
-**The deployed Pages site ships the faithful build.** Switching to
+**The IFC model on the Pages site is the faithful build.** Switching to
 rectified is a one-line change in `.github/workflows/pages.yml`
 (which snapshot gets committed) — it is a product decision, since
 rectification visibly moves wings.
@@ -562,13 +563,17 @@ level is 87–98%.
 `.github/workflows/pages.yml` publishes on push to `main` (or manual
 dispatch, Settings → Pages → Source: GitHub Actions):
 
-- `/` — minecraft-web-client (real vanilla renderer) auto-loading the
-  committed `renderers/mcweb/unbc_world.zip`, no menu, debug HUD off.
+- `/` — the campus page (`campus/page` + `scripts/campus/webpage.py`), built
+  in CI from `campus/`; nothing is published if a stair fails.
+- `/play/` — minecraft-web-client opening the campus world, no menu, debug HUD
+  off (`campus/page/client.sh` patches the bundle). `?map=ifc.zip` opens the
+  IFC model, the committed `renderers/mcweb/unbc_world.zip`. Old links to the
+  root with `?map=` are sent here.
 - `/blockcraft/` — the serverless BlockCraft fallback built from
   `blockcraft/` + committed `building.json`.
 - `/choose/` — a small landing page linking both renderers.
 
-The committed snapshots ARE the deploy inputs (CI never sees the IFC):
+For the IFC model the committed snapshots ARE the deploy inputs (CI never sees the IFC):
 after an engine change, regenerate both — world.zip via
 `renderers/mcweb/run.sh export` + zip, building.json via
 `scripts/setup_blockcraft.py` — and commit them.

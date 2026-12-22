@@ -76,7 +76,7 @@
     }
     requestAnimationFrame(step)
   }
-  const home = () => fly(470, 120, 730, 600, 3)
+  const home = () => fly(370, 120, 640, 600, 3)
 
   function key () {
     const items = slope ? CLASS.map((c, i) => [TINT[i], c]) : []
@@ -97,14 +97,14 @@
   function showRoom (i, move) {
     const [number, name, f, x, y, z, n] = D.rooms[i]
     path = null; setFloor(f); room = i
-    tell(`${number} ${name}`.trim(), `${D.buildings[number.slice(0, 2)] || 'Campus'}, ${f === 'B' ? 'basement' : 'floor ' + f}. ${n} blocks of floor. In the downloaded world, go there with:`, [x, y, z])
+    tell(`${number} ${name}`.trim(), `${D.buildings[number.slice(0, 2)] || 'Campus'}, ${f === 'B' ? 'basement' : 'floor ' + f}. ${n ? n + ' blocks of floor' : 'The plans show only its door'}. In the downloaded world, go there with:`, [x, y, z])
     if (move) fly(x - 60, z - 60, x + 60, z + 60)
     key(); draw()
   }
   function showPath (p) {
     room = -1; setFloor(''); path = p
     const xs = p.line.map(q => q[0]), zs = p.line.map(q => q[1])
-    tell(p.name, `${p.metres} m long, ${p.climb} m between its lowest and highest point, ${p.steepest}% at the steepest.`)
+    tell(p.name, `${p.metres} m long, ${p.climb} m between its lowest and highest point, ${p.steepest > 20 ? 'more than 20% at the steepest, so steps or a bank' : p.steepest + '% at the steepest'}.`)
     fly(Math.min(...xs) - 30, Math.min(...zs) - 30, Math.max(...xs) + 30, Math.max(...zs) + 30, 4)
     key()
   }
@@ -171,9 +171,9 @@
     $('hills').append(...[...D.paths].filter(p => p.metres >= 25).sort((a, b) => b.steep - a.steep || b.ramp - a.ramp).slice(0, 14).map(p => {
       const bar = el('span', { className: 'b' })
       ;['easy', 'ramp', 'steep'].forEach(k => { if (p[k]) { const s = el('span', { title: `${p[k]}% of it ${WORDS[['easy', 'ramp', 'steep'].indexOf(k)]}` }); s.style.cssText = `width:${p[k]}%;background:var(--${k})`; bar.append(s) } })
-      return el('button', { onclick: () => { document.querySelector('.map').scrollIntoView({ behavior: still ? 'auto' : 'smooth', block: 'center' }); showPath(p) } }, el('span', { textContent: p.name }), bar, el('em', { textContent: p.steepest + '%', title: 'steepest 8 metres' }))
+      return el('button', { onclick: () => { document.querySelector('.map').scrollIntoView({ behavior: still ? 'auto' : 'smooth', block: 'center' }); showPath(p) } }, el('span', { textContent: p.name }), bar, el('em', { textContent: p.steepest > 20 ? '>20%' : p.steepest + '%', title: 'steepest 8 metres' }))
     }))
-    $('files').append(...D.downloads.map(f => el('li', {}, el('a', { href: 'downloads/' + f.file, download: '' }, f.what, el('span', { textContent: f.mb + ' MB' })))))
+    $('files').append(...D.downloads.map(f => el('li', {}, el('a', { href: 'downloads/' + f.file, download: '' }, f.what, el('span', { textContent: f.mb >= 0.1 ? f.mb + ' MB' : f.kb + ' KB' })))))
     home()
   }).catch(e => tell('The map did not load', 'Reload the page to try again. (' + e.message + ')'))
 }
