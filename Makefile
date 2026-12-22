@@ -198,6 +198,7 @@ campus-check:
 
 # The world's name says which build it is, so campus-keep can tell.
 campus-world:
+	rm -rf $(CAMPUS)/world $(CAMPUS)/world.zip        # the exporter adds to what is there
 	WORLD_NAME="UNBC campus build $$($(PY) scripts/campus/edits.py stamp $(CAMPUS))" \
 	EXPORT_FLAGS="$$($(PY) scripts/campus/grounds.py spawn $(CAMPUS))" \
 	  renderers/mcweb/run.sh all $(CAMPUS)/blocks.csv $(CAMPUS)/world
