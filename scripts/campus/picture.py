@@ -1,0 +1,112 @@
+#!/usr/bin/env python3
+"""Draw a build: one plan per floor and a cutaway from above the south-east.
+
+    picture.py out/campus [--scale 4]
+
+Plans show what a player standing on that floor meets: walls, doors (orange),
+stairs (red, lighter towards the top step), lifts (magenta), and the floor's
+own colours by use.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+from pathlib import Path
+
+import numpy as np
+from PIL import Image, ImageDraw
+
+COLOUR = {
+    "white_concrete": (70, 74, 80), "light_gray_concrete": (38, 41, 46), "polished_diorite": (110, 114, 120),
+    "glass": (120, 196, 232), "light_blue_stained_glass": (150, 210, 235), "oak_door": (236, 140, 30),
+    "ladder": (214, 60, 190), "stone_brick_stairs": (214, 48, 48), "stone_bricks": (236, 170, 160),
+    "smooth_stone": (226, 226, 222), "polished_andesite": (214, 224, 230), "birch_planks": (232, 218, 176),
+    "acacia_planks": (232, 178, 140), "oak_planks": (206, 170, 112), "oak_slab": (206, 170, 112),
+    "grass_block": (176, 204, 142), "dirt": (150, 120, 90), "iron_bars": (96, 150, 150), "lantern": (250, 220, 120),
+    "pink_terracotta": (226, 190, 194), "yellow_terracotta": (246, 214, 140), "purple_terracotta": (200, 186, 226),
+    "lime_terracotta": (180, 220, 190), "orange_terracotta": (248, 222, 170), "magenta_terracotta": (228, 184, 214),
+    "light_gray_terracotta": (214, 206, 200), "white_terracotta": (236, 228, 220),
+    "light_blue_terracotta": (176, 206, 226),
+}
+
+
+def grid(path):
+    names, ids, rows = [""], {}, []
+    with open(path) as fh:
+        next(fh)
+        for line in fh:
+            x, y, z, block = line.rstrip("\n").split(",", 3)
+            name = block.strip('"').split("[")[0].removeprefix("minecraft:")
+            if name not in ids:
+                ids[name] = len(names)
+                names.append(name)
+            rows.append((int(x), int(y), int(z), ids[name]))
+    a = np.array(rows)
+    g = np.zeros(a[:, :3].max(0) + 1, np.uint8)
+    g[tuple(a[:, :3].T)] = a[:, 3]
+    colour = np.array([(255, 255, 255)] + [COLOUR.get(n, (200, 120, 200)) for n in names[1:]], np.uint8)
+    return g, names, colour
+
+
+def plan(g, names, colour, y, storey=4):
+    """The floor at feet height y: what stands on it, else the floor itself."""
+    out = np.full((g.shape[0], g.shape[2], 3), 255, np.uint8)
+    skip = [names.index(n) for n in ("lantern",) if n in names]
+    for k in range(y - 1, min(y + 2, g.shape[1])):
+        layer = g[:, k].copy()
+        layer[np.isin(layer, skip)] = 0
+        if k == y + 1:             # only walls rise this high; keep doors and steps on show
+            layer[(g[:, y] != 0)] = 0
+        out[layer > 0] = colour[layer[layer > 0]]
+    stair = names.index("stone_brick_stairs") if "stone_brick_stairs" in names else -1
+    for k in range(y, min(y + storey, g.shape[1])):
+        hit = g[:, k] == stair
+        t = (k - y) / storey
+        out[hit] = (214, int(48 + 120 * t), int(48 + 100 * t))
+    return out.transpose(1, 0, 2)
+
+
+def cutaway(g, colour, s=3):
+    """Seen from the south-east, 2:1, painter's order."""
+    nx, ny, nz = g.shape
+    width, height = (nx + nz) * s, (nx + nz) * s // 2 + ny * s + 2 * s
+    img = np.full((height, width, 3), 255, np.uint8)
+    x, y, z = np.nonzero(g)
+    # Skip blocks nobody can see: covered above, east and south.
+    pad = np.pad(g, ((0, 1), (0, 1), (0, 1)))
+    seen = (pad[x + 1, y, z] == 0) | (pad[x, y + 1, z] == 0) | (pad[x, y, z + 1] == 0)
+    x, y, z = x[seen], y[seen], z[seen]
+    order = np.lexsort((y, x + z))
+    x, y, z = x[order], y[order], z[order]
+    c = colour[g[x, y, z]].astype(float)
+    left = (x - z + nz - 1) * s
+    top = (x + z) * s // 2 + (ny - 1 - y) * s
+    for i in range(2 * s):
+        half = i if i < s else 2 * s - 1 - i
+        for j in range(2 * s):
+            lid = s // 2
+            row = top + j + (lid - half // 2)
+            shade = 1.0 if j < half + 1 else (0.72 if i < s else 0.86)
+            if j > s + half:
+                continue
+            img[np.clip(row, 0, height - 1), left + i] = (c * shade).astype(np.uint8)
+    return img
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("build", type=Path)
+    ap.add_argument("--scale", type=int, default=4)
+    a = ap.parse_args()
+    g, names, colour = grid(a.build / "blocks.csv")
+    levels = json.loads((a.build / "report.json").read_text())["feet"]
+    for name, y in levels.items():
+        img = Image.fromarray(plan(g, names, colour, y)).resize(
+            (g.shape[0] * a.scale, g.shape[2] * a.scale), Image.NEAREST)
+        ImageDraw.Draw(img).text((8, 8), f"{name}  (feet at y={y})", fill=(0, 0, 0))
+        img.save(a.build / f"plan_{name}.png")
+    Image.fromarray(cutaway(g, colour)).save(a.build / "cutaway.png")
+
+
+if __name__ == "__main__":
+    main()

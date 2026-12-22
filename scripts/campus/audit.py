@@ -22,7 +22,7 @@ from scipy.sparse import coo_matrix
 from scipy.sparse.csgraph import breadth_first_order, connected_components
 
 DIRS = {"north": (0, -1), "south": (0, 1), "east": (1, 0), "west": (-1, 0)}
-AIR, SOLID, SLAB, DOOR, LADDER, STAIR = 0, 1, 2, 3, 4, 5
+AIR, SOLID, SLAB, DOOR, LADDER, STAIR, RAIL = 0, 1, 2, 3, 4, 5, 6
 
 
 def kind_of(name):
@@ -30,7 +30,7 @@ def kind_of(name):
     body = name.split("[")[0]
     kind = (DOOR if body.endswith("_door") else LADDER if body.endswith("ladder") else
             STAIR if body.endswith("_stairs") else SLAB if "type=bottom" in name else
-            AIR if body.endswith("lantern") else SOLID)
+            RAIL if body.endswith("_bars") else AIR if body.endswith("lantern") else SOLID)
     return kind, 1 + list(DIRS).index(name.split("facing=")[1].split(",")[0].rstrip("]")) if kind == STAIR else 0
 
 
@@ -206,7 +206,7 @@ def main():
             print("  shut", *r)
         for r in gone:
             print("  no floor", *r)
-    return bool(result["stairs"]["unsolved"] or result["stairs"]["cut_off"])
+    return bool(result["stairs"]["unsolved"] or result["stairs"]["cut_off"] or lost or not len(outside))
 
 
 if __name__ == "__main__":

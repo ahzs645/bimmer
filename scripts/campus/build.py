@@ -33,13 +33,12 @@ FLOORS = {"deck": "smooth_stone", "walkway": "polished_andesite", "floor": "smoo
           "dining": "acacia_planks", "suite": "light_gray_terracotta", "other": "white_terracotta",
           "washroom": "light_blue_terracotta"}
 WALL_IN, WALL_OUT = "minecraft:white_concrete", "minecraft:light_gray_concrete"
-MASS = "minecraft:stone_bricks"
+MASS = "minecraft:polished_diorite"        # stone brick means "stair" to the other audits
 STEP = "minecraft:stone_brick_stairs[facing={},half=bottom,shape=straight,waterlogged=false]"
 LANDING = "minecraft:stone_bricks"
 GLASS = "minecraft:glass"
 ROOF, GLASS_ROOF = "minecraft:smooth_stone", "minecraft:light_blue_stained_glass"
 LAMP = "minecraft:lantern[hanging=true,waterlogged=false]"
-FENCE = "minecraft:iron_bars"
 
 
 class World:
@@ -162,7 +161,7 @@ class Builder:
             mv = r.pop("moved")
             r["moved_median"], r["moved_p99"] = (round(float(np.percentile(mv, q)), 2) for q in (50, 99))
         self.report["snap"] = rep
-        self.world = World(self.shape, min(self.table.values()) - 3, max(self.table.values()) + 8)
+        self.world = World(self.shape, min(self.table.values()) - 9, max(self.table.values()) + 8)
 
     def read_ground(self):
         from scipy.interpolate import LinearNDInterpolator, NearestNDInterpolator
@@ -258,7 +257,7 @@ class Builder:
     # -- doors --------------------------------------------------------------
     def doors(self):
         tally = collections.Counter()
-        self.door_cells = []
+        self.door_cells, self.hung = [], set()
         for number, layer in enumerate(self.layers):
             for geom, (mm, kind) in zip(layer.parts["doors"], layer.door_meta):
                 rect = geom.minimum_rotated_rectangle
@@ -364,6 +363,7 @@ class Builder:
     def hang(self, cells, y, axis):
         face = "east" if axis == 0 else "south"
         for k, (r, c) in enumerate(cells):
+            self.hung.add((r, c, y, axis))
             # Facing east, the hinge's left is north; facing south, it is east.
             first_is_left = axis == 0
             hinge = "left" if (k == 0) == first_is_left or len(cells) == 1 else "right"
@@ -487,7 +487,8 @@ class Builder:
     def name_flights(self):
         """Name each flight by the nearest stair number the source uses."""
         raw = self.plan["graph"]["raw"]
-        marks = [(row[1], row[5] / 1000, row[6] / 1000) for row in raw["targets"].get("stairs", [])]
+        marks = [(row[1] or row[2], row[5] / 1000, row[6] / 1000) for row in raw["targets"].get("stairs", [])
+                 if raw["storeys"][row[4]] in self.plan["bases"]]
         seen = collections.Counter()
         for f in self.flights:
             c = sh.union_all([p for _, p in f.treads]).centroid
@@ -530,6 +531,52 @@ class Builder:
         for q in f.steps:
             for k in range(3 if q in rises else 2):
                 w.hold[q[2] + k - w.y0, q[0], q[1]] = True
+
+    def pair_doors(self):
+        """Doors that ended up side by side open like a pair."""
+        w = self.world
+        lower = {(r, c, y): axis for r, c, y, axis in self.hung}
+        for (r, c, y), axis in sorted(lower.items()):
+            step = (1, 0) if axis == 0 else (0, 1)
+            if lower.get((r - step[0], c - step[1], y)) == axis:
+                continue
+            run = [(r, c)]
+            while lower.get((run[-1][0] + step[0], run[-1][1] + step[1], y)) == axis:
+                run.append((run[-1][0] + step[0], run[-1][1] + step[1]))
+            for i in range(0, len(run), 2):
+                self.hang(run[i:i + 2], y, axis)
+
+    def guards(self):
+        """Rails where a floor ends in the air: deck edges, wells and voids.
+        Only where people can still get past."""
+        w = self.world
+        rails = set()
+
+        def drop(q, y):
+            return all(w.kind(*q, y + k) == "air" for k in (1, 0, -1, -2))
+
+        def open_(q, y):
+            return w.kind(*q, y - 1) in ("floor", "landing", "keep") and w.kind(*q, y) in ("air", "door")
+        for l in self.layers:
+            for r, c in zip(*np.nonzero((l.level > -99) & ~l.walls)):
+                y, q = int(l.level[r, c]), (int(r), int(c))
+                if w.kind(*q, y - 1) != "floor" or w.kind(*q, y) != "air" or w.held(*q, y):
+                    continue
+                sides = [(q[0] + a, q[1] + b) for a, b, _ in st.DIRS]
+                if any(w.kind(*n, y) == "door" or w.kind(*n, y - 1) == "keep" or
+                       w.kind(*n, y) == "keep" and (*n, y) not in rails for n in sides):
+                    continue
+                edge = [i for i, n in enumerate(sides) if drop(n, y)]
+                # The walk must carry on beside the rail, two deep where it can.
+                if not edge or not all(open_(sides[(i + 2) % 4], y) for i in edge) or self.blocks_way(*q, y):
+                    continue
+                w.put(*q, y, "minecraft:iron_bars", "keep")
+                rails.add((*q, y))
+        for r, c, y in rails:
+            joins = [(n, (r + a, c + b, y) in rails or w.kind(r + a, c + b, y) == "wall") for a, b, n in st.DIRS]
+            w.put(r, c, y, "minecraft:iron_bars[" + ",".join(f"{n}={str(v).lower()}" for n, v in sorted(joins))
+                  + ",waterlogged=false]", "keep")
+        self.report["rails"] = len(rails)
 
     def kerbs(self):
         """A stair block wherever two floors meet one block apart, so that no
@@ -909,7 +956,7 @@ class Builder:
         sheet that audit.py marks this build against."""
         g = self.plan["graph"]
         n, names = g["nodes"], g["storeys"]
-        base = {"B": -2200, "1": -1000, "2": 4400, "3": 7400, "4": 10400}
+        base = self.plan["bases"]
         known = np.array(sorted(self.table))
         xy = self.map.forward(np.c_[n["x"], n["z"]] / 1000.0)
         nodes = []
@@ -933,7 +980,7 @@ class Builder:
                 y = self.table[min(self.table, key=lambda h: abs(h - mm))]
                 hit = cover([moved(layer, self.map.shape(shape))], self.shape) & ~layer.walls
                 cells = np.argwhere(hit)
-                inside.append(dict(number=number, storey=s["storey"],
+                inside.append(dict(number=str(number), storey=s["storey"],
                                    cells=[feet((int(r), int(c), y)) for r, c in cells]))
         return dict(nodes=nodes, edges=edges, rooms=rooms, inside=inside,
                     doors=[[feet((*q, y)) for q in cells] for *_, (cells, y) in self.door_cells])
@@ -959,6 +1006,9 @@ class Builder:
         (out / "places.json").write_text(json.dumps(self.places(feet)))
         (out / "stairs.json").write_text(json.dumps(dict(stairs=[r for r in rows if r["option"]],
                                                          unsolved=[r for r in rows if not r["option"]]), indent=0))
+        label = {-2200: "B", -1000: "1-low", 0: "1", 1000: "1-high", 3000: "2-gallery", 4400: "2", 7400: "3",
+                 9100: "3-06", 10400: "4", 13400: "5"}
+        self.report["feet"] = {label.get(h, str(h)): int(y - w.y0 - base[1]) for h, y in sorted(self.table.items())}
         self.report["blocks"] = len(ys)
         self.report["size"] = [int(np.ptp(v)) + 1 for v in (cs, ys, rs)]
         self.report["stairs"] = dict(collections.Counter(f.option or "UNSOLVED" for f in self.flights))
@@ -995,7 +1045,7 @@ def main():
     b.kerbs(); tick("level changes")
     # Before the lifts exist, so that stairs alone have to reach everything.
     b.reconcile(); b.kerbs(); tick("reconciled with the walking network")
-    b.lifts(); tick("lifts")
+    b.lifts(); b.pair_doors(); b.guards(); tick("lifts and rails")
     b.tiers(); b.windows(); b.lamps(); tick("seating, windows and lamps")
     b.save(a.out); tick("saved")
     print(json.dumps({k: v for k, v in b.report.items()}, indent=1, default=int))

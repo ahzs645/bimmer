@@ -255,6 +255,8 @@ def levels(plan, storey_blocks=4):
     the half-levels keep their share, rounded, at least one apart.
     """
     k = storey_blocks
+    if "table" in plan:                    # a building of plain storeys: mm -> its number
+        return {h: i * k for h, i in plan["table"].items()}
     table = {-2200: -k - 1, -1000: -1, 0: 0, 1000: 1, 3000: 3,
              4400: 1 + k, 7400: 1 + 2 * k, 9100: 1 + 2 * k + 2, 10400: 1 + 3 * k, 13400: 1 + 4 * k}
     found = sorted({h for s in plan["storeys"].values() for h in s["levels"]})
@@ -273,5 +275,5 @@ class height_curve:
 
     def __call__(self, mm):
         mm = np.asarray(mm, float)
-        top = self.x[-1]
-        return np.interp(mm, self.x, self.y) + np.where(mm > top, (mm - top) / 750, 0)
+        low, top = self.x[0], self.x[-1]
+        return np.interp(mm, self.x, self.y) + np.where(mm > top, mm - top, np.minimum(mm - low, 0)) / 750

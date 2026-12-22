@@ -222,6 +222,15 @@ def read_fifth(root):
     return out
 
 
+def survey(root):
+    """The LiDAR ground: longitude, latitude, metres above sea level."""
+    g = json.loads((root / PAGE / "campus-ground.json").read_text())
+    packed = np.frombuffer((root / PAGE / "campus-ground.bin").read_bytes(), "<u2").reshape(g["rows"], g["columns"])
+    r, c = np.nonzero(packed)
+    return (g["west"] + (c + 0.5) * g["step"][0], g["north"] - (r + 0.5) * g["step"][1],
+            g["base"] + packed[r, c] / 100)
+
+
 def read_outdoors(root):
     """The shell and the ground: open decks, roofs, window panes, LiDAR heights."""
     tri = decode(gzip.decompress((root / PAGE / "campus-exterior.bin").read_bytes()))[0]
@@ -258,13 +267,10 @@ def read_outdoors(root):
     world = mercator(ring[[i for *_, i in corners]])
     A = np.c_[local, np.ones(6)]
     (a, b), *_ = np.linalg.lstsq(A, world, rcond=None)
-    g = json.loads((root / PAGE / "campus-ground.json").read_text())
-    packed = np.frombuffer((root / PAGE / "campus-ground.bin").read_bytes(), "<u2").reshape(g["rows"], g["columns"])
-    r, c = np.nonzero(packed)
-    lng = g["west"] + (c + 0.5) * g["step"][0]
-    lat = g["north"] - (r + 0.5) * g["step"][1]
+    lng, lat, height = survey(root)
     q = (mercator(np.c_[lng, lat]) - b) / a
-    out["ground"] = np.c_[q.real, -q.imag, g["base"] + packed[r, c] / 100 - g["floor1"]]
+    floor1 = json.loads((root / PAGE / "campus-ground.json").read_text())["floor1"]
+    out["ground"] = np.c_[q.real, -q.imag, height - floor1]
     return out
 
 
@@ -284,7 +290,8 @@ def read(root):
             stops[name].append(dict(storey=s, at=(x, z), y=base[s] + y, unsure=bool(unsure)))
     entrances = json.loads((root / PAGE / "entrances.json").read_text())["candidates"]
     return dict(storeys={s["storey"]: s for s in storeys}, graph=read_graph(root),
-                lifts=dict(stops), entrances=entrances, **outdoors)
+                lifts=dict(stops), entrances=entrances,
+                bases={k: v for k, v in BASE_MM.items() if k != "5"}, **outdoors)
 
 
 if __name__ == "__main__":
