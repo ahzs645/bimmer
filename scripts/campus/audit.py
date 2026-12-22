@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
 """Can you get everywhere on foot, without jumping?
 
-    audit.py out/campus
+    audit.py out/campus [-v] [--lifts]
 
 Reads only blocks.csv and what the build claims (stairs.json, places.json),
 and floods the world with the moves walker/ proved against real Minecraft
 physics: level steps, stair blocks entered the way they face with three clear
 blocks above the foot, half-block steps, ladders. Doors open. No jumps, no
-drops. Then asks of the source's own walking network: is every room, stair
+drops, and unless --lifts is given no lift ladders either. Then asks of the source's own walking network: is every room, stair
 and corridor junction in the same connected piece as here?
 """
 from __future__ import annotations
@@ -19,7 +19,7 @@ from pathlib import Path
 
 import numpy as np
 from scipy.sparse import coo_matrix
-from scipy.sparse.csgraph import connected_components
+from scipy.sparse.csgraph import breadth_first_order, connected_components
 
 DIRS = {"north": (0, -1), "south": (0, 1), "east": (1, 0), "west": (-1, 0)}
 AIR, SOLID, SLAB, DOOR, LADDER, STAIR = 0, 1, 2, 3, 4, 5
@@ -60,8 +60,10 @@ def load(path):
     return K, F, grass
 
 
-def flood(K, F):
-    """Label every place a player can stand with its walk-connected piece."""
+def flood(K, F, graph=False):
+    """Label every place a player can stand with its walk-connected piece.
+
+    With `graph`, also the links themselves, to trace routes along."""
     free = np.isin(K, (AIR, DOOR, LADDER))
     air = K == AIR
     up = lambda a, k: np.pad(a, ((0, 0), (0, k), (0, 0)))[:, k:]          # noqa: E731
@@ -98,9 +100,25 @@ def flood(K, F):
     link(ids[p], ids[q], full[p] & full[q] & (K[p] == LADDER))
     a, b = np.concatenate(A), np.concatenate(B)
     n = stand.size
-    _, label = connected_components(coo_matrix((np.ones(len(a), bool), (a, b)), (n, n)), directed=False)
-    label = label.reshape(stand.shape)
-    return np.where(stand, label, -1)
+    links = coo_matrix((np.ones(len(a), bool), (a, b)), (n, n))
+    _, label = connected_components(links, directed=False)
+    label = np.where(stand, label.reshape(stand.shape), -1)
+    return (label, links.tocsr()) if graph else label
+
+
+def tours(label, links, main, start, goals):
+    """One continuous walk from the start to each goal, for walk_stairs.mjs --tour."""
+    root = int(np.ravel_multi_index(start, label.shape))
+    _, back = breadth_first_order(links, root, directed=False)
+    out = []
+    for name, p in goals:
+        i, way = int(np.ravel_multi_index(p, label.shape)), []
+        while i >= 0:
+            way.append([int(v) for v in np.unravel_index(i, label.shape)])
+            i = int(back[i])
+        if len(way) > 1:
+            out.append(dict(id=name, path=way[::-1]))
+    return out
 
 
 def find(label, main, p, reach=1):
@@ -119,7 +137,10 @@ def find(label, main, p, reach=1):
 def main():
     out = Path(sys.argv[1])
     K, F, grass = load(out / "blocks.csv")
-    label = flood(K, F)
+    lifts = "--lifts" in sys.argv
+    if not lifts:                       # stairs alone must do: ladders count as empty air
+        K[K == LADDER] = AIR
+    label, links = flood(K, F, graph=True)
     places = json.loads((out / "places.json").read_text())
     stairs = json.loads((out / "stairs.json").read_text())
     count = collections.Counter(int(label[tuple(p)]) for p in places["nodes"] if p and label[tuple(p)] >= 0)
@@ -128,7 +149,7 @@ def main():
     result = dict(main_piece_cells=int((label == main_piece).sum()))
 
     bad = [s["id"] for s in stairs["stairs"] for end in (s["path"][0], s["path"][-1])
-           if label[tuple(end)] != main_piece]
+           if s["option"] != "lift" and label[tuple(end)] != main_piece]
     n = [s for s in stairs["stairs"] if s["option"] != "lift"]
     result["stairs"] = dict(total=len(n) + len(stairs["unsolved"]), unsolved=[s["id"] for s in stairs["unsolved"]],
                             cut_off=sorted(set(bad)))
@@ -141,20 +162,50 @@ def main():
         if not ok:
             lost.append((r["number"], r["storey"], places["nodes"][r["entries"][0]]))
     result["rooms"] = dict(reached=rooms[True], lost=lost)
+    # Inside each drawn room, not just at its door.
+    shut, open_, gone = [], 0, []
+    for r in places.get("inside", []):
+        here = [label[x, y + d, z] for x, y, z in r["cells"] for d in (0, 1)]
+        here = [v for v in here if v >= 0]
+        if not here:
+            gone.append((r["number"], r["storey"], len(r["cells"])))
+        elif main_piece in here:
+            open_ += 1
+        else:
+            shut.append((r["number"], r["storey"], r["cells"][len(r["cells"]) // 2]))
+    result["inside"] = dict(open=open_, shut=shut, no_floor=gone)
     known = [i for i, v in enumerate(nodes) if v is not None]
     result["junctions"] = dict(reached=sum(nodes[i] == main_piece for i in known), total=len(known))
     doors = [any(label[x + a, y, z + b] == main_piece for x, y, z in d for a, b in ((0, 1), (1, 0), (0, -1), (-1, 0)))
              for d in places["doors"]]
     result["doors"] = dict(reached=sum(doors), total=len(doors))
+    # Real walks for the physics engine: from the grass to every stair and to
+    # rooms spread over every storey.
+    outside = np.argwhere(np.pad(grass, ((0, 0), (1, 0), (0, 0)))[:, :-1] & (label == main_piece))
+    result["grass_cells_joined"] = len(outside)
+    if len(outside):
+        start = tuple(outside[len(outside) // 2])
+        goals = [(f"{s['id']} {end}", tuple(s["path"][i])) for s in n for i, end in ((0, "foot"), (-1, "head"))]
+        inside = [(r, [q for q in r["cells"] if label[tuple(q)] == main_piece]) for r in places.get("inside", [])]
+        inside = [(r, q) for r, q in inside if q]
+        goals += [(f"room {r['number']} {r['storey']}", tuple(q[len(q) // 2])) for r, q in inside[::8]]
+        goals = [(k, p) for k, p in goals if label[p] == main_piece]
+        (out / "tours.json").write_text(json.dumps(dict(tours=tours(label, links, main_piece, start, goals))))
     (out / "audit.json").write_text(json.dumps(result, indent=1))
     print(f"stairs    {result['stairs']['total']}: unsolved {result['stairs']['unsolved']}, "
           f"cut off from the rest {result['stairs']['cut_off']}")
     print(f"rooms     {rooms[True]} of {sum(rooms.values())} reached without a jump")
+    print(f"inside    {open_} rooms entered, {len(shut)} shut, {len(gone)} with no floor of their own")
     print(f"junctions {result['junctions']['reached']} of {result['junctions']['total']}")
+    print(f"grass     {result['grass_cells_joined']} cells joined to the building")
     print(f"doors     {sum(doors)} of {len(doors)}")
     if "-v" in sys.argv:
         for r in lost:
             print("  lost", *r)
+        for r in shut:
+            print("  shut", *r)
+        for r in gone:
+            print("  no floor", *r)
     return bool(result["stairs"]["unsolved"] or result["stairs"]["cut_off"])
 
 
