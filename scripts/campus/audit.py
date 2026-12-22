@@ -150,7 +150,8 @@ def main():
     K, F, grass = load(out / "blocks.csv")
     lifts = "--lifts" in sys.argv
     if not lifts:                       # stairs alone must do: ladders count as empty air
-        K[K == LADDER] = AIR
+        shafts = K == LADDER
+        K[shafts] = AIR
     label, links, number = flood(K, F, graph=True)
     places = json.loads((out / "places.json").read_text())
     stairs = json.loads((out / "stairs.json").read_text())
@@ -191,7 +192,13 @@ def main():
     result["junctions"] = dict(reached=sum(nodes[i] == main_piece for i in known), total=len(known))
     doors = [any(label[x + a, y, z + b] == main_piece for x, y, z in d for a, b in ((0, 1), (1, 0), (0, -1), (-1, 0)))
              for d in places["doors"]]
-    result["doors"] = dict(reached=sum(doors), total=len(doors))
+    # A door is no use with a wall behind it: some leaf must be open in front and behind.
+    def blocked(x, y, z):
+        return K[x, y, z] in (SOLID, RAIL) or K[x, y + 1, z] in (SOLID, RAIL, STAIR) or \
+            (K[x, y - 2:y + 1, z] == AIR).all() and not (not lifts and shafts[x, y - 1:y + 1, z].any())
+    blind = [d[0] for d in places["doors"]
+             if not any(not blocked(x + a, y, z + b) and not blocked(x - a, y, z - b) for x, y, z in d for a, b in ((0, 1), (1, 0)))]
+    result["doors"] = dict(reached=sum(doors), total=len(doors), blind=blind)
     # The paths outside: every cell of each on the same piece as the buildings.
     paths = places.get("paths", [])
     torn = [(p["id"], p["name"], int(sum(label[tuple(c)] != main_piece for c in p["cells"])), len(p["cells"])) for p in paths
@@ -223,7 +230,7 @@ def main():
     print(f"inside    {open_} rooms entered, {len(shut)} shut, {len(gone)} with no floor of their own")
     print(f"junctions {result['junctions']['reached']} of {result['junctions']['total']}")
     print(f"grass     {result['grass_cells_joined']} cells joined to the building")
-    print(f"doors     {sum(doors)} of {len(doors)}")
+    print(f"doors     {sum(doors)} of {len(doors)}, {len(blind)} open onto a wall or a drop")
     if paths:
         print(f"paths     {len(paths) - len(torn)} of {len(paths)} joined to the buildings without a jump")
     if "-v" in sys.argv:
@@ -233,9 +240,14 @@ def main():
             print("  lost", *r)
         for r in shut:
             print("  shut", *r)
+        for p in blind:
+            print("  blind door", *p)
+        for i in known:
+            if nodes[i] != main_piece:
+                print("  junction", *places["nodes"][i])
         for r in gone:
             print("  no floor", *r)
-    return bool(result["stairs"]["unsolved"] or result["stairs"]["cut_off"] or broken or lost or torn or not len(outside))
+    return bool(result["stairs"]["unsolved"] or result["stairs"]["cut_off"] or broken or lost or torn or blind or not len(outside))
 
 
 if __name__ == "__main__":

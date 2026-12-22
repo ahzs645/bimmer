@@ -123,7 +123,6 @@ y,z,x,n,block
 1,12,2,1,white_concrete
 1,12,4,1,white_concrete
 1,12,6,1,white_concrete
-1,12,8,1,white_concrete
 1,12,10,1,light_gray_concrete
 1,13,2,1,white_concrete
 1,13,4,1,"oak_door[facing=east,half=lower,hinge=left,open=false,powered=false]"
@@ -173,7 +172,6 @@ y,z,x,n,block
 2,12,2,1,white_concrete
 2,12,4,1,white_concrete
 2,12,6,1,white_concrete
-2,12,8,1,white_concrete
 2,12,10,1,light_gray_concrete
 2,13,2,1,white_concrete
 2,13,4,1,"oak_door[facing=east,half=upper,hinge=left,open=false,powered=false]"

@@ -502,7 +502,6 @@ y,z,x,n,block
 4,11,10,1,white_concrete
 4,11,13,1,white_concrete
 4,11,15,1,"oak_door[facing=east,half=lower,hinge=left,open=false,powered=false]"
-4,11,16,1,white_concrete
 4,11,18,1,"oak_door[facing=east,half=lower,hinge=left,open=false,powered=false]"
 4,11,29,1,"oak_door[facing=east,half=lower,hinge=left,open=false,powered=false]"
 4,11,37,1,"oak_door[facing=east,half=lower,hinge=left,open=false,powered=false]"
@@ -513,7 +512,7 @@ y,z,x,n,block
 4,12,10,1,white_concrete
 4,12,11,1,"oak_door[facing=north,half=lower,hinge=left,open=false,powered=false]"
 4,12,12,2,white_concrete
-4,12,15,1,"oak_door[facing=east,half=lower,hinge=left,open=false,powered=false]"
+4,12,15,1,"oak_door[facing=east,half=lower,hinge=right,open=false,powered=false]"
 4,12,16,1,white_concrete
 4,12,17,1,"oak_door[facing=north,half=lower,hinge=left,open=false,powered=false]"
 4,12,18,1,white_concrete
@@ -521,8 +520,7 @@ y,z,x,n,block
 4,12,37,1,white_concrete
 4,12,41,1,light_gray_concrete
 4,13,3,1,"oak_door[facing=east,half=lower,hinge=left,open=false,powered=false]"
-4,13,15,1,"oak_door[facing=east,half=lower,hinge=right,open=false,powered=false]"
-4,13,16,1,white_concrete
+4,13,15,2,white_concrete
 4,13,18,1,white_concrete
 4,13,29,1,white_concrete
 4,13,30,1,"oak_door[facing=north,half=lower,hinge=left,open=false,powered=false]"
@@ -544,7 +542,7 @@ y,z,x,n,block
 4,15,7,1,"oak_door[facing=east,half=lower,hinge=left,open=false,powered=false]"
 4,15,9,1,white_concrete
 4,15,13,1,white_concrete
-4,15,15,1,white_concrete
+4,15,15,1,"oak_door[facing=east,half=lower,hinge=left,open=false,powered=false]"
 4,15,18,1,white_concrete
 4,15,29,1,white_concrete
 4,15,34,1,white_concrete
@@ -555,7 +553,7 @@ y,z,x,n,block
 4,16,7,1,white_concrete
 4,16,9,1,white_concrete
 4,16,13,1,white_concrete
-4,16,15,1,"oak_door[facing=east,half=lower,hinge=left,open=false,powered=false]"
+4,16,15,1,"oak_door[facing=east,half=lower,hinge=right,open=false,powered=false]"
 4,16,18,1,white_concrete
 4,16,29,1,white_concrete
 4,16,34,1,white_concrete
@@ -689,7 +687,6 @@ y,z,x,n,block
 5,11,10,1,white_concrete
 5,11,13,1,white_concrete
 5,11,15,1,"oak_door[facing=east,half=upper,hinge=left,open=false,powered=false]"
-5,11,16,1,white_concrete
 5,11,18,1,"oak_door[facing=east,half=upper,hinge=left,open=false,powered=false]"
 5,11,29,1,"oak_door[facing=east,half=upper,hinge=left,open=false,powered=false]"
 5,11,37,1,"oak_door[facing=east,half=upper,hinge=left,open=false,powered=false]"
@@ -700,7 +697,7 @@ y,z,x,n,block
 5,12,10,1,white_concrete
 5,12,11,1,"oak_door[facing=north,half=upper,hinge=left,open=false,powered=false]"
 5,12,12,2,white_concrete
-5,12,15,1,"oak_door[facing=east,half=upper,hinge=left,open=false,powered=false]"
+5,12,15,1,"oak_door[facing=east,half=upper,hinge=right,open=false,powered=false]"
 5,12,16,1,white_concrete
 5,12,17,1,"oak_door[facing=north,half=upper,hinge=left,open=false,powered=false]"
 5,12,18,1,white_concrete
@@ -708,8 +705,7 @@ y,z,x,n,block
 5,12,37,1,white_concrete
 5,12,41,1,light_gray_concrete
 5,13,3,1,"oak_door[facing=east,half=upper,hinge=left,open=false,powered=false]"
-5,13,15,1,"oak_door[facing=east,half=upper,hinge=right,open=false,powered=false]"
-5,13,16,1,white_concrete
+5,13,15,2,white_concrete
 5,13,18,1,white_concrete
 5,13,29,1,white_concrete
 5,13,30,1,"oak_door[facing=north,half=upper,hinge=left,open=false,powered=false]"
@@ -732,7 +728,7 @@ y,z,x,n,block
 5,15,7,1,"oak_door[facing=east,half=upper,hinge=left,open=false,powered=false]"
 5,15,9,1,white_concrete
 5,15,13,1,white_concrete
-5,15,15,1,white_concrete
+5,15,15,1,"oak_door[facing=east,half=upper,hinge=left,open=false,powered=false]"
 5,15,18,1,white_concrete
 5,15,29,1,white_concrete
 5,15,34,1,white_concrete
@@ -742,7 +738,7 @@ y,z,x,n,block
 5,16,7,1,white_concrete
 5,16,9,1,white_concrete
 5,16,13,1,white_concrete
-5,16,15,1,"oak_door[facing=east,half=upper,hinge=left,open=false,powered=false]"
+5,16,15,1,"oak_door[facing=east,half=upper,hinge=right,open=false,powered=false]"
 5,16,18,1,white_concrete
 5,16,29,1,white_concrete
 5,16,34,1,white_concrete

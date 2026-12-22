@@ -1107,7 +1107,6 @@ y,z,x,n,block
 1,8,11,1,white_concrete
 1,8,14,1,white_concrete
 1,8,17,1,white_concrete
-1,8,20,2,white_concrete
 1,8,22,1,"oak_door[facing=east,half=lower,hinge=left,open=false,powered=false]"
 1,8,26,1,light_gray_concrete
 1,8,46,1,light_gray_concrete
@@ -1560,7 +1559,7 @@ y,z,x,n,block
 1,36,9,1,white_concrete
 1,36,11,1,white_concrete
 1,36,20,1,white_concrete
-1,36,22,4,white_concrete
+1,36,22,3,white_concrete
 1,36,26,1,"oak_door[facing=east,half=lower,hinge=left,open=false,powered=false]"
 1,36,28,1,white_concrete
 1,36,33,1,glass
@@ -1602,7 +1601,7 @@ y,z,x,n,block
 1,38,0,1,light_gray_concrete
 1,38,9,1,white_concrete
 1,38,11,1,white_concrete
-1,38,20,1,white_concrete
+1,38,20,1,"oak_door[facing=east,half=lower,hinge=left,open=false,powered=false]"
 1,38,22,4,white_concrete
 1,38,26,2,light_gray_concrete
 1,38,33,9,glass
@@ -1617,8 +1616,7 @@ y,z,x,n,block
 1,38,72,1,light_gray_concrete
 1,39,0,1,light_gray_concrete
 1,39,6,4,white_concrete
-1,39,11,9,white_concrete
-1,39,20,1,"oak_door[facing=east,half=lower,hinge=left,open=false,powered=false]"
+1,39,11,10,white_concrete
 1,39,22,1,"oak_door[facing=east,half=lower,hinge=left,open=false,powered=false]"
 1,39,26,1,light_gray_concrete
 1,39,46,1,light_gray_concrete
@@ -1634,8 +1632,7 @@ y,z,x,n,block
 1,39,72,1,light_gray_concrete
 1,40,0,1,light_gray_concrete
 1,40,1,1,"oak_door[facing=south,half=lower,hinge=left,open=false,powered=false]"
-1,40,2,1,white_concrete
-1,40,3,1,"oak_door[facing=east,half=lower,hinge=left,open=false,powered=false]"
+1,40,2,2,white_concrete
 1,40,6,1,"oak_door[facing=east,half=lower,hinge=left,open=false,powered=false]"
 1,40,22,1,white_concrete
 1,40,23,1,"oak_door[facing=south,half=lower,hinge=left,open=false,powered=false]"
@@ -1680,9 +1677,7 @@ y,z,x,n,block
 1,42,67,1,light_gray_concrete
 1,43,0,1,light_gray_concrete
 1,43,3,1,white_concrete
-1,43,6,3,white_concrete
-1,43,9,1,"oak_door[facing=south,half=lower,hinge=left,open=false,powered=false]"
-1,43,10,1,white_concrete
+1,43,6,5,white_concrete
 1,43,12,1,white_concrete
 1,43,15,1,white_concrete
 1,43,18,1,white_concrete
@@ -1815,7 +1810,6 @@ y,z,x,n,block
 2,8,11,1,white_concrete
 2,8,14,1,white_concrete
 2,8,17,1,white_concrete
-2,8,20,2,white_concrete
 2,8,22,1,"oak_door[facing=east,half=upper,hinge=left,open=false,powered=false]"
 2,8,26,1,glass
 2,8,46,1,light_gray_concrete
@@ -2259,7 +2253,7 @@ y,z,x,n,block
 2,36,9,1,white_concrete
 2,36,11,1,white_concrete
 2,36,20,1,white_concrete
-2,36,22,4,white_concrete
+2,36,22,3,white_concrete
 2,36,26,1,"oak_door[facing=east,half=upper,hinge=left,open=false,powered=false]"
 2,36,28,1,white_concrete
 2,36,33,1,glass
@@ -2299,7 +2293,7 @@ y,z,x,n,block
 2,38,0,1,glass
 2,38,9,1,white_concrete
 2,38,11,1,white_concrete
-2,38,20,1,white_concrete
+2,38,20,1,"oak_door[facing=east,half=upper,hinge=left,open=false,powered=false]"
 2,38,22,4,white_concrete
 2,38,26,1,glass
 2,38,27,1,light_gray_concrete
@@ -2315,8 +2309,7 @@ y,z,x,n,block
 2,38,72,1,light_gray_concrete
 2,39,0,1,glass
 2,39,6,4,white_concrete
-2,39,11,9,white_concrete
-2,39,20,1,"oak_door[facing=east,half=upper,hinge=left,open=false,powered=false]"
+2,39,11,10,white_concrete
 2,39,22,1,"oak_door[facing=east,half=upper,hinge=left,open=false,powered=false]"
 2,39,26,1,glass
 2,39,46,1,light_gray_concrete
@@ -2332,8 +2325,7 @@ y,z,x,n,block
 2,39,72,1,light_gray_concrete
 2,40,0,1,light_gray_concrete
 2,40,1,1,"oak_door[facing=south,half=upper,hinge=left,open=false,powered=false]"
-2,40,2,1,white_concrete
-2,40,3,1,"oak_door[facing=east,half=upper,hinge=left,open=false,powered=false]"
+2,40,2,2,white_concrete
 2,40,6,1,"oak_door[facing=east,half=upper,hinge=left,open=false,powered=false]"
 2,40,22,1,white_concrete
 2,40,23,1,"oak_door[facing=south,half=upper,hinge=left,open=false,powered=false]"
@@ -2382,9 +2374,7 @@ y,z,x,n,block
 2,42,67,1,glass
 2,43,0,1,light_gray_concrete
 2,43,3,1,white_concrete
-2,43,6,3,white_concrete
-2,43,9,1,"oak_door[facing=south,half=upper,hinge=left,open=false,powered=false]"
-2,43,10,1,white_concrete
+2,43,6,5,white_concrete
 2,43,12,1,white_concrete
 2,43,15,1,white_concrete
 2,43,18,1,white_concrete

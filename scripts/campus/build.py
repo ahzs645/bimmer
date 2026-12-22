@@ -198,7 +198,7 @@ class Builder:
         self.kerbs(); tick("level changes")
         # Before the lifts exist, so that stairs alone have to reach everything.
         self.reconcile(); self.kerbs(); tick("reconciled with the walking network")
-        self.lifts(); self.pair_doors(); self.guards(); tick("lifts and rails")
+        self.lifts(); self.free_doors(); self.pair_doors(); self.guards(); tick("lifts and rails")
         self.tiers(); self.windows(); self.lamps(); tick("seating, windows and lamps")
         self.save(out); tick("saved")
 
@@ -587,6 +587,79 @@ class Builder:
             for k in range(3 if q in rises else 2):
                 w.hold[q[2] + k - w.y0, q[0], q[1]] = True
 
+    def free_doors(self):
+        """No door may open onto a wall or a drop. One that does slides along its own wall to
+        where both sides are open, or the wall behind it is opened, or it goes."""
+        w = self.world
+        solid = ("wall", "floor", "landing")
+        tally = collections.Counter()
+
+        def shut(q, y):
+            return w.kind(*q, y) in solid or w.kind(*q, y + 1) in solid or \
+                "_stairs" in w.names[w.block[y + 1 - w.y0][q]] or \
+                all(w.kind(*q, y + k) == "air" for k in (0, -1, -2))
+
+        def stand(q, y):
+            return w.kind(*q, y - 1) in ("floor", "landing") and w.clear(*q, y) and w.clear(*q, y + 1)
+
+        def wall(q, y):
+            return all(w.kind(*q, y + k) == "wall" and not w.held(*q, y + k) for k in (0, 1))
+        for i, (number, mm, kind, (cells, y)) in enumerate(self.door_cells):
+            if not all(w.door(*q, y) for q in cells):
+                continue
+            axis = 0 if "facing=east" in w.names[w.block[y - w.y0][cells[0]]] else 1
+            along, ahead = ((1, 0), (0, 1)) if axis == 0 else ((0, 1), (1, 0))
+
+            def go(q, way, n):
+                return q[0] + way[0] * n, q[1] + way[1] * n
+            if any(not shut(go(q, ahead, 1), y) and not shut(go(q, ahead, -1), y) for q in cells):
+                continue
+            side = next((s for s in (1, -1) if any(stand(go(q, ahead, s), y) for q in cells)), None)
+            fill = next((w.names[w.block[y - w.y0][q]] for n in range(1, 6) for q in (go(cells[0], along, -n), go(cells[-1], along, n))
+                         if w.kind(*q, y) == "wall"), WALL_IN)
+
+            def slide(reach):
+                for n in range(1, reach + 1):
+                    for d in (n, -n):
+                        new = [go(q, along, d) for q in cells]
+                        way = [go(cells[0], along, k) for k in range(min(d, 0), max(d, 0) + len(cells))]
+                        if all(q in cells or wall(q, y) for q in new) and all(stand(go(q, ahead, side), y) for q in way) \
+                                and all(stand(go(q, ahead, -side), y) for q in new):
+                            return new
+                return None
+
+            def dig():
+                for q in cells:
+                    for n in (1, 2, 3):
+                        if not wall(go(q, ahead, -side * n), y) or w.kind(*go(q, ahead, -side * n), y - 1) == "keep":
+                            break
+                        # Straight on, or beside a neighbouring leaf that is open there.
+                        if stand(go(q, ahead, -side * (n + 1)), y) or n == 1 and any(
+                                w.door(*go(q, along, d), y) and stand(go(go(q, ahead, -side), along, d), y) for d in (1, -1)):
+                            return [go(q, ahead, -side * k) for k in range(1, n + 1)]
+                return None
+            new = slide(2) if side else None
+            holes = dig() if side and not new else None
+            new = new or (slide(3) if side and not holes else None)
+            if holes:
+                for q in holes:
+                    for k in (0, 1):
+                        w.drop(*q, y + k)
+                    if w.kind(*q, y - 1) not in ("floor", "landing"):
+                        w.put(*q, y - 1, LANDING, "floor")
+                tally["wall opened"] += 1
+                continue
+            for q in cells:
+                self.hung -= {(*q, y, 0), (*q, y, 1)}
+                for k in (0, 1):
+                    w.put(*q, y + k, fill, "wall")
+            if new:
+                self.hang(new, y, axis)
+            self.door_cells[i] = (number, mm, kind, (new or [], y))
+            tally["slid" if new else "walled up"] += 1
+        self.door_cells = [d for d in self.door_cells if d[3][0]]
+        self.report["blind_doors"] = dict(tally)
+
     def pair_doors(self):
         """Doors that ended up side by side open like a pair."""
         w = self.world
@@ -899,10 +972,13 @@ class Builder:
                     pins.append((*q, y0))
         for l in self.layers:
             for geom, (mm, kind) in zip(l.parts["doors"], l.door_meta):
-                if kind == "exterior" and l.key[0] in ("1", "2"):
+                if l.key[0] in ("1", "2"):
                     x, z = l.settle(np.array([[geom.centroid.x, geom.centroid.y]]))[0]
                     y = self.table[mm]
                     r0, c0 = int(z), int(x)
+                    # Drawn as an outside door, or on the edge of what is built.
+                    if kind != "exterior" and built[max(r0 - 2, 0):r0 + 3, max(c0 - 2, 0):c0 + 3].all():
+                        continue
                     if abs(ground[r0, c0] - y) < 3.5:
                         pins.append((r0, c0, y))
         if pins:
@@ -961,7 +1037,7 @@ class Builder:
                 if any(w.kind(r, c, y) not in ("air",) or w.held(r, c, y) for y in range(base, top + 3)):
                     continue
                 if self.blocks_way(r, c, base) or any(
-                        w.kind(r + a, c + b, base) == "door" for a, b, _ in st.DIRS):
+                        w.door(r + a, c + b, base) for a, b, _ in st.DIRS):
                     continue
                 for y in cells:
                     last = half % 2 and y == top

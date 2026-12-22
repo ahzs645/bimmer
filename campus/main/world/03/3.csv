@@ -935,7 +935,6 @@ y,z,x,n,block
 1,18,26,1,"ladder[facing=east,waterlogged=false]"
 1,18,27,1,white_concrete
 1,18,29,1,"oak_door[facing=east,half=lower,hinge=left,open=false,powered=false]"
-1,18,30,1,white_concrete
 1,18,32,1,white_concrete
 1,18,36,1,light_gray_concrete
 1,19,10,1,light_gray_concrete
@@ -1491,7 +1490,6 @@ y,z,x,n,block
 2,18,26,1,"ladder[facing=east,waterlogged=false]"
 2,18,27,1,white_concrete
 2,18,29,1,"oak_door[facing=east,half=upper,hinge=left,open=false,powered=false]"
-2,18,30,1,white_concrete
 2,18,32,1,white_concrete
 2,18,36,1,light_gray_concrete
 2,19,10,1,light_gray_concrete

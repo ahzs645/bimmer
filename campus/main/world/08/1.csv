@@ -3,9 +3,6 @@ y,z,x,n,block
 0,84,37,1,dirt
 0,86,37,1,dirt
 0,87,37,1,dirt
-0,88,36,1,dirt
-0,89,36,1,dirt
-0,90,36,1,dirt
 1,78,37,1,dirt
 1,80,37,1,dirt
 1,81,37,1,dirt
@@ -15,7 +12,7 @@ y,z,x,n,block
 1,86,36,2,dirt
 1,87,36,2,dirt
 1,88,35,2,dirt
-1,89,35,2,dirt
+1,89,34,3,dirt
 1,90,34,3,dirt
 1,91,34,3,dirt
 1,92,34,2,dirt
@@ -87,12 +84,9 @@ y,z,x,n,block
 2,86,37,1,grass_block[snowy=false]
 2,87,35,2,dirt
 2,87,37,1,grass_block[snowy=false]
-2,88,35,1,dirt
-2,88,36,1,grass_block[snowy=false]
-2,89,34,2,dirt
-2,89,36,1,grass_block[snowy=false]
-2,90,34,2,dirt
-2,90,36,1,grass_block[snowy=false]
+2,88,35,2,dirt
+2,89,34,3,dirt
+2,90,34,3,dirt
 2,91,34,3,dirt
 2,92,34,2,dirt
 2,97,18,1,dirt
@@ -188,10 +182,9 @@ y,z,x,n,block
 3,86,36,1,grass_block[snowy=false]
 3,87,35,1,dirt
 3,87,36,1,grass_block[snowy=false]
-3,88,35,1,grass_block[snowy=false]
-3,89,34,1,dirt
-3,89,35,1,grass_block[snowy=false]
-3,90,34,2,grass_block[snowy=false]
+3,88,35,2,grass_block[snowy=false]
+3,89,34,3,grass_block[snowy=false]
+3,90,34,3,grass_block[snowy=false]
 3,91,34,3,grass_block[snowy=false]
 3,92,32,2,light_gray_concrete
 3,92,34,2,grass_block[snowy=false]
@@ -290,7 +283,6 @@ y,z,x,n,block
 4,86,35,1,grass_block[snowy=false]
 4,87,35,1,grass_block[snowy=false]
 4,89,9,1,light_gray_concrete
-4,89,34,1,grass_block[snowy=false]
 4,90,6,4,light_gray_concrete
 4,91,6,3,polished_andesite
 4,91,9,1,light_gray_concrete
@@ -1776,7 +1768,7 @@ y,z,x,n,block
 6,92,17,1,white_concrete
 6,92,23,10,white_concrete
 6,92,33,1,light_gray_concrete
-6,93,9,9,white_concrete
+6,93,9,8,white_concrete
 6,93,25,1,white_concrete
 6,93,29,4,white_concrete
 6,93,33,3,light_gray_concrete
@@ -2384,7 +2376,7 @@ y,z,x,n,block
 7,92,17,1,white_concrete
 7,92,23,10,white_concrete
 7,92,33,1,light_gray_concrete
-7,93,9,9,white_concrete
+7,93,9,8,white_concrete
 7,93,21,1,"stone_brick_stairs[facing=north,half=bottom,shape=straight,waterlogged=false]"
 7,93,25,1,white_concrete
 7,93,29,4,white_concrete

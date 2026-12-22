@@ -195,6 +195,20 @@ def grounds_hold():
     return good
 
 
+def bricked_up(out):
+    """An audit of the same world with one door blocked must fail, and name the door."""
+    was = (out / "blocks.csv").read_text()
+    x, y, z = json.loads((out / "places.json").read_text())["doors"][0][0]
+    world = pieces.read_blocks(out / "blocks.csv")
+    for a, b in ((1, 0), (0, 1)):
+        for k in (0, 1):
+            world[x + a, y + k, z + b] = "minecraft:stone"
+    pieces.write_blocks(out / "blocks.csv", world)
+    code, found = audit(out)
+    (out / "blocks.csv").write_text(was)
+    return code != 0 and [x, y, z] in found["doors"]["blind"]
+
+
 def check(ok, what):
     print(("ok    " if ok else "FAIL  ") + what)
     return ok
@@ -240,6 +254,7 @@ def main():
         good &= check(code == 0, f"everything is reached by stairs alone {'' if code == 0 else found}")
         good &= check(b.report["reconciled"].get("opened: shut room", 0)
                       + b.report["reconciled"].get("opened: walking network", 0) >= 1, "a room drawn without a door got one")
+        good &= check(bricked_up(out), "a door with a wall behind it is noticed")
         walker = HERE.parents[1] / "walker"
         if (walker / "node_modules").is_dir():
             for extra in ([], ["--tour", out / "tours.json"]):

@@ -755,8 +755,7 @@ y,z,x,n,block
 1,12,28,1,"iron_bars[east=false,north=false,south=true,west=false,waterlogged=false]"
 1,13,11,1,white_concrete
 1,13,15,1,"oak_door[facing=east,half=lower,hinge=left,open=false,powered=false]"
-1,13,17,1,"oak_door[facing=south,half=lower,hinge=left,open=false,powered=false]"
-1,13,18,1,white_concrete
+1,13,17,2,white_concrete
 1,13,20,1,light_gray_concrete
 1,13,28,1,"iron_bars[east=false,north=true,south=true,west=false,waterlogged=false]"
 1,13,64,1,"iron_bars[east=false,north=false,south=true,west=false,waterlogged=false]"
@@ -998,9 +997,7 @@ y,z,x,n,block
 1,61,24,1,white_concrete
 1,61,26,1,white_concrete
 1,61,27,1,"oak_door[facing=south,half=lower,hinge=left,open=false,powered=false]"
-1,61,28,4,white_concrete
-1,61,32,1,"oak_door[facing=south,half=lower,hinge=left,open=false,powered=false]"
-1,61,33,3,white_concrete
+1,61,28,8,white_concrete
 1,61,37,5,white_concrete
 1,61,42,1,"oak_door[facing=south,half=lower,hinge=left,open=false,powered=false]"
 1,61,43,3,white_concrete
@@ -1149,8 +1146,7 @@ y,z,x,n,block
 2,12,20,1,light_gray_concrete
 2,13,11,1,white_concrete
 2,13,15,1,"oak_door[facing=east,half=upper,hinge=left,open=false,powered=false]"
-2,13,17,1,"oak_door[facing=south,half=upper,hinge=left,open=false,powered=false]"
-2,13,18,1,white_concrete
+2,13,17,2,white_concrete
 2,13,20,1,light_gray_concrete
 2,14,11,1,white_concrete
 2,14,15,1,white_concrete
@@ -1369,9 +1365,7 @@ y,z,x,n,block
 2,61,24,1,white_concrete
 2,61,26,1,white_concrete
 2,61,27,1,"oak_door[facing=south,half=upper,hinge=left,open=false,powered=false]"
-2,61,28,4,white_concrete
-2,61,32,1,"oak_door[facing=south,half=upper,hinge=left,open=false,powered=false]"
-2,61,33,3,white_concrete
+2,61,28,8,white_concrete
 2,61,37,5,white_concrete
 2,61,42,1,"oak_door[facing=south,half=upper,hinge=left,open=false,powered=false]"
 2,61,43,3,white_concrete

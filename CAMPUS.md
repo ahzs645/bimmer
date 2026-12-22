@@ -45,8 +45,8 @@ using only moves that need no jump. The first option that works is kept:
 
 | Option | What it may do | Campus | 14 | 11 |
 |---|---|---|---|---|
-| `faithful` | stay on the drawn treads, near the drawn heights | 64 | 6 | 1 |
-| `adapted` | stay in the well, heights free | 2 | | |
+| `faithful` | stay on the drawn treads, near the drawn heights | 65 | 6 | 1 |
+| `adapted` | stay in the well, heights free | 1 | | |
 | `opened` | also cut a wall standing under the drawn treads | 10 | 3 | |
 | `widened` | also use up to a block or two of floor beside the well | 7 | | |
 | `carved` | also cut partitions beside the well | | | |
@@ -112,7 +112,7 @@ survey comes out. The build itself never needs the network.
 4. **Surface.** Paths are andesite, roads deepslate, and stretches too steep for
    half blocks are stone brick steps.
 5. **Doors.** Each outside door and outdoor stair gets the easiest walk to the
-   nearest path. 69 are joined. Ten open onto closed courtyards, where there is
+   nearest path. 75 are joined. Ten open onto closed courtyards, where there is
    no way out but through the building.
 
 ### How steep the paths really are
@@ -224,7 +224,8 @@ route from the lawn to each stair, to every eighth room and along each path.
 | Routes from the lawn, both ways | 460 of 460 |
 | Paths joined to each other and walkable | 57 of 57 |
 | Room stops of the source reached | 1020 of 1020 |
-| Rooms entered | 1277 of 1289 |
+| Rooms entered | 1278 of 1289 |
+| Doorways with a wall, earth or a drop on one side | none |
 | Junctions of the walking network | 4801 of 4801 |
 
 Every stair PGMaps names (87 stops in the three buildings) has a built flight.
@@ -234,6 +235,16 @@ Another `SCALE` is built and walked by the same command, and stops if it fails.
 also takes a step out of each stair and checks that the audit notices, and it
 builds in that world, moves a wall in its source, renumbers a room, and checks
 where everything went.
+
+### Doors
+
+Once walls sit on whole blocks, a door can end up facing the side of another
+wall. So when all else is built, every doorway is checked again. A door with a
+wall or a drop on one side slides along its own wall to where both sides are
+open. If there is no such place, the wall behind it is opened. If that leads
+nowhere either, the doorway is walled up, since no one could use it. In the main
+campus 34 slid, 63 walls were opened and about 40 doorways were walled up, out
+of some 1,900. The build fails if one such door is left.
 
 ## Updating the map without losing your work
 
@@ -321,10 +332,8 @@ follow their rooms even then.
   axis to be squared to.
 * **Stairs are shorter than life**, since they climb at 45 degrees. The rest of
   the well becomes landing.
-* Twelve of the 1,289 rooms cannot be entered on foot. Eight are too small to
-  keep any floor. Three are the library lift shaft, which has its ladder. One is
-  a real room: 06-219, a narrow crescent behind the raked seats of the lecture
-  theatre, which the seating closes off.
+* Eleven of the 1,289 rooms cannot be entered on foot. Eight are too small to
+  keep any floor. Three are the library lift shaft, which has its ladder.
 * The physics are prismarine's copy of the game's, not the game itself. Nobody
   has yet walked this world in Minecraft itself; it does open in the browser
   client of the web page. In the game, placing or

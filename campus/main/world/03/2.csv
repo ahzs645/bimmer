@@ -726,7 +726,7 @@ y,z,x,n,block
 0,61,31,1,light_gray_concrete
 0,61,32,5,polished_andesite
 0,61,37,1,light_gray_concrete
-0,62,2,2,grass_block[snowy=false]
+0,62,2,1,grass_block[snowy=false]
 0,62,4,14,light_gray_concrete
 0,62,18,1,polished_andesite
 0,62,19,1,light_gray_concrete
