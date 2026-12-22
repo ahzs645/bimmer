@@ -227,8 +227,15 @@ def read_outdoors(root):
     tri = decode(gzip.decompress((root / PAGE / "campus-exterior.bin").read_bytes()))[0]
     y, rgb = tri[:, :, 1], tri[:, 0, 3]
     level = np.ptp(y, axis=1) == 0
-    decks = level & (y[:, 0] == 4400) & np.isin(rgb, (0xAAC3CE, 0xD5DEDF))
-    out = dict(decks=[(4400, p) for p in merge(list(sh.polygons(tri[decks][:, :, [0, 2]] / 1000.0)), 0.01)])
+    out = dict(decks=[], outdoor_treads=[])
+    for h in (3000, 4400):
+        decks = level & (y[:, 0] == h) & np.isin(rgb, (0xAAC3CE, 0xD5DEDF))
+        out["decks"] += [(h, p) for p in merge(list(sh.polygons(tri[decks][:, :, [0, 2]] / 1000.0)), 0.01)]
+    # The Agora stairs are cut off in the floor drawings and whole in the shell.
+    steps = collections.defaultdict(list)
+    for t in tri[level & np.isin(rgb, (0x92ABB8, 0xD2E0E3)) & (y[:, 0] < 4400)]:
+        steps[int(t[0, 1])].append(sh.Polygon(t[:, [0, 2]] / 1000.0))
+    out["outdoor_treads"] = [(h, p) for h, ps in steps.items() for p in merge(ps) if p.area > 0.05]
     roofs = collections.defaultdict(list)
     for t, p in zip(tri[level], sh.polygons(tri[level][:, :, [0, 2]] / 1000.0)):
         if t[0, 1] >= 4400 and p.area > 0.5:

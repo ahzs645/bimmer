@@ -59,6 +59,7 @@ class Flight:
 def clean_treads(plan):
     """All treads of all drawings, each physical tread once, at its top."""
     raw = [(h, sh.make_valid(p), s["storey"]) for s in plan["storeys"].values() for h, p, _ in s["treads"]]
+    raw += [(h, sh.make_valid(p), "outdoors") for h, p in plan.get("outdoor_treads", [])]
     raw.sort(key=lambda t: -t[0])
     tree = sh.STRtree([t[1] for t in raw])
     keep, gone = [], np.zeros(len(raw), bool)
@@ -83,8 +84,10 @@ def flights(plan, touches):
     tree = sh.STRtree(shapes)
     g = nx.Graph()
     g.add_nodes_from(range(len(treads)))
-    for i, j in zip(*tree.query(shapes, predicate="dwithin", distance=0.08)):
-        if i < j and abs(treads[i][0] - treads[j][0]) <= 330:
+    for i, j in zip(*tree.query(shapes, predicate="dwithin", distance=0.4)):
+        rise = abs(treads[i][0] - treads[j][0])
+        # Two risers up, the tread between may be missing from the drawing.
+        if i < j and rise <= 330 and (rise > 200 or shapes[i].distance(shapes[j]) < 0.08):
             g.add_edge(i, j)
     levels = sorted({h for s in plan["storeys"].values() for h in s["levels"]})
     out, loose = [], []
@@ -94,7 +97,7 @@ def flights(plan, touches):
         cuts = [h for h in levels if lo + 300 < h < hi - 300 and
                 touches(h, sh.union_all([p for y, p, _ in ts if abs(y - h) < 220] or [sh.Point()]))]
         below = min(levels, key=lambda h: abs(h - lo))
-        above = min(levels, key=lambda h: abs(h - hi))
+        above = min((h for h in levels if h > below), key=lambda h: abs(h - hi), default=below)
         marks = [below if abs(below - lo) < 420 else None] + cuts + [above if abs(above - hi) < 420 else None]
         for a, b in zip(marks, marks[1:]):
             part = [t for t in ts if (a is None or t[0] > a - 30) and (b is None or t[0] < b + 30)]
@@ -148,31 +151,38 @@ def plan_path(world, f, y0, y1, starts, ends, option):
                 cost += 1.0 if carve == "treads" else carve
             elif kind == "floor" and h is None:
                 cost += 1.0                                  # a hole in someone's floor
-            elif kind == "keep":
+            elif kind in ("keep", "landing"):
                 return None
         # The block under the feet: free air, a floor, or this flight's own.
-        if rising and (world.kind(r, c, y - 1) == "keep" or world.held(r, c, y - 1)):
+        if world.kind(r, c, y - 1) == "keep" and (r, c, y) not in ends:
+            return None
+        if rising and (world.kind(r, c, y - 1) in ("keep", "landing") or world.held(r, c, y - 1)):
             return None
         if not rising and world.held(r, c, y - 1):
             return None
         return cost
 
-    start = [(0.0, i, s + (-1, False), None) for i, s in enumerate(starts)]
-    heap = list(start)
+    # Landings on floor that leads somewhere come first; a cupboard costs extra.
+    heap = [(world.dead_end(s), i, s + (-1, False), None) for i, s in enumerate(starts)]
     heapq.heapify(heap)
     came, count = {}, len(heap)
+    arrive = {q: world.dead_end(q) for q in ends}
     while heap:
         cost, _, state, prev = heapq.heappop(heap)
         if state in came:
             continue
         came[state] = prev
         r, c, y, last, rose = state
-        if (r, c, y) in ends and y == y1:
+        if last == "there":
+            state = prev
             path = []
             while state is not None:
                 path.append(state)
                 state = came[state]
             return path[::-1], cost
+        if (r, c, y) in ends and y == y1:
+            count += 1
+            heapq.heappush(heap, (cost + arrive[r, c, y], count, (r, c, y, "there", False), state))
         for d, (dr, dc, _) in enumerate(DIRS):
             if last >= 0 and (d + 2) % 4 == last:
                 continue
@@ -196,7 +206,8 @@ def plan_path(world, f, y0, y1, starts, ends, option):
 
 def step_ok(world, r, c, y, carve):
     """Head room where a step up starts."""
-    return carve is not None or world.kind(r, c, y + 2) not in ("wall", "keep")
+    kind = world.kind(r, c, y + 2)
+    return kind not in ("keep", "landing") and (kind != "wall" or carve is not None)
 
 
 def self_clear(path):
@@ -233,7 +244,7 @@ def solve(world, f, y0, y1, near):
 def ladder(world, f, y0, y1, near, foot):
     """Last resort: one column of ladder against a wall of the well."""
     for r, c in sorted(f.cells, key=lambda q: min(abs(q[0] - a) + abs(q[1] - b) for a, b in foot)):
-        if any(world.kind(r, c, y) == "keep" or world.held(r, c, y) for y in range(y0, y1 + 2)):
+        if any(world.kind(r, c, y) in ("keep", "landing") or world.held(r, c, y) for y in range(y0, y1 + 2)):
             continue
         ins = [q for q in near([(r, c)], y0, 1) if abs(q[0] - r) + abs(q[1] - c) == 1]
         outs = [q for q in near([(r, c)], y1, 1) if abs(q[0] - r) + abs(q[1] - c) == 1]
@@ -267,7 +278,7 @@ def widen(world, f, most=12):
                 if o is None or q in taken or not abs(o - h) <= 0.45:
                     break
                 if not all(world.kind(*q, y + j) in ("air", "floor") for j in range(3)) \
-                        or world.kind(*q, y - 1) == "keep" or world.held(*q, y - 1):
+                        or world.kind(*q, y - 1) in ("keep", "landing") or world.held(*q, y - 1):
                     break
                 f.steps[q + (y,)] = face
                 taken.add(q)

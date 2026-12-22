@@ -1,0 +1,162 @@
+#!/usr/bin/env python3
+"""Can you get everywhere on foot, without jumping?
+
+    audit.py out/campus
+
+Reads only blocks.csv and what the build claims (stairs.json, places.json),
+and floods the world with the moves walker/ proved against real Minecraft
+physics: level steps, stair blocks entered the way they face with three clear
+blocks above the foot, half-block steps, ladders. Doors open. No jumps, no
+drops. Then asks of the source's own walking network: is every room, stair
+and corridor junction in the same connected piece as here?
+"""
+from __future__ import annotations
+
+import collections
+import json
+import sys
+from pathlib import Path
+
+import numpy as np
+from scipy.sparse import coo_matrix
+from scipy.sparse.csgraph import connected_components
+
+DIRS = {"north": (0, -1), "south": (0, 1), "east": (1, 0), "west": (-1, 0)}
+AIR, SOLID, SLAB, DOOR, LADDER, STAIR = 0, 1, 2, 3, 4, 5
+
+
+def kind_of(name):
+    """What a block state does to a walker, and which way a stair faces."""
+    body = name.split("[")[0]
+    kind = (DOOR if body.endswith("_door") else LADDER if body.endswith("ladder") else
+            STAIR if body.endswith("_stairs") else SLAB if "type=bottom" in name else
+            AIR if body.endswith("lantern") else SOLID)
+    return kind, 1 + list(DIRS).index(name.split("facing=")[1].split(",")[0].rstrip("]")) if kind == STAIR else 0
+
+
+def load(path):
+    names, ids, rows = [], {}, []
+    with open(path) as fh:
+        next(fh)
+        for line in fh:
+            x, y, z, block = line.rstrip("\n").split(",", 3)
+            k = ids.get(block)
+            if k is None:
+                k = ids[block] = len(names)
+                names.append(block.strip('"'))
+            rows.append((int(x), int(y), int(z), k))
+    a = np.array(rows)
+    shape = tuple(a[:, :3].max(0) + (3, 6, 3))
+    kind = np.zeros(len(names), np.uint8)
+    face = np.zeros(len(names), np.uint8)
+    for i, n in enumerate(names):
+        kind[i], face[i] = kind_of(n)
+    K, F = np.zeros(shape, np.uint8), np.zeros(shape, np.uint8)
+    at = tuple(a[:, :3].T)
+    K[at], F[at] = kind[a[:, 3]], face[a[:, 3]]
+    names = np.array(names)
+    grass = np.zeros(shape, bool)
+    grass[at] = np.char.find(names, "grass_block")[a[:, 3]] >= 0
+    return K, F, grass
+
+
+def flood(K, F):
+    """Label every place a player can stand with its walk-connected piece."""
+    free = np.isin(K, (AIR, DOOR, LADDER))
+    air = K == AIR
+    up = lambda a, k: np.pad(a, ((0, 0), (0, k), (0, 0)))[:, k:]          # noqa: E731
+    under = np.pad(np.isin(K, (SOLID, STAIR)), ((0, 0), (1, 0), (0, 0)))[:, :-1]
+    foot = np.pad(F, ((0, 0), (1, 0), (0, 0)))[:, :-1]                    # facing of the stair stood on
+    full = free & up(free, 1) & (under | (K == LADDER) |
+                                 np.pad(K == LADDER, ((0, 0), (1, 0), (0, 0)))[:, :-1])
+    half = (K == SLAB) & up(air, 1) & up(air, 2)
+    stand = full | half
+    ids = np.arange(stand.size).reshape(stand.shape)
+    A, B = [], []
+
+    def link(a, b, ok):
+        A.append(a[ok])
+        B.append(b[ok])
+
+    def pair(d, rise):
+        """Views of every cell and its neighbour in direction d, `rise` higher."""
+        lo, hi = [], []
+        for n, k in zip(stand.shape, (d[0], rise, d[1])):
+            lo.append(slice(max(0, -k), n - max(0, k)))
+            hi.append(slice(max(0, k), n + min(0, k)))
+        return tuple(lo), tuple(hi)
+    tall = up(free, 2)
+    for i, d in enumerate(DIRS.values()):
+        p, q = pair(d, 0)
+        link(ids[p], ids[q], full[p] & full[q])
+        link(ids[p], ids[q], half[p] & half[q])
+        link(ids[p], ids[q], full[p] & half[q] & tall[p])
+        p, q = pair(d, 1)
+        link(ids[p], ids[q], full[p] & full[q] & tall[p] & (foot[q] == i + 1))
+        link(ids[p], ids[q], half[p] & full[q])
+    p, q = pair((0, 0), 1)
+    link(ids[p], ids[q], full[p] & full[q] & (K[p] == LADDER))
+    a, b = np.concatenate(A), np.concatenate(B)
+    n = stand.size
+    _, label = connected_components(coo_matrix((np.ones(len(a), bool), (a, b)), (n, n)), directed=False)
+    label = label.reshape(stand.shape)
+    return np.where(stand, label, -1)
+
+
+def find(label, main, p, reach=1):
+    """The piece a named place belongs to: the main one if it is right there."""
+    x, y, z = p
+    got = set()
+    for dy in (0, 1, -1):
+        for i in range(x - reach, x + reach + 1):
+            for j in range(z - reach, z + reach + 1):
+                if 0 <= i < label.shape[0] and 0 <= j < label.shape[2] and 0 <= y + dy < label.shape[1]:
+                    got.add(int(label[i, y + dy, j]))
+    got.discard(-1)
+    return main if main in got else max(got, default=-1)
+
+
+def main():
+    out = Path(sys.argv[1])
+    K, F, grass = load(out / "blocks.csv")
+    label = flood(K, F)
+    places = json.loads((out / "places.json").read_text())
+    stairs = json.loads((out / "stairs.json").read_text())
+    count = collections.Counter(int(label[tuple(p)]) for p in places["nodes"] if p and label[tuple(p)] >= 0)
+    main_piece = count.most_common(1)[0][0]
+    nodes = [find(label, main_piece, p) if p else None for p in places["nodes"]]
+    result = dict(main_piece_cells=int((label == main_piece).sum()))
+
+    bad = [s["id"] for s in stairs["stairs"] for end in (s["path"][0], s["path"][-1])
+           if label[tuple(end)] != main_piece]
+    n = [s for s in stairs["stairs"] if s["option"] != "lift"]
+    result["stairs"] = dict(total=len(n) + len(stairs["unsolved"]), unsolved=[s["id"] for s in stairs["unsolved"]],
+                            cut_off=sorted(set(bad)))
+    rooms, lost = collections.Counter(), []
+    for r in places["rooms"]:
+        if not r["entries"]:
+            continue
+        ok = any(nodes[e] == main_piece for e in r["entries"])
+        rooms[ok] += 1
+        if not ok:
+            lost.append((r["number"], r["storey"], places["nodes"][r["entries"][0]]))
+    result["rooms"] = dict(reached=rooms[True], lost=lost)
+    known = [i for i, v in enumerate(nodes) if v is not None]
+    result["junctions"] = dict(reached=sum(nodes[i] == main_piece for i in known), total=len(known))
+    doors = [any(label[x + a, y, z + b] == main_piece for x, y, z in d for a, b in ((0, 1), (1, 0), (0, -1), (-1, 0)))
+             for d in places["doors"]]
+    result["doors"] = dict(reached=sum(doors), total=len(doors))
+    (out / "audit.json").write_text(json.dumps(result, indent=1))
+    print(f"stairs    {result['stairs']['total']}: unsolved {result['stairs']['unsolved']}, "
+          f"cut off from the rest {result['stairs']['cut_off']}")
+    print(f"rooms     {rooms[True]} of {sum(rooms.values())} reached without a jump")
+    print(f"junctions {result['junctions']['reached']} of {result['junctions']['total']}")
+    print(f"doors     {sum(doors)} of {len(doors)}")
+    if "-v" in sys.argv:
+        for r in lost:
+            print("  lost", *r)
+    return bool(result["stairs"]["unsolved"] or result["stairs"]["cut_off"])
+
+
+if __name__ == "__main__":
+    sys.exit(main())

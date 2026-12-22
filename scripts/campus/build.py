@@ -22,6 +22,7 @@ import shapely as sh
 from scipy import ndimage
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import audit  # noqa: E402
 import correct  # noqa: E402
 import snap  # noqa: E402
 import stairs as st  # noqa: E402
@@ -44,13 +45,14 @@ FENCE = "minecraft:iron_bars"
 class World:
     """The block grid, with what each block is for."""
 
-    KINDS = ("air", "floor", "wall", "door", "keep", "glass", "roof", "lamp")
+    KINDS = ("air", "floor", "wall", "door", "keep", "glass", "roof", "lamp", "landing")
 
     def __init__(self, shape, y0, y1):
         self.y0 = y0
         self.block = np.zeros((y1 - y0, *shape), np.uint16)
         self.use = np.zeros((y1 - y0, *shape), np.uint8)
         self.hold = np.zeros((y1 - y0, *shape), bool)     # air a stair needs: never fill
+        self.leads = None              # places that connect to the rest of a floor
         self.names = [""]
         self.ids = {"": 0}
 
@@ -79,6 +81,17 @@ class World:
             return "keep"
         k = self.KINDS[self.use[y - self.y0, r, c]]
         return {"glass": "wall", "roof": "floor", "lamp": "air", "door": "keep"}.get(k, k)
+
+    def dead_end(self, q):
+        r, c, y = q
+        return 0.0 if self.leads is None or self.leads[y - self.y0, r, c] else 20.0
+
+    def codes(self):
+        """The grid as audit.py sees it: what each block does to a walker."""
+        kind = np.array([0] + [audit.kind_of(n)[0] for n in self.names[1:]], np.uint8)
+        face = np.array([0] + [audit.kind_of(n)[1] for n in self.names[1:]], np.uint8)
+        k = np.pad(kind[self.block], ((0, 4), (0, 0), (0, 0))).transpose(2, 0, 1)
+        return k, np.pad(face[self.block], ((0, 4), (0, 0), (0, 0))).transpose(2, 0, 1)
 
     def clear(self, r, c, y):
         return self.kind(r, c, y) == "air"
@@ -120,8 +133,7 @@ def make_layers(plan, m):
                          for k in ("walls", "glass", "doors")}
                 layer = snap.Layer((s["storey"], "gallery" if group == [3000] else "main"), group, parts)
                 layer.slabs = [(h, use, m.shape(p)) for h, use, p in s["slabs"] if h in group]
-                if 4400 in group:
-                    layer.slabs += [(h, "deck", m.shape(p)) for h, p in plan.get("decks", [])]
+                layer.slabs += [(h, "deck", m.shape(p)) for h, p in plan.get("decks", []) if h in group]
                 layer.door_meta = [(p[0], p[2]) for p in s["doors"] if p[0] in group]
                 layers.append(layer)
     return layers
@@ -142,6 +154,18 @@ class Builder:
             r["moved_median"], r["moved_p99"] = (round(float(np.percentile(mv, q)), 2) for q in (50, 99))
         self.report["snap"] = rep
         self.world = World(self.shape, min(self.table.values()) - 3, max(self.table.values()) + 8)
+
+    def read_ground(self):
+        from scipy.interpolate import LinearNDInterpolator, NearestNDInterpolator
+        g = self.plan["ground"]
+        xy = self.map.forward(g[:, :2])
+        inside = (xy[:, 0] > -20) & (xy[:, 1] > -20) & (xy[:, 0] < self.shape[1] + 20) & (xy[:, 1] < self.shape[0] + 20)
+        xy, h = xy[inside], self.curve(g[inside, 2] * 1000)
+        r, c = np.indices(self.shape)
+        at = np.c_[c.ravel() + .5, r.ravel() + .5]
+        ground = LinearNDInterpolator(xy, h)(at)
+        ground = np.where(np.isnan(ground), NearestNDInterpolator(xy, h)(at), ground).reshape(self.shape)
+        self.surface = ground
 
     # -- floors, walls and roofs -------------------------------------------
     def floors(self):
@@ -273,7 +297,7 @@ class Builder:
         w = self.world
         for dy in (0, 1, -1):
             if w.kind(r, c, y + dy) == "air" and w.kind(r, c, y + dy + 1) == "air" \
-                    and w.kind(r, c, y + dy - 1) in ("floor", "keep"):
+                    and w.kind(r, c, y + dy - 1) in ("floor", "landing", "keep"):
                 return y + dy
         return None
 
@@ -337,7 +361,7 @@ class Builder:
             for half, dy in (("lower", 0), ("upper", 1)):
                 self.world.put(r, c, y + dy, f"minecraft:oak_door[facing={face},half={half},"
                                f"hinge={hinge},open=false,powered=false]", "door")
-            if self.world.kind(r, c, y - 1) not in ("floor", "keep"):
+            if self.world.kind(r, c, y - 1) not in ("floor", "landing", "keep"):
                 self.world.put(r, c, y - 1, WALL_OUT, "floor")
 
     # -- stairs ------------------------------------------------------------
@@ -347,7 +371,7 @@ class Builder:
         for r, c in cells:
             for i in range(r - reach, r + reach + 1):
                 for j in range(c - reach, c + reach + 1):
-                    if abs(i - r) + abs(j - c) <= reach + 1 and w.kind(i, j, y - 1) == "floor" \
+                    if abs(i - r) + abs(j - c) <= reach + 1 and w.kind(i, j, y - 1) in ("floor", "landing") \
                             and w.kind(i, j, y) == "air" and w.kind(i, j, y + 1) == "air":
                         out.add((i, j, y))
         return sorted(out)
@@ -415,6 +439,9 @@ class Builder:
         """Solve every flight; whoever fails goes first next time round."""
         first = {}
         best = None
+        label = audit.flood(*self.world.codes()).transpose(1, 2, 0)[:self.world.block.shape[0]]
+        size = np.bincount(label[label >= 0])
+        self.world.leads = (label >= 0) & (size[np.maximum(label, 0)] >= 80)
         start = self.world.block.copy(), self.world.use.copy(), self.world.hold.copy()
         for attempt in range(6):
             self.world.block, self.world.use, self.world.hold = (v.copy() for v in start)
@@ -463,7 +490,7 @@ class Builder:
                 w.drop(r, c, y + k)
                 w.hold[y + k - w.y0, r, c] = True
             for q in (f.path[0], f.path[-1]):
-                w.use[q[2] - 1 - w.y0, q[0], q[1]] = w.KINDS.index("keep")
+                w.use[q[2] - 1 - w.y0, q[0], q[1]] = w.KINDS.index("landing")
             return
         st.widen(w, f)
         path = [tuple(p) for p in f.path]
@@ -476,26 +503,207 @@ class Builder:
             if face:
                 w.put(r, c, y - 1, STEP.format(face), "keep")
             elif w.kind(r, c, y - 1) == "floor":
-                w.use[y - 1 - w.y0, r, c] = w.KINDS.index("keep")
-            elif w.kind(r, c, y - 1) != "keep":
-                w.put(r, c, y - 1, LANDING, "keep")
+                w.use[y - 1 - w.y0, r, c] = w.KINDS.index("landing")
+            elif w.kind(r, c, y - 1) not in ("keep", "landing"):
+                w.put(r, c, y - 1, LANDING, "landing")
         for q in f.steps:
             for k in range(3 if q in rises else 2):
                 w.hold[q[2] + k - w.y0, q[0], q[1]] = True
 
+    def kerbs(self):
+        """A stair block wherever two floors meet one block apart, so that no
+        ramp or half-level of the real building turns into a jump."""
+        w = self.world
+        n = 0
+        def low(q, y):
+            return w.kind(*q, y - 1) in ("floor", "landing") and all(w.kind(*q, y + k) == "air" for k in range(3))
+
+        def high(q, y):
+            return w.kind(*q, y - 1) in ("floor", "landing") and all(w.kind(*q, y + k) in ("air", "door") for k in (0, 1)) \
+                and (w.kind(*q, y) == "door" or w.kind(*q, y + 1) == "air")
+        cells = set()
+        for l in self.layers:
+            for r, c in zip(*np.nonzero(l.level > -99)):
+                cells.add((int(r), int(c), int(l.level[r, c])))
+        for number, mm, kind, (doors, y) in self.door_cells:       # and out of doors, at a sill
+            for r, c in doors:
+                cells |= {(r + dr, c + dc, y - 1) for dr, dc, _ in st.DIRS}
+        for r, c, y in sorted(cells):
+            if not low((r, c), y) or any(w.held(r, c, y + k) for k in range(3)):
+                continue
+            best = None
+            for dr, dc, name in st.DIRS:
+                if high((r + dr, c + dc), y + 1):
+                    score = 2 * low((r - dr, c - dc), y) + (w.kind(r + dr, c + dc, y + 1) == "door")
+                    if best is None or score > best[0]:
+                        best = score, name
+            if best and best[0] >= 1:
+                w.put(r, c, y, STEP.format(best[1]), "keep")
+                n += 1
+        self.report["kerb_steps"] = self.report.get("kerb_steps", 0) + n
+
+    def lifts(self):
+        """Each lift shaft becomes a ladder shaft with a way off at every stop."""
+        w = self.world
+        self.lift_paths = []
+        self.report["lifts_failed"] = []
+        for name, stops in self.plan["lifts"].items():
+            at = []
+            for s in stops:
+                mm = min((h for h in self.plan["storeys"][s["storey"]]["levels"]), key=lambda h: abs(h - s["y"] * 1000))
+                p = self.layer_at(mm).settle(self.map.forward([s["at"]]))[0]
+                at.append((self.table[mm], p))
+            at.sort(key=lambda t: t[0])
+            y0, y1 = at[0][0], at[-1][0]
+            cx, cz = np.median([p for _, p in at], axis=0)
+            best = None
+            for r in range(int(cz) - 3, int(cz) + 4):
+                for c in range(int(cx) - 3, int(cx) + 4):
+                    if any(w.kind(r, c, y) in ("keep", "landing") or w.held(r, c, y) for y in range(y0 - 1, y1 + 2)):
+                        continue
+                    offs = []
+                    for y, _ in at:
+                        offs.append([q for q in ((r + a, c + b) for a, b, _ in st.DIRS)
+                                     if w.kind(*q, y - 1) in ("floor", "landing") and w.clear(*q, y) and w.clear(*q, y + 1)])
+                    if not all(offs):
+                        continue
+                    for dr, dc, face in st.DIRS:
+                        back = [(r - dr, c - dc, y) for y in range(y0, y1)]
+                        if any(w.kind(*q) in ("keep", "landing", None) or w.held(*q) for q in back):
+                            continue
+                        ways = [[q for q in o if q != (r - dr, c - dc)] for o in offs]
+                        if not all(ways):
+                            continue
+                        built = sum(w.kind(*q) != "wall" for q in back)
+                        cut = sum(w.kind(r, c, y) == "wall" for y in range(y0, y1 + 2))
+                        cost = built + 2 * cut + np.hypot(r + .5 - cz, c + .5 - cx)
+                        if best is None or cost < best[0]:
+                            best = cost, (r, c), face, back, ways
+            if best is None:
+                self.report["lifts_failed"].append(name)
+                continue
+            _, (r, c), face, back, ways = best
+            for q in back:
+                if w.kind(*q) != "wall":
+                    w.put(*q, WALL_IN, "wall")
+            for y in range(y0, y1 + 2):
+                w.drop(r, c, y)
+                if y < y1:
+                    w.put(r, c, y, f"minecraft:ladder[facing={face},waterlogged=false]", "keep")
+                else:
+                    w.hold[y - w.y0, r, c] = True
+            for (y, _), out in zip(at, ways):
+                w.use[y - 1 - w.y0, out[0][0], out[0][1]] = w.KINDS.index("landing")
+            for (ya, _), (yb, _), a, b in zip(at, at[1:], ways, ways[1:]):
+                self.lift_paths.append((f"{name} {ya}>{yb}", [(*a[0], ya)] + [(r, c, y) for y in range(ya, yb + 1)]
+                                        + [(*b[0], yb)]))
+
+    def reconcile(self):
+        """Open the wall wherever the source walks through it and we cannot.
+
+        Two kinds of witness: a link of the source's walking network with its
+        ends in different pieces of this world, and a stair whose landing is
+        shut in. Each is joined to the main piece by the cheapest way there:
+        across floor, through at most two blocks of wall, bridging a gap.
+        """
+        import heapq
+        w, H = self.world, self.H
+        label = audit.flood(*w.codes()).transpose(1, 2, 0)[:w.block.shape[0]]
+        g = self.places(lambda p: list(p))
+        at = [tuple(p) if p else None for p in g["nodes"]]
+        votes = collections.Counter(int(label[p[2] - w.y0, p[0], p[1]]) for p in at if p)
+        votes.pop(-1, None)
+        main = votes.most_common(1)[0][0]
+        joined = {main}
+        tally = collections.Counter()
+
+        def piece(p):
+            r, c, y = p
+            return int(label[y - w.y0, r, c]) if 0 <= r < label.shape[1] and 0 <= c < label.shape[2] else -1
+
+        def near(p):
+            r, c, y = p
+            here = [(abs(i) + abs(j), (r + i, c + j, y)) for i in (-1, 0, 1) for j in (-1, 0, 1)
+                    if piece((r + i, c + j, y)) >= 0]
+            if any(piece(q) in joined for _, q in here):
+                return None
+            return min(here)[1] if here else None
+
+        def join(p, limit):
+            r, c, y = p
+            heap, came = [(0.0, r, c, 0, None)], {}
+            while heap:
+                cost, r, c, thick, prev = heapq.heappop(heap)
+                if (r, c) in came or cost > limit:
+                    continue
+                came[r, c] = prev
+                if piece((r, c, y)) in joined:
+                    way, q = [], (r, c)
+                    while q is not None:
+                        way.append(q)
+                        q = came[q]
+                    return way[::-1]
+                for dr, dc, _ in st.DIRS:
+                    q = r + dr, c + dc
+                    # Straight through a wall, never along inside it.
+                    if thick and prev and (r - prev[0], c - prev[1]) != (dr, dc):
+                        continue
+                    body = [w.kind(*q, y + k) for k in (0, 1)]
+                    foot = w.kind(*q, y - 1)
+                    if any(w.held(*q, y + k) for k in (-1,)):
+                        continue
+                    if piece((*q, y)) >= 0:
+                        step, t = 1.0, 0
+                    elif body == ["wall", "wall"] and foot != "keep" and thick < 2:
+                        step, t = 14.0, thick + 1
+                    elif body == ["air", "air"] and foot == "air":
+                        step, t = 5.0, 0
+                    else:
+                        continue
+                    heapq.heappush(heap, (cost + step, *q, t, (r, c)))
+            return None
+
+        def cut(p, limit, why):
+            seat = near(p)
+            if seat is None:
+                return
+            way = join(seat, limit)
+            if way is None:
+                tally["no way: " + why] += 1
+                return
+            y = p[2]
+            for i, (r, c) in enumerate(way):
+                if w.kind(r, c, y) == "wall":
+                    axis = 0 if way[i][0] == way[i - 1][0] else 1
+                    single = w.kind(*way[i - 1], y) != "wall" and (i + 1 == len(way) or w.kind(*way[i + 1], y) != "wall")
+                    if single:
+                        self.hang([(r, c)], y, axis)
+                        self.door_cells.append((0, 0, "added", ([(r, c)], y)))
+                    else:
+                        for k in (0, 1):
+                            w.drop(r, c, y + k)
+                        if w.kind(r, c, y - 1) not in ("floor", "landing"):
+                            w.put(r, c, y - 1, LANDING, "floor")
+                    tally["opened: " + why] += 1
+                elif w.kind(r, c, y - 1) == "air":
+                    w.put(r, c, y - 1, LANDING, "landing")
+                    tally["bridged: " + why] += 1
+            joined.update(piece((*q, y)) for q in way if piece((*q, y)) >= 0)
+        for _ in range(3):
+            for f in self.flights:
+                if f.path:
+                    for end in (f.path[0], f.path[-1]):
+                        cut(tuple(end), 75, "stair landing")
+            for a, b, kind, length in g["edges"]:
+                if kind in (0, 1) and at[a] and at[b]:
+                    for p in (at[a], at[b]):
+                        cut(p, 40, "walking network")
+        self.report["reconciled"] = dict(tally)
+
     # -- outdoors ----------------------------------------------------------
     def terrain(self, margin=16):
         """Ground from the LiDAR, eased to meet every outside stair and door."""
-        from scipy.interpolate import LinearNDInterpolator, NearestNDInterpolator
-        g = self.plan["ground"]
-        xy = self.map.forward(g[:, :2])
-        inside = (xy[:, 0] > -20) & (xy[:, 1] > -20) & (xy[:, 0] < self.shape[1] + 20) & (xy[:, 1] < self.shape[0] + 20)
-        xy, h = xy[inside], self.curve(g[inside, 2] * 1000)
-        r, c = np.indices(self.shape)
-        at = np.c_[c.ravel() + .5, r.ravel() + .5]
-        ground = LinearNDInterpolator(xy, h)(at)
-        ground = np.where(np.isnan(ground), NearestNDInterpolator(xy, h)(at), ground).reshape(self.shape)
-
+        ground = self.surface.copy()
         built = np.zeros(self.shape, bool)
         for l in self.layers:
             if l.key[0] in ("B", "1"):
@@ -620,6 +828,31 @@ class Builder:
                     n += 1
         self.report["lamps"] = n
 
+    def places(self, feet):
+        """The source's own walking network, in block coordinates: the answer
+        sheet that audit.py marks this build against."""
+        g = self.plan["graph"]
+        n, names = g["nodes"], g["storeys"]
+        base = {"B": -2200, "1": -1000, "2": 4400, "3": 7400, "4": 10400}
+        known = np.array(sorted(self.table))
+        xy = self.map.forward(np.c_[n["x"], n["z"]] / 1000.0)
+        nodes = []
+        for i in range(len(xy)):
+            s = names[n["storey"][i]]
+            if s not in base:
+                nodes.append(None)
+                continue
+            mm = int(known[np.abs(known - (base[s] + n["height"][i] - 100)).argmin()])
+            q = self.layer_at(mm).settle(xy[i:i + 1])[0]
+            nodes.append(feet((int(np.floor(q[1])), int(np.floor(q[0])), self.table[mm])))
+        start = np.cumsum(g["edges"]["from"])
+        edges = [[int(a), int(a + d), int(k), int(l)] for a, d, k, l in
+                 zip(start, g["edges"]["to"], g["edges"]["kind"], g["edges"]["length"])]
+        rooms = [dict(number=r[1], name=r[2], building=r[3], storey=names[r[4]], entries=r[7])
+                 for r in g["raw"]["rooms"] + g["raw"]["others"] if names[r[4]] in base]
+        return dict(nodes=nodes, edges=edges, rooms=rooms,
+                    doors=[[feet((*q, y)) for q in cells] for *_, (cells, y) in self.door_cells])
+
     def save(self, out):
         w = self.world
         ys, rs, cs = np.nonzero(w.block)
@@ -637,6 +870,8 @@ class Builder:
         rows = [dict(id=f.id, option=f.option, low_mm=f.low, high_mm=f.high,
                      rise=self.table[f.high] - self.table[f.low], source_treads=len(f.treads),
                      blocks=len(f.steps), path=[feet(p) for p in f.path]) for f in self.flights]
+        rows += [dict(id=k, option="lift", path=[feet(q) for q in p]) for k, p in self.lift_paths]
+        (out / "places.json").write_text(json.dumps(self.places(feet)))
         (out / "stairs.json").write_text(json.dumps(dict(stairs=[r for r in rows if r["option"]],
                                                          unsolved=[r for r in rows if not r["option"]]), indent=0))
         self.report["blocks"] = len(ys)
@@ -665,12 +900,15 @@ def main():
         b = Builder(pickle.loads(a.plan.read_bytes()), a.scale, a.storey)
         tick("straightened and snapped")
         b.floors(); tick("floors")
+        b.read_ground(); tick("ground survey")
         a.out.mkdir(parents=True, exist_ok=True)
         cache.write_bytes(pickle.dumps(b))
     b.raise_shell(); tick("walls and roofs")
     b.stairs(); b.terrain(); tick("ground")
-    b.route_stairs(); tick("stairs")
     b.doors(); tick("doors")
+    b.route_stairs(); tick("stairs")
+    b.lifts(); b.kerbs(); tick("lifts and level changes")
+    b.reconcile(); b.kerbs(); tick("reconciled with the walking network")
     b.tiers(); b.windows(); b.lamps(); tick("seating, windows and lamps")
     b.save(a.out); tick("saved")
     print(json.dumps({k: v for k, v in b.report.items()}, indent=1, default=int))
