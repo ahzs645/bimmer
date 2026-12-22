@@ -4,7 +4,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { parseArgs } from 'node:util'
 import { loadWorld, VERSION } from './world.mjs'
-import { walkPath } from './walk.mjs'
+import { walkPath, strolls } from './walk.mjs'
 
 const USAGE = `usage: node walk_stairs.mjs <build_dir> [options]
        node walk_stairs.mjs --self-test [--verbose]
@@ -55,6 +55,20 @@ async function main () {
     const r = walkPath(world, s.path, { allowJump: o['allow-jump'] })
     return { id: s.id, ...(s.option !== undefined && { option: s.option }), ok: r.ok, cells: s.path?.length ?? 0, up: r.up, down: r.down, ...(r.opened.length && { hatches_opened: r.opened }) }
   })
+  // Two abreast: the other lane, and people who do not steer like a machine.
+  let abreast = 0; let walks = 0; let nudges = 0; let slips = 0
+  for (const [i, s] of items.entries()) {
+    if (!s.middle?.length) continue
+    abreast++
+    const r = results[i]
+    const other = walkPath(world, s.second)
+    const loose = strolls(world, s.middle)
+    walks += loose.length
+    for (const v of loose) { nudges += v.nudges > 0; slips += v.fell?.length > 0; if (v.fell?.length) (r.fell ??= []).push(...v.fell) }
+    const bad = loose.filter(v => !v.ok)
+    if (!other.ok) Object.assign(r, { ok: false, up: other.up, down: other.down })
+    if (bad.length) { r.ok = false; r.strolls_failed = bad }
+  }
   const failed = results.filter(r => !r.ok)
 
   const [A, B] = o.tour ? ['forward', 'back'] : ['up', 'down']
@@ -62,7 +76,10 @@ async function main () {
   const width = rows[0].map((_, i) => Math.max(...rows.map(r => r[i].length)))
   for (const r of rows) console.log(r.map((c, i) => c.padEnd(width[i])).join('  ').trimEnd())
 
+  if (abreast) console.log(`\n${abreast} are two blocks wide or more: ${walks} loose walks, at ${walks - results.reduce((n, r) => n + (r.strolls_failed?.length ?? 0), 0)} the walker arrived (${nudges} caught a corner on the way, ${slips} fell more than two blocks off an open side)`)
+  for (const r of results) if (r.fell) console.log(`  off ${r.id}: ${[...new Set(r.fell.map(f => `${Math.floor(f[0])},${Math.floor(f[1])},${Math.floor(f[2])} to ${f[3]}`))].join('; ')}`)
   if (failed.length) console.log('\nfailures:')
+  for (const r of failed) for (const b of r.strolls_failed ?? []) console.log(`  ${r.id} ${b.way}, ${b.side} off the middle${b.sprint ? ', sprinting' : ''}: ${b.reason} at ${b.at} towards ${b.towards}${b.blocks?.length ? ' against ' + b.blocks.slice(0, 3).join('; ') : ''}`)
   for (const r of failed) {
     for (const [name, d] of [[A, r.up], [B, r.down]]) {
       if (d.ok) continue

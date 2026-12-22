@@ -1,5 +1,5 @@
 y,z,x,n,block
-0,4,82,17,tree:spruce
+0,5,82,17,tree:spruce
 0,5,45,13,tree:spruce
 0,14,80,17,tree:birch
 1,4,32,30,tree:spruce
@@ -10,11 +10,11 @@ y,z,x,n,block
 2,7,20,31,tree:spruce
 1,13,40,26,tree:spruce
 1,15,49,13,tree:spruce
-0,16,42,26,tree:spruce
+0,17,42,26,tree:spruce
 1,27,78,14,tree:spruce
 1,28,82,16,tree:spruce
 0,41,125,10,tree:spruce
-2,8,9,16,tree:spruce
+1,9,9,16,tree:spruce
 2,11,20,30,tree:birch
 0,41,121,8,tree:birch
 1,14,24,30,tree:spruce
@@ -39,10 +39,10 @@ y,z,x,n,block
 1,37,52,16,tree:spruce
 1,31,24,24,tree:birch
 1,28,6,8,tree:birch
-1,41,54,18,tree:spruce
+1,42,54,18,tree:spruce
 1,31,14,8,tree:birch
 1,56,94,23,tree:birch
-1,38,29,24,tree:spruce
+1,39,29,24,tree:birch
 1,60,101,14,tree:spruce
 0,67,123,7,tree:birch
 1,35,14,10,tree:spruce
@@ -76,7 +76,7 @@ y,z,x,n,block
 2,81,100,15,tree:spruce
 2,63,31,30,tree:spruce
 1,69,53,28,tree:spruce
-2,72,65,12,tree:spruce
+2,73,65,12,tree:spruce
 2,84,103,16,tree:birch
 1,69,50,28,tree:spruce
 2,58,7,34,tree:spruce
@@ -101,7 +101,7 @@ y,z,x,n,block
 2,79,37,16,tree:spruce
 2,75,20,26,tree:spruce
 1,104,122,10,tree:spruce
-2,72,8,29,tree:spruce
+2,73,8,29,tree:spruce
 2,102,111,14,tree:spruce
 2,84,46,33,tree:spruce
 3,103,106,10,tree:spruce
@@ -113,7 +113,7 @@ y,z,x,n,block
 2,112,128,9,tree:spruce
 3,109,113,16,tree:spruce
 3,83,15,25,tree:spruce
-3,87,32,28,tree:birch
+3,88,32,28,tree:spruce
 3,89,38,32,tree:birch
 3,83,12,24,tree:spruce
 4,110,108,12,tree:spruce
@@ -140,7 +140,7 @@ y,z,x,n,block
 3,102,37,27,tree:spruce
 3,112,71,14,tree:birch
 3,96,10,24,tree:spruce
-3,108,56,23,tree:spruce
+3,109,56,23,tree:spruce
 3,127,126,10,tree:spruce
 3,106,39,27,tree:spruce
 4,127,113,14,tree:birch

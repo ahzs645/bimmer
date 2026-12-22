@@ -11,7 +11,16 @@ that walker/ proved work with real Minecraft physics and no jumping --
 * turning on the flight is fine, doubling back needs one flat block;
 * three clear blocks over every step that has a higher one after it.
 
-Each stair tries these in order and keeps the first that works:
+A stair one block wide that turns on a step can be climbed by a program and
+hardly by a person. So each stair is first tried two blocks wide: straight
+flights, turns only on a flat landing as wide as the stair, a landing two deep
+to double back on. The first of these that works is kept:
+
+  wide          inside the well, near the drawn heights
+  wide, moved   heights free, and up to a block of floor beside the well
+  wide, cut in  may also cut partitions beside the well
+
+Where none fits, one block wide:
 
   faithful   inside the drawn treads, at the drawn heights
   adapted    inside the well, heights free: flights move to fit the blocks
@@ -39,6 +48,11 @@ OPTIONS = {
     "widened": (1.5, 0.1, None, 4),
     "carved": (2.0, 0.1, 8.0, 5),
 }
+WIDE = {            # two blocks wide. The same columns.
+    "wide": (None, 0.3, "treads", 2),
+    "wide, moved": (0.8, 0.1, None, 4),
+    "wide, cut in": (1.5, 0.1, 5.0, 5),
+}
 
 
 @dataclass
@@ -54,7 +68,9 @@ class Flight:
     option: str | None = None
     path: list = field(default_factory=list)       # feet cells, bottom to top
     steps: dict = field(default_factory=dict)      # (row, col, y) -> facing or None
-    note: str = ""
+    second: list = field(default_factory=list)     # the other lane of a wide stair
+    middle: list = field(default_factory=list)     # up its middle, in half blocks: (row, col, y)
+    width: int = 1
 
 
 def clean_treads(plan):
@@ -197,7 +213,7 @@ def plan_path(world, f, y0, y1, starts, ends, option):
                 here = price(*q, y + up, up)
                 if here is None:
                     continue
-                bend = 0.25 if last >= 0 and d != last else 0.0
+                bend = 0.0 if last < 0 or d == last else 0.25 if not rose and not up else 4.0    # turn on the flat
                 nxt = q + (y + up, d, bool(up))
                 if nxt not in came:
                     count += 1
@@ -237,6 +253,142 @@ def self_clear(path):
     return True
 
 
+def plan_wide(world, f, y0, y1, starts, ends, rule):
+    """Cheapest climb for two people abreast: straight flights two blocks wide,
+    that turn only on a flat landing two blocks deep.
+
+    A state is one row of the stair, seen in the way it is climbed: its left
+    cell, its height, the way ahead, and how many flat rows lie behind it.
+    Returns the rows as (left, right, y, way, stepped up?, turn)."""
+    outside, off, carve, _ = WIDE[rule]
+    starts, cells, memo = set(starts), f.cells, {}
+    where = np.array(list(cells))
+    r0, c0, r1, c1 = *(where.min(0) - 4), *(where.max(0) + 4)      # never far from its well
+
+    def price(q, y, up):
+        """One cell of a row, or None. As in plan_path, but never over a stair that is there."""
+        key = q, y, up
+        if key in memo:
+            return memo[key]
+        memo[key] = None
+        h, cost = cells.get(q), 0.0
+        if not (r0 <= q[0] <= r1 and c0 <= q[1] <= c1):
+            return None
+        if h is None:
+            if (*q, y) in ends or (*q, y) in starts:
+                cost += 0.3
+            elif outside is None:
+                return None
+            else:
+                cost += outside
+        else:
+            cost += off * abs(y - h) if h == h else 0.1
+        for k in range(3 if up else 2):
+            kind = world.kind(*q, y + k)
+            if kind == "wall":
+                if carve is None or carve == "treads" and h is None:
+                    return None
+                cost += 1.0 if carve == "treads" else carve
+            elif kind == "floor" and h is None:
+                cost += 1.0
+            elif kind in ("keep", "landing"):
+                return None
+        under = world.kind(*q, y - 1)
+        if under == "keep" and (*q, y) not in ends or world.held(*q, y - 1) or up and under == "landing":
+            return None
+        memo[key] = cost
+        return cost
+
+    def right(d):
+        return DIRS[(d + 1) % 4][:2]
+
+    def other(r, c, d):
+        a, b = right(d)
+        return r + a, c + b
+    heap, came, n = [], {}, 0
+    for r, c, y in starts:
+        for d in range(4):
+            o = other(r, c, d)
+            if (*o, y) in starts:
+                n += 1
+                heap.append((world.dead_end((r, c, y)) + world.dead_end((*o, y)), n, (r, c, y, d, 1, False, 0), None))
+    heapq.heapify(heap)
+    while heap:
+        cost, _, state, prev = heapq.heappop(heap)
+        if state in came:
+            continue
+        came[state] = prev
+        r, c, y, d, flat, up, turn = state
+        if turn == 9:
+            rows, state = [], prev
+            while state is not None:
+                r, c, y, d, _, up, turn = state
+                rows.append(((r, c), other(r, c, d), y, d, up, turn))
+                state = came[state]
+            return rows[::-1], cost
+        o = other(r, c, d)
+        if y == y1 and flat and not turn and (r, c, y) in ends and (*o, y) in ends:
+            n += 1
+            heapq.heappush(heap, (cost + world.dead_end((r, c, y)) + world.dead_end((*o, y)), n,
+                                  (r, c, y, d, 0, False, 9), state))
+        dr, dc = DIRS[d][:2]
+        for rise in (0, 1):
+            if y + rise > y1 or rise and not all(step_ok(world, *q, y, carve) for q in ((r, c), o)):
+                continue
+            row = (r + dr, c + dc), (o[0] + dr, o[1] + dc)
+            here = [price(q, y + rise, rise) for q in row]
+            if None in here:
+                continue
+            nxt = (*row[0], y + rise, d, 0 if rise else min(flat + 1, 2), bool(rise), 0)
+            if nxt not in came:
+                n += 1
+                heapq.heappush(heap, (cost + 1 + sum(here) / 2 + 0.05 * (not rise), n, nxt, state))
+        if flat == 2:
+            # The landing is this row and the one behind it. Its sides are the next rows.
+            for turn, at in ((1, o), (-1, (r - dr, c - dc))):
+                nxt = (*at, y, (d + turn) % 4, 0, False, turn)
+                if nxt not in came:
+                    n += 1
+                    heapq.heappush(heap, (cost + 0.3, n, nxt, state))
+    return None
+
+
+def lanes(rows):
+    """The two single files up a wide stair: against the left side, against the right."""
+    out = [], []
+    for left, right, y, _, _, turn in rows:
+        if turn == 1:                      # to the right: the right lane cuts the corner
+            out[1].pop()
+            out[0].append((*left, y))
+        elif turn == -1:
+            out[0].pop()
+            out[1].append((*right, y))
+        else:
+            out[0].append((*left, y))
+            out[1].append((*right, y))
+    return sorted(out, key=len)
+
+
+def spread_out(world, f, rows, most=12):
+    """As wide as the drawn treads are, where the room is there."""
+    taken = {q[:2] for q in f.steps}
+    for left, right, y, d, up, turn in rows[1:-1]:
+        if turn:
+            continue
+        dr, dc = DIRS[(d + 1) % 4][:2]
+        for q, sign in ((left, -1), (right, 1)):
+            h = f.cells.get(q)
+            for k in range(1, most):
+                n = q[0] + sign * k * dr, q[1] + sign * k * dc
+                o = f.cells.get(n)
+                if h is None or o is None or n in taken or not abs(o - h) <= 0.45 or \
+                        not all(world.kind(*n, y + j) in ("air", "floor") for j in range(3)) or \
+                        world.kind(*n, y - 1) in ("keep", "landing") or world.held(*n, y - 1):
+                    break
+                f.steps[(*n, y)] = DIRS[d][2] if up else None
+                taken.add(n)
+
+
 def solve(world, f, y0, y1, near):
     """Fill in a flight's path and blocks. `near(cells, y, reach)` -> floor cells."""
     known = [h for h in f.cells.values() if h == h]
@@ -244,30 +396,51 @@ def solve(world, f, y0, y1, near):
     head = [q for q, h in f.cells.items() if h >= max(known) - 0.75]
     if f.open_head:
         head = list(f.cells)
-    for option, (*_, reach) in OPTIONS.items():
+    f.second, f.middle, f.width = [], [], 1
+
+    def search(plan, option, reach, ends_of, all_of):
         for r in range(1, reach + 1):
             starts, ends = near(foot, y0, r), near(head, y1, r)
             if not starts or not ends:
                 continue
             starts, ends = list(starts), set(ends)
             for _ in range(12):
-                found = plan_path(world, f, y0, y1, starts, ends, option)
+                found = plan(world, f, y0, y1, starts, ends, option)
                 if not found:
                     break
-                built = {s[:2] for s in found[0]}
-                shut_in = [walled_in(world, q[:3], built) for q in (found[0][0], found[0][-1])]
+                built = {q[:2] for q in all_of(found[0])}
+                first, last = ends_of(found[0])
+                shut_in = [walled_in(world, q[0], built) for q in (first, last)]
                 if shut_in[0]:
-                    starts.remove(found[0][0][:3])
+                    starts = [q for q in starts if q not in first]
                 if shut_in[1]:
-                    ends.discard(found[0][-1][:3])
+                    ends -= set(last)
                 if not any(shut_in):
                     break
                 found = None
-            if found and self_clear(found[0]):
-                f.option = option
-                f.path = [s[:3] for s in found[0]]
-                f.steps = {s[:3]: (DIRS[s[3]][2] if s[4] else None) for s in found[0]}
-                return True
+            if found and self_clear(all_of(found[0])):
+                return found[0]
+        return None
+
+    def cells_of(rows):
+        return sorted({(*q, y) for a, b, y, *_ in rows for q in (a, b)})
+    for option, (*_, reach) in WIDE.items():
+        rows = search(plan_wide, option, reach, lambda rows: [[(*rows[i][0], rows[i][2]), (*rows[i][1], rows[i][2])]
+                                                              for i in (0, -1)], cells_of)
+        if rows:
+            f.option, f.width = option, 2
+            f.path, f.second = lanes(rows)
+            f.middle = [(a[0] + b[0] + 1, a[1] + b[1] + 1, y) for a, b, y, *_, turn in rows if not turn]
+            f.steps = {(*q, y): DIRS[d][2] if up else None for a, b, y, d, up, turn in rows if not turn for q in (a, b)}
+            spread_out(world, f, rows)
+            return True
+    for option, (*_, reach) in OPTIONS.items():
+        states = search(plan_path, option, reach, lambda p: ([p[0][:3]], [p[-1][:3]]), lambda p: [s[:3] for s in p])
+        if states:
+            f.option = option
+            f.path = [s[:3] for s in states]
+            f.steps = {s[:3]: (DIRS[s[3]][2] if s[4] else None) for s in states}
+            return True
     return ladder(world, f, y0, y1, near, foot)
 
 

@@ -19,7 +19,7 @@ y,z,x,n,block
 1,7,0,5,dirt
 1,8,1,4,dirt
 1,9,1,4,dirt
-1,10,2,2,dirt
+1,10,2,3,dirt
 1,11,3,1,dirt
 2,0,0,3,grass_block[snowy=false]
 2,1,0,4,grass_block[snowy=false]
@@ -34,11 +34,11 @@ y,z,x,n,block
 2,9,0,1,dirt
 2,9,1,4,grass_block[snowy=false]
 2,10,0,2,dirt
-2,10,2,2,grass_block[snowy=false]
+2,10,2,3,grass_block[snowy=false]
 2,11,0,3,dirt
 2,11,3,1,grass_block[snowy=false]
 2,12,0,4,dirt
-2,13,0,3,dirt
+2,13,0,4,dirt
 2,14,1,2,dirt
 2,15,2,1,dirt
 3,8,0,1,grass_block[snowy=false]
@@ -46,7 +46,7 @@ y,z,x,n,block
 3,10,0,2,grass_block[snowy=false]
 3,11,0,3,grass_block[snowy=false]
 3,12,0,4,grass_block[snowy=false]
-3,13,0,3,grass_block[snowy=false]
+3,13,0,4,grass_block[snowy=false]
 3,14,0,1,dirt
 3,14,1,2,grass_block[snowy=false]
 3,15,0,2,dirt
@@ -60,10 +60,12 @@ y,z,x,n,block
 4,17,0,2,grass_block[snowy=false]
 4,18,0,2,grass_block[snowy=false]
 4,19,0,2,dirt
-4,20,0,1,dirt
+4,20,0,2,dirt
 4,21,0,1,dirt
 4,22,0,1,dirt
 5,19,0,2,grass_block[snowy=false]
-5,20,0,1,grass_block[snowy=false]
+5,20,0,2,grass_block[snowy=false]
 5,21,0,1,grass_block[snowy=false]
 5,22,0,1,grass_block[snowy=false]
+5,23,0,1,dirt
+6,23,0,1,grass_block[snowy=false]

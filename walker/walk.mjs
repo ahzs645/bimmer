@@ -290,6 +290,96 @@ function openHatches (world, path) {
   return opened
 }
 
+/**
+ * Climb a wide stair the way people do: hold the walk key, look at the next
+ * landing, and never quite straight. `middle` is the line up its middle, as
+ * points. `side` keeps the player that far off it; the aim is up to 12 degrees
+ * out and only corrected every 8 ticks (0.4 s). Caught on a corner, they step
+ * back to the middle and go on, as anyone would. No jumping.
+ */
+export function stroll (world, middle, { side = 0, sprint = false, phase = 0 } = {}) {
+  const turn = i => i === 0 || i === middle.length - 1 ||
+    Math.sign(middle[i][0] - middle[i - 1][0]) !== Math.sign(middle[i + 1][0] - middle[i][0]) ||
+    Math.sign(middle[i][2] - middle[i - 1][2]) !== Math.sign(middle[i + 1][2] - middle[i][2])
+  const marks = middle.filter((_, i) => turn(i))
+  const p = newPlayer(middle[0][0], middle[0][1] + 0.01, middle[0][2])
+  for (let t = 0; t < 20; t++) physics.simulatePlayer(p, world)
+  const end = middle[middle.length - 1]
+  const level = middle.map((_, i) => i)
+  let ticks = 0; let nudges = 0; let slips = 0; let i = 1
+  const fell = []; let ground = null // where a foot last stood before each drop of more than two blocks (running down, one skips a step)
+  // Where the player has got to: the nearest point of the line at their own height.
+  const nearest = () => level.reduce((a, k) => {
+    const d = Math.hypot(middle[k][0] - p.pos.x, middle[k][2] - p.pos.z) + 2 * Math.abs(middle[k][1] - p.pos.y)
+    return d < a[0] ? [d, k] : a
+  }, [Infinity, 0])[1]
+  const fail = reason => ({ ok: false, reason, fell, at: [r2(p.pos.x), r2(p.pos.y), r2(p.pos.z)], towards: marks[i] ?? end })
+  let since = 0; let best = Infinity; let aside = null
+  // Slipped off an open side on to another flight or floor. The audit has made sure
+  // that one can walk back from everywhere: so start this stair over.
+  const again = () => {
+    if (++slips > 2) return false
+    p.pos.x = middle[0][0]; p.pos.y = middle[0][1] + 0.01; p.pos.z = middle[0][2]
+    p.vel.x = p.vel.y = p.vel.z = 0
+    i = 1; aside = null; best = Infinity; since = 0; phase += 1
+    return true
+  }
+  while (i < marks.length) {
+    const [ax, , az] = marks[i - 1]; const [bx, , bz] = marks[i]
+    const n = Math.hypot(bx - ax, bz - az) || 1
+    const last = i === marks.length - 1
+    const off = last ? 0 : side
+    const goal = [bx - (bz - az) / n * off, bz + (bx - ax) / n * off]
+    const [tx, tz] = aside ? [aside[0], aside[2]] : goal
+    const d = Math.hypot(tx - p.pos.x, tz - p.pos.z)
+    if (aside ? d < 0.3 : d < (last ? 0.35 : 0.6)) {
+      if (!aside) i++
+      aside = null; best = Infinity; since = 0
+      if (i === marks.length && Math.abs(p.pos.y - end[1]) >= 1.1) {
+        if (!again()) return fail('wrong floor')
+      }
+      continue
+    }
+    if (d < best - 0.02) { best = d; since = 0 } else if (++since > 20) {
+      // Caught on something: step back to the middle and look again.
+      if (++nudges > 6) return { ...fail('stuck'), blocks: diagnose(world, p, tx, tz)?.blocks }
+      const k = nearest()
+      if (Math.abs(middle[k][1] - p.pos.y) > 0.7) {
+        if (!again()) return fail('wrong floor')
+        continue
+      }
+      aside = middle[k]
+      i = Math.max(1, marks.findIndex(m => middle.indexOf(m) > k))
+      if (k === middle.length - 1) i = marks.length - 1
+      best = Infinity; since = 0
+      continue
+    }
+    if (ticks % 8 === 0 || since === 0 && aside) p.yaw = Math.atan2(-(tx - p.pos.x), -(tz - p.pos.z)) + (aside ? 0 : 0.21 * Math.sin(ticks / 9 + phase))
+    p.control.forward = true
+    p.control.sprint = sprint && !aside
+    physics.simulatePlayer(p, world)
+    if (p.onGround) {
+      if (ground && ground[1] - p.pos.y > 2.05) fell.push([...ground, r2(p.pos.y)])
+      ground = [r2(p.pos.x), r2(p.pos.y), r2(p.pos.z)]
+    }
+    if (++ticks > 1500) return fail('timed out')
+  }
+  return { ok: true, ticks, nudges, slips, fell }
+}
+
+/** Every way a visitor might take one wide stair: along both sides and the middle, both ways. */
+export function strolls (world, middle) {
+  const out = []
+  const back = [...middle].reverse()
+  for (const [way, line] of [['up', middle], ['down', back]]) {
+    for (const side of [-0.6, 0, 0.6]) {
+      for (const phase of [0, 2, 4]) out.push({ way, side, phase, ...stroll(world, line, { side, phase }) })
+      out.push({ way, side, sprint: true, ...stroll(world, line, { side, sprint: true }) })
+    }
+  }
+  return out
+}
+
 /** Walk a path forward and back. */
 export function walkPath (world, rawPath, { allowJump = false } = {}) {
   const bad = checkPath(rawPath)

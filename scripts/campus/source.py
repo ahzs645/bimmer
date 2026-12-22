@@ -26,6 +26,8 @@ from pathlib import Path
 
 import numpy as np
 import shapely as sh
+from scipy.sparse import coo_matrix
+from scipy.sparse.csgraph import connected_components
 
 PAGE = "src/pages/dev-indoor-maps"
 STOREYS = ("B", "1", "2", "3", "4")
@@ -37,6 +39,7 @@ SILL = 0x9ECBF1
 TREADS = (0xBDD5C9, 0xC8DED2, 0xBCD7D0, 0x90B6AE)
 SEATS = (0xF7AF52, 0xF8B65F, 0xF9BD6A, 0xFBC373, 0xFCC97C, 0xFDCF84, 0xFED58B)
 RAIL = 0x305465
+HANDRAIL = (0x406576, 0x274654)
 FLOOR = 0xF7F7F5
 WALK, STAFF = 0xDCEBF2, 0xDFB6BD
 USES = {0xFFCE7C: "teaching", 0xBBA9E6: "lab", 0xA1D9BF: "study", 0xFFDB95: "meeting",
@@ -103,6 +106,69 @@ def merge(polys, grow=0.004):
     joined = sh.union_all(sh.buffer(polys, grow, join_style="mitre", quad_segs=1))
     return [p for p in sh.get_parts(sh.make_valid(sh.buffer(joined, -grow, join_style="mitre", quad_segs=1)))
             if p.area > 0.004 and p.geom_type == "Polygon"]
+
+
+def low_walls(storey, roofs):
+    """Take away the walls that are only guards. Returns metres taken away.
+
+    The drawings cut every wall at 610 mm, so the kerb under a handrail beside an
+    atrium looks like a wall that goes on up: the bridge across 03 had one closed
+    side. Such a wall has a rail along it, no floor behind it, and a roof over that."""
+    gone = 0.0
+    for level in storey["levels"]:
+        rails = [p for h, p in storey["rails"] if h - level in (1000, 1050, 1100)]
+        if not rails:
+            continue
+        near = sh.union_all(rails).buffer(0.4, cap_style="flat", join_style="mitre")
+        floor = sh.union_all([p for h, _, p in storey["slabs"] if h == level]).buffer(0.05)
+        indoors = sh.union_all([p for h, p in roofs if h > level + 2000])
+        keep = []
+        for h, p in storey["walls"]:
+            if h == level and p.intersects(near):
+                for g in sh.get_parts(p.intersection(near)):
+                    if g.geom_type != "Polygon" or g.length < 2.5:
+                        continue
+                    around = g.buffer(0.7, join_style="mitre").difference(sh.union_all([g.buffer(0.1), floor]))
+                    drop = around.intersection(indoors).area / (0.6 * g.length / 2)
+                    if drop > 0.6:
+                        p = p.difference(g.buffer(0.02, join_style="mitre"))
+                        gone += g.length / 2
+                keep += [(h, q) for q in sh.get_parts(sh.make_valid(p)) if q.geom_type == "Polygon" and q.area > 0.02]
+            else:
+                keep.append((h, p))
+        storey["walls"] = keep
+    return round(gone, 1)
+
+
+def slopes(tri, lowered=()):
+    """The pitched roofs and skylights: [(three corners in metres, glass?)].
+
+    `lowered` is what lower_roofs() did: (outline, its height here, the measured one)."""
+    p = tri[:, :, :3] / 1000.0
+    n = np.cross(p[:, 1] - p[:, 0], p[:, 2] - p[:, 0])
+    area = np.linalg.norm(n, axis=1) / 2
+    up = np.abs(n[:, 1]) / np.maximum(2 * area, 1e-9)
+    c = tri[:, 0, 3]
+    pick = np.flatnonzero((up > 0.05) & (up < 0.9995) & (area > 0.01) & ~np.isin(c, HANDRAIL))
+    p, area, c = p[pick].copy(), area[pick], c[pick]
+    if not len(p):
+        return []
+    glass = ((c >> 8 & 255) - (c >> 16 & 255) >= 0x22) | (c == 0x617E91)
+    flat = [sh.Polygon(t[:, [0, 2]]).buffer(0.05) for t in p]
+    a, b = sh.STRtree(flat).query(flat, "intersects")
+    _, group = connected_components(coo_matrix((np.ones(len(a)), (a, b)), (len(p),) * 2))
+    for g in range(group.max() + 1):
+        me = group == g
+        if area[me].sum() < 12 or area[me].sum() < 40 and glass[me].any():
+            glass[me] = True                         # a skylight, frame and all
+        base = p[me][:, :, 1].min() * 1000
+        at = sh.Point(p[me][:, :, [0, 2]].reshape(-1, 2).mean(0))
+        down = max(((real, real - model) for block, model, real in lowered
+                    if base > real - 300 and block.distance(at) < 1), default=(0, 0))[1]
+        if base - down > 14500:                      # on a penthouse: that comes down too, see roof_levels()
+            down = base - 13400
+        p[me, :, 1] -= down / 1000
+    return list(zip(p, glass.tolist()))
 
 
 def read_storey(args):
@@ -265,7 +331,7 @@ def lower_roofs(root, roofs, panes):
     known = {n.targets[0].id: n.value for n in tree.body if isinstance(n, ast.Assign) and isinstance(n.targets[0], ast.Name)}
     raised = ast.literal_eval(known["RAISED"]) if "RAISED" in known else {}
     floors = ast.literal_eval(known["FLOORS"]) if "FLOORS" in known else (4400, 7400, 10400)
-    roofs, panes = list(roofs), list(panes)
+    roofs, panes, lowered = list(roofs), list(panes), []
     spots = sh.points([q[0] for q in panes]) if panes else np.array([])
     for point, heights in raised.values():
         near = sh.Point(point)
@@ -275,6 +341,7 @@ def lower_roofs(root, roofs, panes):
             block = min(block, key=near.distance, default=None)
             if block is None or block.distance(near) > 60:
                 continue
+            lowered.append((block, model, measured))
             roofs = [(model, p) if h == measured and p.intersects(block) else (h, p) for h, p in roofs]
             if model != 13400:
                 continue
@@ -286,7 +353,7 @@ def lower_roofs(root, roofs, panes):
                 if k >= 0 and lo * 1000 < measured:
                     down = (real[k] - floors[k]) / 1000
                     panes[i] = at, lo - down, hi - down, wide
-    return roofs, panes
+    return roofs, panes, lowered
 
 
 def read_outdoors(root):
@@ -311,7 +378,8 @@ def read_outdoors(root):
     panes = tri[(rgb == 0x9CCBD2) & ~level].astype(float) / 1000
     out["panes"] = [(t[:, [0, 2]].mean(0), t[:, 1].min(), t[:, 1].max(),
                      float(np.ptp(t[:, 0]) + np.ptp(t[:, 2]))) for t in panes]
-    out["roofs"], out["panes"] = lower_roofs(root, out["roofs"], out["panes"])
+    out["roofs"], out["panes"], lowered = lower_roofs(root, out["roofs"], out["panes"])
+    out["slopes"] = slopes(tri, lowered)
 
     lng, lat, height = survey(root)
     x, z = frame(root)(lng, lat).T
@@ -328,6 +396,7 @@ def read(root):
         storeys = list(pool.map(read_storey, [(root, s) for s in STOREYS]))
         storeys.append(fifth.result())
         outdoors = outdoors.result()
+    print("guards, not walls:", {s["storey"]: low_walls(s, outdoors["roofs"]) for s in storeys if s["rails"]}, "metres")
     lifts = json.loads((root / PAGE / "floor-placement.json").read_text())["main"]
     base = {k: BASE_MM[k] / 1000 for k in lifts}
     stops = collections.defaultdict(list)

@@ -10,6 +10,8 @@
   "src/pages/dev-indoor-maps/floor-details-4.bin": "e78c89c64e87ce1ec7f77919ebf1b8e7571c2149ccbb16ff105a4ca9cfdff622",
   "src/pages/dev-indoor-maps/campus-stats.bin": "5149c03abf9661575eacf9992073700fed4a424da97c5094323ba05c7d44e000",
   "src/pages/dev-indoor-maps/campus-exterior.bin": "dd0df506a5acafda3183886fc7dd051eee7c21fd92e562510bca15ade2044a91",
+  "src/pages/dev-indoor-maps/sport-exterior.bin": "bad2d8f0693ed5c1ee3ab55f335294d94dea7ee9a0e2bb94a408c03b5bb9e003",
+  "src/pages/dev-indoor-maps/lab-exterior.bin": "a5f4aa4742990689fffd55cf891eb2ca13dc8ace03e9f0ca199598c0d129d9f0",
   "src/pages/dev-indoor-maps/campus-ground.bin": "888eaf93c3a34f4af95ed216d85d890b587461514521caf57a1de16111b57745",
   "src/pages/dev-indoor-maps/campus-ground.json": "3d84990cf1462e60192d80a98a8b99d9667efe6711dc5ab62918cf682fbb521f",
   "src/pages/dev-indoor-maps/fifth-plans.bin": "80c090f380692ac58a72bb82928c70a8ca9d200fa2db57cdb1e122f14b9887ad",

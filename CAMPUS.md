@@ -40,28 +40,36 @@ blocks cannot work: a stair block needs 3 clear blocks above the step before it.
 ### Stairs: a solution for every case
 
 Real treads rise 150 mm over 280 mm. A stair block rises one over one. So each
-flight is searched again as a path from the landing below to the landing above,
-using only moves that need no jump. The first option that works is kept:
+flight is searched again as a path from the landing below to the landing above.
 
-| Option | What it may do | Campus | 14 | 11 |
-|---|---|---|---|---|
-| `faithful` | stay on the drawn treads, near the drawn heights | 65 | 6 | 1 |
-| `adapted` | stay in the well, heights free | 1 | | |
-| `opened` | also cut a wall standing under the drawn treads | 10 | 3 | |
-| `widened` | also use up to a block or two of floor beside the well | 7 | | |
-| `carved` | also cut partitions beside the well | | | |
-| `ladder` | a ladder shaft | | | |
+A first version kept every stair one block wide and let it turn on a step. The
+walker climbed all of them and a person at the keyboard did not: one step off
+the line and you are against a wall. So a stair is now built the way players
+build them for people to use:
 
-No stair needed the last two at 1:1. At 1.25 two flights are `carved`. The
-self-test covers the ladder.
-
-Rules the search obeys, measured with real movement physics in `walker/`:
-
+* **Two blocks wide**, in straight flights.
+* **It turns only on a flat landing**, 2 by 2. To double back, the landing is two
+  deep and as wide as both flights.
+* **Three clear blocks** over every step that has a higher one after it. 2.5 fails.
 * A step up is a stair block **facing the way it is entered**. From the side at
-  the bottom, a player is stuck.
-* Three clear blocks over every step that has a higher one after it. 2.5 fails.
-* Turning 90 degrees on the stairs works. Doubling back needs one flat block.
-* `shape=straight` is written explicitly, so the game does not bend corners.
+  the bottom, a player is stuck. `shape=straight` is written explicitly, so the
+  game does not bend corners.
+* **A rail on every open side** ([below](#rails-guards-and-pits)).
+
+A stairwell needs four blocks across for that, and the walls around it are moved
+to give it (`flanks` in `snap.py`). The first option that works is kept:
+
+| Option | What it may do | Main | 14 | 11 |
+|---|---|---|---|---|
+| `wide` | two blocks wide, inside the well, near the drawn heights | 37 | 2 | |
+| `wide, moved` | heights free, up to a block of floor beside the well | 18 | 7 | |
+| `wide, cut in` | also cut partitions beside the well | 25 | | 1 |
+| `faithful`, `adapted` | one block wide, inside the well | | | |
+| `opened`, `widened`, `carved` | one block wide, cutting or using floor beside the well | 3 | | |
+| `ladder` | a ladder shaft | | | |
+The one-block options are what is left for wells that hold no more. There,
+turning on a step costs as much as four more steps. Three flights are
+still one block wide: both of 10-S002, and the spiral on top of 07-S204.
 
 Stairs whose drawing stops at the cutting plane are continued up their own well.
 One, 07-S204, passes its last floor and climbs on to the top of a tower.
@@ -69,6 +77,34 @@ A stair whose own steps would shut its landing in is planned again.
 Flights that cut off each other's landings are re-ordered and solved again.
 Level changes of one block inside a floor get a stair block. All ten lifts
 become ladder shafts, placed where they do not block a passage.
+
+### Rails, guards and pits
+
+The plans are cut at 610 mm, so the kerb under a handrail looks like a wall that
+goes on up. `low_walls` in `source.py` tells the two apart: a guard has a rail
+drawn along it, no floor behind it and a roof over that void. They are the sides
+of the 03 bridges, the 10 atrium and the theatre galleries, 263 m in all, and
+were solid walls before.
+
+`guards()` in `build.py` then goes along **every edge a person can walk off**,
+whether drawn or not: bridges, terraces, roofs, wells and the open sides of
+flights. The rail stands on the last block of floor if two clear blocks are left
+to walk on, else on a block of its own over the drop. Outside corners get a post,
+because two rails that touch only at their tips let a player through. A rail that
+would block a door or part one place from another is taken away again.
+The campus has 3,215 blocks of rail, 384 of them corner posts. In 74 places, most of
+them in tight stairwells, a rail would have stood in the way and was left out.
+
+Slots between a landing and a wall are floored over, and holes beside a flight
+that one could step into and not leave are filled.
+
+### Glass roofs
+
+The pitched roofs and skylights of the shell, the triangles over the Agora, the
+atria and the gyms, are drawn from its mesh (`slopes` in `source.py`,
+`pitched()` in `build.py`): light blue glass where the shell has glass, stone
+and slabs elsewhere, closed at the ends. A flat lid under glass is removed, so
+the light comes in.
 
 ### Closing the gap to the source
 
@@ -217,16 +253,24 @@ buildings count only if you can walk to them. Then `walker/` drives Minecraft's 
 (prismarine-physics) along each stair, up and down, and along one continuous
 route from the lawn to each stair, to every eighth room and along each path.
 
+That walker steers perfectly, which is how the narrow stairs of the first version
+passed. So each wide stair is also climbed 24 more times by one who does not
+(`stroll` in `walker/walk.mjs`): walk key held, aim up to 12 degrees out and
+corrected twice a second, along either side or the middle, walking and running,
+up and down. It may bump into a corner and step back. It may not jump.
+
 | | Whole site |
 |---|---|
 | Stairs walked up and down | 93 of 93 |
+| The same, both lanes, steering badly | 2160 of 2160 walks, on the 90 wide ones |
+| Holes to fall into and not get out of | none |
 | Lift ladders climbed | 29 of 29 |
 | Routes from the lawn, both ways | 460 of 460 |
 | Paths joined to each other and walkable | 57 of 57 |
 | Room stops of the source reached | 1020 of 1020 |
-| Rooms entered | 1278 of 1289 |
+| Rooms entered | 1276 of 1289 |
 | Doorways with a wall, earth or a drop on one side | none |
-| Junctions of the walking network | 4801 of 4801 |
+| Junctions of the walking network | 4799 of 4801 |
 
 Every stair PGMaps names (87 stops in the three buildings) has a built flight.
 Another `SCALE` is built and walked by the same command, and stops if it fails.
@@ -243,7 +287,7 @@ wall. So when all else is built, every doorway is checked again. A door with a
 wall or a drop on one side slides along its own wall to where both sides are
 open. If there is no such place, the wall behind it is opened. If that leads
 nowhere either, the doorway is walled up, since no one could use it. In the main
-campus 34 slid, 63 walls were opened and about 40 doorways were walled up, out
+campus 43 slid, 70 walls were opened and 52 doorways were walled up, out
 of some 1,900. The build fails if one such door is left.
 
 ## Updating the map without losing your work
@@ -325,20 +369,25 @@ follow their rooms even then.
 
 * **Rooms are smaller inside.** Walls are 150 mm in life and one block here. At
   1 block per metre a room keeps a median of 0.56 blocks of floor per square
-  metre. Relative sizes hold (correlation 0.995). `SCALE=1.25` helps.
+  metre. Relative sizes hold (correlation 0.995). `SCALE=1.25` helps,
+  but has not been built since the stairs were made wide.
 * **Distances shift a little.** The middle 90% of the plan is stretched by 0.86
   to 1.14. Outdoor space between the wings takes most of it.
 * **Curves stay curved, in steps.** The 04 rotunda, 06 and the Agora arc have no
   axis to be squared to.
 * **Stairs are shorter than life**, since they climb at 45 degrees. The rest of
   the well becomes landing.
-* Eleven of the 1,289 rooms cannot be entered on foot. Eight are too small to
-  keep any floor. Three are the library lift shaft, which has its ladder.
+* Thirteen of the 1,289 rooms cannot be entered on foot. Eleven keep no floor of
+  their own: too small, or all stairwell or lift shaft. 10-1526 and the closet 05-S304 are shut.
 * The physics are prismarine's copy of the game's, not the game itself. Nobody
   has yet walked this world in Minecraft itself. In the browser game of the web
-  page, a sample of doors and stairs from every building was opened, walked
-  through and climbed. In the game, placing or breaking a block beside a stair
-  can bend it into a corner.
+  page, all 93 stairs were climbed and come down again in first person, with the
+  walk key and a hand that wavers, and nobody got stuck. 30 doors
+  picked at random were opened by hand and walked through, four of them at the
+  second try. In the game,
+  placing or breaking a block beside a stair can bend it into a corner.
+* About a hundred blocks of edge, in some 60 short pieces, have no rail: where
+  one would block a stair or a door, and on corners of roofs.
 * The two detached buildings have no windows: the source draws none. They stand
   about 15 degrees off their true angle, so that their walls are straight.
 * Outdoor distances are stretched like the rest of the plan, and near a building

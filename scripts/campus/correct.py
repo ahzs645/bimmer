@@ -312,8 +312,11 @@ class height_curve:
     def __init__(self, table):
         self.x = np.array(sorted(table), float)
         self.y = np.array([table[h] for h in sorted(table)], float)
+        # Over the top floor a roof keeps the scale of the storey under it.
+        self.above = (self.y[-1] - self.y[-2]) / (self.x[-1] - self.x[-2]) if len(self.x) > 1 else 1 / 750
 
     def __call__(self, mm):
         mm = np.asarray(mm, float)
         low, top = self.x[0], self.x[-1]
-        return np.interp(mm, self.x, self.y) + np.where(mm > top, mm - top, np.minimum(mm - low, 0)) / 750
+        return np.interp(mm, self.x, self.y) + np.maximum(mm - top, 0) * self.above \
+            + np.minimum(mm - low, 0) / 750

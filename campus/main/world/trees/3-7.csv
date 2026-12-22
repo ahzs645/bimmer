@@ -29,7 +29,7 @@ y,z,x,n,block
 2,39,65,12,tree:spruce
 1,56,125,23,tree:spruce
 3,35,45,6,tree:birch
-1,52,105,7,tree:birch
+1,51,105,7,tree:birch
 1,54,111,7,tree:spruce
 6,26,4,5,tree:birch
 1,55,106,7,tree:birch
@@ -48,7 +48,7 @@ y,z,x,n,block
 2,78,127,25,tree:spruce
 1,78,123,21,tree:spruce
 6,46,3,6,tree:birch
-3,61,62,10,tree:birch
+3,61,63,10,tree:spruce
 2,68,86,9,tree:spruce
 3,67,79,6,tree:birch
 4,56,34,12,tree:birch
@@ -81,7 +81,7 @@ y,z,x,n,block
 7,61,18,9,tree:spruce
 5,64,29,11,tree:birch
 4,70,53,13,tree:spruce
-3,74,65,8,tree:spruce
+3,73,65,8,tree:birch
 7,60,11,8,tree:birch
 3,80,83,8,tree:spruce
 3,82,92,16,tree:spruce

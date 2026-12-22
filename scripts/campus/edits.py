@@ -244,7 +244,7 @@ class Stairs:
     def __init__(self, out):
         self.free, self.tread = {}, {}
         for s in json.loads((Path(out) / "stairs.json").read_text())["stairs"]:
-            for x, y, z in s["path"]:
+            for x, y, z in s["path"] + (s.get("second") or []):
                 self.tread[x, y - 1, z] = s["id"]
                 for k in range(3):
                     self.free[x, y + k, z] = s["id"]

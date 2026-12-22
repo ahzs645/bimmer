@@ -117,6 +117,26 @@ def flood(K, F, graph=False):
     return (label, links.tocsr(), ids) if graph else label
 
 
+def traps(K, label, small=25, deep=8, least=1):
+    """Holes: places one can fall into from the main piece, `least` blocks or more,
+    and never walk out of again. (x, y, z, how deep) of each, in pieces of at most `small` cells."""
+    size = np.bincount(label[label >= 0])
+    main = size.argmax()
+    pit = np.argwhere((label >= 0) & (label != main) & (size[np.maximum(label, 0)] <= small))
+    out = []
+    for x, y, z in pit.tolist():
+        if not (0 < x < label.shape[0] - 1 and 0 < z < label.shape[2] - 1):
+            continue
+        for k in range(1, min(deep, label.shape[1] - y - 2)):
+            if K[x, y + k, z] != AIR or K[x, y + k + 1, z] != AIR:
+                break
+            if k >= least and main in (label[x + 1, y + k, z], label[x - 1, y + k, z],
+                                       label[x, y + k, z + 1], label[x, y + k, z - 1]):
+                out.append((x, y, z, k))
+                break
+    return out
+
+
 def tours(ids, links, start, goals):
     """One continuous walk from the start to each goal, for walk_stairs.mjs --tour."""
     where = np.argwhere(ids >= 0)
@@ -199,6 +219,8 @@ def main():
     blind = [d[0] for d in places["doors"]
              if not any(not blocked(x + a, y, z + b) and not blocked(x - a, y, z - b) for x, y, z in d for a, b in ((0, 1), (1, 0)))]
     result["doors"] = dict(reached=sum(doors), total=len(doors), blind=blind)
+    # Nowhere to fall in and be stuck: two blocks deep, out of a jump's reach.
+    result["traps"] = [p[:3] for p in traps(K, label, least=2) if lifts or not shafts[p[:3]]]
     # The paths outside: every cell of each on the same piece as the buildings.
     paths = places.get("paths", [])
     torn = [(p["id"], p["name"], int(sum(label[tuple(c)] != main_piece for c in p["cells"])), len(p["cells"])) for p in paths
@@ -231,6 +253,7 @@ def main():
     print(f"junctions {result['junctions']['reached']} of {result['junctions']['total']}")
     print(f"grass     {result['grass_cells_joined']} cells joined to the building")
     print(f"doors     {sum(doors)} of {len(doors)}, {len(blind)} open onto a wall or a drop")
+    print(f"traps     {len(result['traps'])} holes one can fall into and not climb out of")
     if paths:
         print(f"paths     {len(paths) - len(torn)} of {len(paths)} joined to the buildings without a jump")
     if "-v" in sys.argv:
@@ -242,12 +265,14 @@ def main():
             print("  shut", *r)
         for p in blind:
             print("  blind door", *p)
+        for p in result["traps"]:
+            print("  trap", *p)
         for i in known:
             if nodes[i] != main_piece:
                 print("  junction", *places["nodes"][i])
         for r in gone:
             print("  no floor", *r)
-    return bool(result["stairs"]["unsolved"] or result["stairs"]["cut_off"] or broken or lost or torn or blind or not len(outside))
+    return bool(result["stairs"]["unsolved"] or result["stairs"]["cut_off"] or broken or lost or torn or blind or result["traps"] or not len(outside))
 
 
 if __name__ == "__main__":

@@ -156,7 +156,22 @@ def find_runs(layer, number, shape):
     return layer
 
 
-def solve_axis(runs, scale, before=None):
+def flanks(runs, axis, wells):
+    """The two walls either side of each stairwell, and how far apart a stair needs them."""
+    for layer, box, want in wells:
+        lo, hi, a, b = box[axis], box[axis + 2], box[1 - axis], box[3 - axis]
+        side = [[], []]
+        for i, r in enumerate(runs):
+            if r.layer == layer and min(b, r.b) - max(a, r.a) > 0.4 * (b - a):
+                if lo - 1.2 < r.centre < lo + 0.5:
+                    side[0].append((-r.centre, i))
+                elif hi - 0.5 < r.centre < hi + 1.2:
+                    side[1].append((r.centre, i))
+        if all(side) and want[axis]:
+            yield min(side[0])[1], min(side[1])[1], want[axis] + 1, 1.0
+
+
+def solve_axis(runs, scale, before=None, wells=()):
     """Place all runs of one axis. Returns their lines and how many gaps gave way.
 
     `before` gives the line a run had in the last build (NaN: a new run). Such a
@@ -193,6 +208,7 @@ def solve_axis(runs, scale, before=None):
                     same.append((i, j, 1.5 * min(size[i], size[j], 6)))
             elif d < 0.45 and lap > 0.5:
                 same.append((i, j, 1.0 * min(lap, 10)))
+    gap += flanks(runs, runs[0].axis, wells) if n else []
     # x = floor + p + u - v: convex, with breakpoints only at whole numbers.
     aim, w = c.copy(), np.sqrt(size + 0.5)
     known = np.zeros(n, bool) if before is None else ~np.isnan(before)
@@ -274,14 +290,14 @@ def wall_cells(layer, shape):
     return out
 
 
-def snap(layers, shape, scale=1.0, before=None):
+def snap(layers, shape, scale=1.0, before=None, wells=()):
     with ProcessPoolExecutor() as pool:
         layers[:] = pool.map(find_runs, layers, range(len(layers)), [shape] * len(layers))
     report = {}
     for axis, name in enumerate("xz"):
         runs = [r for layer in layers for r in layer.runs if r.axis == axis]
         old = None if before is None else before.lines(runs, ["-".join(l.key) for l in layers])
-        line, report[name] = solve_axis(runs, scale, old)
+        line, report[name] = solve_axis(runs, scale, old, wells)
         for r, v in zip(runs, line):
             r.line = int(v)
     for layer in layers:

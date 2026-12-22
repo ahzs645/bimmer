@@ -360,6 +360,7 @@ class Grounds:
             p.shift[1] -= self.y0
         self.level1 = -self.y0                                # feet of floor 1
         self.block = np.zeros((top - self.y0 + 2, *self.shape), np.uint16)
+        self.air = np.zeros(self.block.shape, bool)           # what has to stay open over a stair
         self.names, self.ids = [""], {"": 0}
 
     def id(self, name):
@@ -387,6 +388,7 @@ class Grounds:
         self.lines(); self.grade(); tick("paths and roads")
         self.lay_ground(); self.furniture(); tick("bridge, lamps and fire circle")
         self.plant(); tick("trees")
+        self.fill_holes(); tick("holes")
         self.save(); tick("saved")
 
     def put_parts(self):
@@ -410,6 +412,14 @@ class Grounds:
             above = ~soil & (y >= top[x, z])
             np.minimum.at(over, (x[above], z[above]), y[above])
             soft = (top >= 0) & (over - top >= 3)
+            # Both lanes of a stair stay as they were built, with the air over them.
+            for s in part.stairs["stairs"]:
+                lane = np.array(s["path"] + (s.get("second") or []))
+                soft[lane[:, 0], lane[:, 2]] = False
+                solid[lane[:, 0], lane[:, 2]] = True
+                q = part.cells(lane)
+                for k in range(3):
+                    self.air[q[:, 1] + k, q[:, 2], q[:, 0]] = True
             mine = np.zeros(size, bool)
             i, j = np.nonzero(soft)
             mine[i, j] = part.reached[i, top[i, j], j]
@@ -726,10 +736,29 @@ class Grounds:
                     self.block[y + k, a, b] = wood
                 for dy, dr, dc in crown(int(h), bool(kind)):
                     q = y + dy, np.clip(a + dr, 0, self.shape[0] - 1), np.clip(b + dc, 0, self.shape[1] - 1)
-                    free = (self.block[q] == 0) & ~((paved | self.touch)[q[1:]] & (q[0] < self.over_path(q[1], q[2]))) \
+                    free = (self.block[q] == 0) & ~self.air[q] & ~((paved | self.touch)[q[1:]] & (q[0] < self.over_path(q[1], q[2]))) \
                         & self.valid[q[1:]]
                     self.block[q[0][free], q[1][free], q[2][free]] = leaf
         self.report["trees"] = dict(count, seen=len(s.trees))
+
+    def fill_holes(self):
+        """Holes between walls that one can fall into and not walk out of, now that
+        all the ground is there: filled up to where one falls from."""
+        codes = [audit.kind_of(n) if i else (0, 0) for i, n in enumerate(self.names)]
+        kind, face = (np.array([c[k] for c in codes], np.uint8) for k in (0, 1))
+        n, stone = 0, self.id("minecraft:smooth_stone")
+        for _ in range(3):
+            K, F = (np.ascontiguousarray(np.pad(v[self.block], ((0, 4), (0, 0), (0, 0))).transpose(2, 0, 1)) for v in (kind, face))
+            m = n
+            for x, y, z, deep in audit.traps(K, audit.flood(K, F), least=2):
+                up = slice(y, y + deep)
+                if self.air[up, z, x].any() or any((K[x + a, up, z + b] == audit.DOOR).any() for a, b in SIDES):
+                    continue
+                self.block[up, z, x] = self.block[y - 1, z, x] if K[x, y - 1, z] == audit.SOLID else stone
+                n += deep
+            if n == m:
+                break
+        self.report["holes_filled"] = n
 
     def over_path(self, r, c):
         return np.where(self.kind[r, c] > 0, self.half[r, c] // 2, self.feet[r, c]) + 4
@@ -777,6 +806,8 @@ class Grounds:
         stairs, views = dict(stairs=[], unsolved=[]), {}
         for code, part in self.parts.items():
             move = lambda cells: (part.cells(cells) - (0, base, 0)).tolist() if len(cells) else []      # noqa: E731
+            line = lambda pts: [[float(a), y + int(part.shift[1]) - base, float(b)] for (a, b), y in          # noqa: E731
+                                zip(part.point(np.array(pts)[:, [0, 2]]), (p[1] for p in pts))] if pts else []
             for i, p in enumerate(part.places["nodes"]):
                 if p:
                     places["nodes"][i] = move(p)
@@ -784,7 +815,8 @@ class Grounds:
             places["inside"] += [{**r, "cells": move(r["cells"])} for r in part.places["inside"]]
             places["doors"] += [move(d) for d in part.places["doors"]]
             for k in stairs:
-                stairs[k] += [{**s, "id": s["id"] if code == "main" else f"{code} {s['id']}", "path": move(s["path"])}
+                stairs[k] += [{**s, "id": s["id"] if code == "main" else f"{code} {s['id']}", "path": move(s["path"]),
+                               "second": move(s.get("second") or []), "middle": line(s.get("middle") or [])}
                               for s in part.stairs[k]]
             box = part.cells(np.array([(x, 0, z) for x, z in (np.argwhere(part.columns).min(0), np.argwhere(part.columns).max(0))]))
             for label, y in part.report["feet"].items():

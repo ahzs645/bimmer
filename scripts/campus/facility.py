@@ -10,6 +10,7 @@ stages into a world of its own.
 """
 from __future__ import annotations
 
+import gzip
 import json
 import pickle
 import sys
@@ -19,8 +20,9 @@ import numpy as np
 import shapely as sh
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from source import PAGE, merge, read_graph, survey  # noqa: E402
+from source import PAGE, decode, merge, read_graph, slopes, survey  # noqa: E402
 
+SHELLS = {"14": "sport", "11": "lab"}
 USES = {"gym": "meeting", "field": "study", "walkway": "walkway", "change": "washroom", "washroom": "washroom",
         "desk": "retail", "fitness": "lab", "clinic": "staff", "office": "office", "court": "meeting",
         "track": "dining", "lab": "lab"}
@@ -110,7 +112,8 @@ def read(root, code):
     top = max(bases.values())
     ring = sh.union_all([p for h, _, p in storeys[max(storeys)]["slabs"]]).buffer(0.6)
     roofs = [(top + 3000, sh.Polygon(p.exterior)) for p in sh.get_parts(ring)]
-    return dict(storeys=storeys, graph=g, roofs=roofs, lifts={f"Lift {code}": lifts} if lifts else {}, entrances=[],
+    shell = decode(gzip.decompress((root / PAGE / f"{SHELLS[code]}-exterior.bin").read_bytes()))[0]
+    return dict(storeys=storeys, graph=g, roofs=roofs, slopes=slopes(shell), lifts={f"Lift {code}": lifts} if lifts else {}, entrances=[],
                 bases=bases, table={mm: i for i, mm in enumerate(sorted(bases.values()))},
                 ground=np.c_[xy[near], h[near] - ground])
 

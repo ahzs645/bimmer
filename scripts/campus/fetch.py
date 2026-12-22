@@ -22,7 +22,7 @@ ADDRESS = "https://github.com/ahzs645/PGMaps"
 PAGE = "src/pages/dev-indoor-maps/"
 FILES = [PAGE + n for n in (
     "floor-details-B.bin", "floor-details-1.bin", "floor-details-2.bin", "floor-details-3.bin",
-    "floor-details-4.bin", "campus-stats.bin", "campus-exterior.bin", "campus-ground.bin",
+    "floor-details-4.bin", "campus-stats.bin", "campus-exterior.bin", "sport-exterior.bin", "lab-exterior.bin", "campus-ground.bin",
     "campus-ground.json", "fifth-plans.bin", "fifth-stairs.bin", "fifth-alignment.json",
     "unbc-187676.geojson", "floor-placement.json", "entrances.json", "facility-floors.json",
     "facility-cells.json", "campus-paths.json", "trails.json", "unbc-roads.geojson", "unbc-187677.geojson",
