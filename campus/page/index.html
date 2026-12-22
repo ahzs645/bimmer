@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>UNBC in Minecraft</title>
+<meta name="description" content="The whole UNBC campus as a Minecraft world: every floor and stair, on its LiDAR ground. Walk in it, search its rooms, download it.">
+<script>
+// The game used to be this page. Links to it keep working.
+if (/[?&](map|singleplayer|ip|reconnect)=/.test(location.search)) location.replace('play/' + location.search + location.hash)
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..125,400..800&display=swap">
+<style>
+:root{color-scheme:light dark;
+ --bg:light-dark(#f4f6ee,#121a13);--ink:light-dark(#16211a,#eaf0e2);--soft:light-dark(#4b5a4e,#a9b8a6);
+ --forest:#1f4a30;--on:#f3f7ea;--line:light-dark(#cfd8c4,#33422f);--door:#e07b12;--field:light-dark(#fff,#1b261c);
+ --easy:light-dark(#1d8a66,#46c79a);--ramp:light-dark(#b97a00,#f0b429);--steep:light-dark(#c02f1d,#ff7a62)}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:16px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Archivo,system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-stretch:88%;font-weight:800;line-height:1.05;margin:0;text-wrap:balance}
+h1{font-size:clamp(34px,4.2vw,52px)}h2{font-size:clamp(26px,3vw,38px)}
+a{color:inherit;text-underline-offset:3px}
+button,input{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--door);outline-offset:2px}
+.top{display:grid;grid-template-columns:minmax(300px,390px) minmax(0,1fr);height:min(100svh,940px);min-height:620px}
+.side{background:var(--forest);color:var(--on);padding:clamp(20px,2.4vw,34px);display:flex;flex-direction:column;gap:16px;overflow:auto}
+.side p{margin:0;max-width:44ch;color:#d5e2cd}
+.go{display:block;background:var(--door);color:#1a0f00;font-weight:750;text-decoration:none;text-align:center;padding:14px 18px;border-radius:4px;font-size:18px}
+.go:hover{background:#f39226}
+.find{position:relative}
+.find label{display:block;font-weight:650;margin-bottom:6px}
+.find input{width:100%;height:46px;padding:0 12px;border:0;border-radius:4px;background:#f7faf1;color:#16211a}
+#hits{list-style:none;margin:6px 0 0;padding:0;display:grid;gap:2px}
+#hits button{width:100%;min-height:44px;text-align:left;background:#ffffff14;border:0;border-radius:3px;padding:6px 10px;color:var(--on);cursor:pointer}
+#hits button:hover{background:#ffffff2b}
+#hits small{display:block;color:#bcd0b4;font-size:14px}
+#pick{background:#143522;border-radius:4px;padding:12px 14px;margin-top:auto}
+#pick b{font-size:18px}#pick p{font-size:15px}
+#pick code{display:block;margin-top:8px;background:#0c2216;border-radius:3px;padding:8px 10px;font:14px/1.4 ui-monospace,Menlo,monospace;color:#ffd9a6;user-select:all}
+.map{position:relative;overflow:hidden;background:light-dark(#dfe7d3,#0c120d)}
+.map canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab}
+.map canvas:active{cursor:grabbing}
+.bar{position:absolute;left:14px;right:14px;top:14px;display:flex;flex-wrap:wrap;gap:8px;pointer-events:none}
+.bar>div{display:flex;background:var(--field);border-radius:5px;overflow:hidden;pointer-events:auto;box-shadow:0 1px 5px #0003}
+.bar button{min-width:44px;height:44px;border:0;background:none;padding:0 13px;cursor:pointer;font-weight:600}
+.bar button[aria-pressed=true]{background:var(--forest);color:var(--on)}
+.zoom{position:absolute;right:14px;bottom:14px;display:grid;background:var(--field);border-radius:5px;overflow:hidden;box-shadow:0 1px 5px #0003}
+.zoom button{width:44px;height:44px;border:0;background:none;font-size:22px;cursor:pointer}
+#key{position:absolute;left:14px;bottom:14px;background:var(--field);border-radius:5px;padding:9px 13px;font-size:14px;display:flex;flex-wrap:wrap;gap:3px 14px;max-width:calc(100% - 90px);box-shadow:0 1px 5px #0003}
+#key:empty{display:none}#key i{display:inline-block;width:13px;height:13px;border-radius:2px;margin-right:6px;vertical-align:-2px}
+.band{padding:clamp(36px,5vw,72px) max(5vw,16px)}
+.in{max-width:1180px;margin:auto}
+.facts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:22px;margin:0}
+.facts div{border-top:4px solid var(--forest);padding-top:10px}
+.facts dt{font-size:15px;color:var(--soft)}.facts dd{margin:0;font-size:clamp(28px,3.6vw,46px);font-weight:800;font-stretch:88%;line-height:1.1}
+.facts div{display:flex;flex-direction:column-reverse;justify-content:flex-end}
+.two{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(24px,4vw,64px);align-items:start}
+.two p{max-width:62ch;margin:14px 0 0;color:var(--soft)}
+#hills{display:grid;gap:2px}
+#hills button{display:grid;grid-template-columns:minmax(0,15em) minmax(0,1fr) 3.6em;gap:12px;align-items:center;min-height:38px;border:0;background:none;text-align:left;cursor:pointer;padding:2px 6px;border-radius:3px}
+#hills button:hover{background:light-dark(#e3ead7,#1f2c20)}
+#hills .b{display:flex;height:14px;gap:2px}#hills .b span{display:block;border-radius:1px}
+#hills em{font-style:normal;text-align:right;font-variant-numeric:tabular-nums;font-weight:650}
+.how{background:var(--forest);color:var(--on)}
+.how ol{margin:28px 0 0;padding:0;list-style:none;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:26px 40px}
+.how h3{margin:0 0 4px;font-size:19px}.how li p{margin:0;color:#d5e2cd}
+.how a{color:#ffd9a6}
+.files{list-style:none;margin:0;padding:0;columns:2;column-gap:32px}
+.files li{break-inside:avoid;border-bottom:1px solid var(--line)}
+.files a{display:flex;justify-content:space-between;gap:12px;min-height:46px;align-items:center;text-decoration:none}
+.files a:hover{text-decoration:underline}.files span{color:var(--soft);white-space:nowrap}
+footer{border-top:1px solid var(--line);font-size:15px;color:var(--soft)}
+footer p{margin:0 0 8px;max-width:90ch}
+@media(max-width:820px){
+ .top{grid-template-columns:minmax(0,1fr);height:auto}.side{overflow:visible}.map{height:78svh;min-height:440px}
+ .facts{grid-template-columns:repeat(2,minmax(0,1fr))}.two,.how ol{grid-template-columns:minmax(0,1fr)}.files{columns:1}
+ #hills button{grid-template-columns:minmax(0,1fr) 3.6em}#hills .b{grid-column:1/-1;grid-row:2}
+}
+</style>
+</head>
+<body>
+<main>
+<section class="top">
+ <div class="side">
+  <h1>UNBC in Minecraft</h1>
+  <p>The whole Prince George campus at one block to the metre: every floor, every stair, on ground measured by LiDAR.</p>
+  <a class="go" href="play/">Walk around in your browser</a>
+  <div class="find">
+   <label for="q">Find a room or a path</label>
+   <input id="q" type="search" autocomplete="off" placeholder="05-205, lounge, courtyard walk">
+   <ul id="hits"></ul>
+  </div>
+  <div id="pick" aria-live="polite"><p>Pick a floor, then a room, to see where it is in the world.</p></div>
+ </div>
+ <div class="map">
+  <canvas id="map" tabindex="0" role="img" aria-label="Map of the campus as it stands in the Minecraft world"></canvas>
+  <div class="bar"><div id="floors" role="group" aria-label="Floor"></div><div role="group" aria-label="Layers"><button id="slope" aria-pressed="false">Slope</button><button id="paths" aria-pressed="false">Paths</button></div></div>
+  <div id="key"></div>
+  <div class="zoom"><button id="in" aria-label="Zoom in">+</button><button id="out" aria-label="Zoom out">−</button></div>
+ </div>
+</section>
+
+<section class="band"><div class="in"><dl class="facts" id="facts"></dl></div></section>
+
+<section class="band" style="padding-top:0"><div class="in two">
+ <div>
+  <h2>How steep the walks are</h2>
+  <p>The LiDAR height along each path, over 8 metres at a time. Up to 5% is easy going. Up to 8.3% is as steep as a ramp may be built. Beyond that it is a hill, or steps.</p>
+  <p>In the world every path rises in half blocks, so you can walk all of them without jumping. Press one to see it on the map.</p>
+  <p>These are estimates from the ground's height. They cannot show a kerb or a single step, so do not use them to plan a step-free route.</p>
+ </div>
+ <div id="hills"></div>
+</div></section>
+
+<section class="band how"><div class="in">
+ <h2>From floor plans to blocks</h2>
+ <ol>
+  <li><h3>Straighten</h3><p>The buildings stand at several angles. The plans are turned onto one grid without tearing the corridors between them.</p></li>
+  <li><h3>Line up</h3><p>Every wall gets a whole block of its own, and rooms keep their size to within a block or so.</p></li>
+  <li><h3>Build the stairs</h3><p>Each one is laid step by step from the source, then climbed by a program that moves the way a player does.</p></li>
+  <li><h3>Lay the ground</h3><p>The LiDAR survey gives the slopes, the bridge, and where each tree stands and how tall it is. Which kind of tree is a guess.</p></li>
+  <li><h3>Fill the gaps honestly</h3><p>Residences and other buildings without floor plans have walls and a roof at their measured height, and nothing inside.</p></li>
+  <li><h3>Keep what people add</h3><p>Anything you build is tied to its room, and put back when the map is updated. <a href="https://github.com/ahzs645/bimmer/blob/main/CAMPUS.md">Read the full guide</a>.</p></li>
+ </ol>
+</div></section>
+
+<section class="band"><div class="in two">
+ <div><h2>Take it with you</h2>
+  <p>The world is a save for Minecraft Java 1.20.4 or later. Unzip it into your <code>saves</code> folder. The buildings are schematics for WorldEdit or Litematica.</p>
+  <p>This page also has <a href="play/?map=ifc.zip">the earlier model</a>, made from the building's IFC file, and <a href="blockcraft/">a lighter viewer</a> for it.</p></div>
+ <ul class="files" id="files"></ul>
+</div></section>
+</main>
+
+<footer class="band" style="padding-block:28px"><div class="in">
+ <p>Floor plans, paths and place names: <a href="https://github.com/ahzs645/PGMaps">PGMaps</a> (MIT) and OpenIndoorMaps (Apache 2.0). Ground and trees: contains information licensed under the <a href="https://www2.gov.bc.ca/gov/content/data/policy-standards/open-data/open-government-licence-bc">Open Government Licence – British Columbia</a>, LidarBC, July 2024. Roads: © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>, ODbL.</p>
+ <p>Not an official map of the university, and not for finding your way in an emergency. Not an official Minecraft product; not approved by or associated with Mojang or Microsoft.</p>
+</div></footer>
+<script src="map.js"></script>
+</body>
+</html>

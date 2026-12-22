@@ -25,7 +25,8 @@ FILES = [PAGE + n for n in (
     "floor-details-4.bin", "campus-stats.bin", "campus-exterior.bin", "campus-ground.bin",
     "campus-ground.json", "fifth-plans.bin", "fifth-stairs.bin", "fifth-alignment.json",
     "unbc-187676.geojson", "floor-placement.json", "entrances.json", "facility-floors.json",
-    "facility-cells.json")] + [
+    "facility-cells.json", "campus-paths.json", "trails.json", "unbc-roads.geojson", "unbc-187677.geojson",
+    "unbc-187629.geojson", "courtyard.ts")] + [
     "scripts/indoor-maps/visitor.zip", "scripts/indoor-maps/photo_roofs.py", "LICENSE"]
 
 

@@ -26,6 +26,22 @@ USES = {"gym": "meeting", "field": "study", "walkway": "walkway", "change": "was
         "track": "dining", "lab": "lab"}
 
 
+def frame(place):
+    """Longitude and latitude -> metres in this building's own drawings (mapFloors.ts, venueFrame)."""
+    R = 6378137.0
+    lng0, lat0 = place["center"]
+    k = np.cos(np.radians(lat0))
+    c, s = np.cos(place["angle"]), np.sin(place["angle"])
+
+    def north(v):
+        return R * np.log(np.tan(np.pi / 4 + np.radians(v) / 2))
+
+    def to_local(lng, lat):
+        east, south = R * np.radians(lng - lng0) * k, -(north(lat) - north(lat0)) * k
+        return np.stack([east * c - south * s, east * s + south * c], -1) + place["anchor"]
+    return to_local
+
+
 def read(root, code):
     root = Path(root)
     floors = {f["id"]: f for f in json.loads((root / PAGE / "facility-floors.json").read_text())["floors"]}
@@ -87,17 +103,8 @@ def read(root, code):
                 lifts.append(dict(key=s, storey=s.split("-")[1], y=bases[s] / 1000, unsure=False,
                                   at=(g["nodes"]["x"][i] / 1000, g["nodes"]["z"][i] / 1000)))
 
-    # mapFloors.ts, venueFrame(): local metres to Mercator, turned about the anchor.
     lng, lat, h = survey(root)
-    R = 6378137.0
-    lng0, lat0 = place["center"]
-    k = np.cos(np.radians(lat0))
-
-    def north(v):
-        return R * np.log(np.tan(np.pi / 4 + np.radians(v) / 2))
-    east, south = R * np.radians(lng - lng0) * k, -(north(lat) - north(lat0)) * k
-    c, s = np.cos(place["angle"]), np.sin(place["angle"])
-    xy = np.c_[east * c - south * s, east * s + south * c] + place["anchor"]
+    xy = frame(place)(lng, lat)
     near = np.abs(xy - xy.mean(0) * 0 - place["anchor"]).max(1) < 160
     # The highest storey rings its halls (a running track over a field): one roof.
     top = max(bases.values())

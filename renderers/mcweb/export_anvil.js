@@ -21,7 +21,7 @@
  *
  * Usage:
  *   node export_anvil.js blocks.csv --out world [--version 1.20.4]
- *        [--base-y 4] [--no-floor] [--name "UNBC"]
+ *        [--base-y 4] [--no-floor] [--name "UNBC"] [--spawn X,Y,Z (as in the csv)]
  */
 'use strict'
 
@@ -39,6 +39,7 @@ function parseArgs(argv) {
     else if (t === '--base-y') a.baseY = parseInt(argv[++i], 10)
     else if (t === '--name') a.name = argv[++i]
     else if (t === '--no-floor') a.floor = false
+    else if (t === '--spawn') a.spawnAt = argv[++i].split(',').map(Number)
     else if (t.startsWith('--')) throw new Error('unknown flag ' + t)
     else rest.push(t)
   }
@@ -212,6 +213,10 @@ async function main() {
   // centre spawn just above the building's roof (clamped under the world height)
   const buildTop = opts.baseY + (maxY - minY)
   opts.spawn = [Math.floor((maxX - minX) / 2), Math.min(buildTop + 6, 315), Math.floor((maxZ - minZ) / 2)]
+  if (opts.spawnAt) {
+    const [x, y, z] = opts.spawnAt
+    opts.spawn = [x - minX, y - minY + opts.baseY, z - minZ]
+  }
 
   const worldDir = path.resolve(opts.out)
   fs.mkdirSync(path.join(worldDir, 'region'), { recursive: true })

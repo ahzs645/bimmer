@@ -17,7 +17,8 @@ campus/<world>/edits/*.json, applied in the order of their file names:
 
 `thing` names a file in campus/things. `blocks` are [east, up, south, new block,
 block it replaced]; the last is left out for air. Outdoors, and where no room is
-near, a thing is tied to the ground: "ground": [x, z] in PGMaps metres.
+near, a thing is tied to the ground: "ground": [x, z] in PGMaps metres, with
+"level": "ground" to stand on whatever height the slope has there.
 
 Re-applying is a three-way merge. A block goes in only if the map still has
 there what the edit was made against; anything else is reported, kept in the
@@ -39,6 +40,7 @@ import numpy as np
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import audit  # noqa: E402
+from correct import Map  # noqa: E402
 from layout import Layout  # noqa: E402
 from pieces import read_blocks, write_blocks  # noqa: E402
 
@@ -118,7 +120,13 @@ class Place:
     def __init__(self, out, folder):
         self.places = json.loads((Path(out) / "places.json").read_text())
         self.origin, self.levels = self.places["origin"], self.places["levels"]
-        self.map = Layout.load(Path(folder) / "layout").map
+        self.map, self.surface = Layout.load(Path(folder) / "layout").map, None
+        site = Path(folder) / "layout" / "site.npz"
+        if (Path(out) / "ground.npz").exists() and site.exists():      # the whole site: grounds.py
+            with np.load(site) as z:
+                self.map = Map(float(z["x0"]), float(z["z0"]), float(z["step"]), z["X"].astype(float),
+                               z["Z"].astype(float), None, None)
+            self.surface = np.load(Path(out) / "ground.npz")["feet"]
         self.rooms = {}
         for r in self.places["inside"]:
             if r["cells"]:
@@ -133,10 +141,20 @@ class Place:
 
     def ground(self, at, mm):
         x, z = self.map.forward(np.array([at], float))[0]
+        if mm is None:                         # on the ground, whatever its height is now
+            x, z = int(np.floor(x)) - self.origin[0], int(np.floor(z)) - self.origin[2]
+            return x, self.height(x, z), z
         y = self.levels.get(str(mm))
         if y is None:
             y = self.levels[min(self.levels, key=lambda h: abs(int(h) - mm))]
         return int(np.floor(x)) - self.origin[0], y, int(np.floor(z)) - self.origin[2]
+
+    def height(self, x, z):
+        """Where a player stands on open ground there, or None."""
+        if self.surface is None or not (0 <= z < self.surface.shape[0] and 0 <= x < self.surface.shape[1]):
+            return None
+        y = int(self.surface[z, x])
+        return y if y >= 0 else None
 
     def metres(self, x, z):
         if self.grid is None:
@@ -188,7 +206,8 @@ def where(thing, place):
             return None, note
     if "ground" not in thing:
         return None, "has neither a room nor a ground position"
-    return place.ground(thing["ground"], thing.get("level", 0)), note
+    spot = place.ground(thing["ground"], None if thing.get("level") == "ground" else thing.get("level", 0))
+    return (None, "there is no open ground there any more") if spot[1] is None else (spot, note)
 
 
 def cells_of(thing, origin, things):
@@ -442,7 +461,9 @@ def things_from(changed, place):
         level = max((h for h, y in place.levels.items() if y <= floor), key=lambda h: place.levels[h],
                     default=min(place.levels, key=int))
         thing.update(ground=place.metres(*((o[0], o[2]) if o else (group[0][0], group[0][2]))), level=int(level))
-        o = o or place.ground(thing["ground"], int(level))
+        if not o and place.height(group[0][0], group[0][2]) is not None:
+            thing["level"] = "ground"          # outdoors it goes up and down with the slope
+        o = o or place.ground(thing["ground"], None if thing["level"] == "ground" else int(level))
         thing["blocks"] = [[p[0] - o[0], p[1] - o[1], p[2] - o[2], changed[p][0],
                             *([changed[p][1]] if changed[p][1] != AIR else [])] for p in group]
         out.append(thing)

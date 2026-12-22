@@ -8,6 +8,10 @@
 A piece is a CSV of runs, `y,z,x,n,block`: n blocks eastward from x. Positions
 count from the piece's own corner, which only index.json knows, so a building
 that slides over as a whole changes one line and not its file.
+
+A piece of trees starts with one row for each tree, `y,z,x,height,tree:spruce`:
+trees.py grows it. The runs after them are what is different from that, `air`
+for a leaf that is missing because something stands there.
 """
 from __future__ import annotations
 
@@ -22,8 +26,12 @@ from pathlib import Path
 import numpy as np
 from scipy import ndimage
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import trees  # noqa: E402
+
+TREES = tuple(f"minecraft:{k}_{p}" for k in ("birch", "spruce") for p in ("log", "leaves"))
 REACH = 4        # blocks around its rooms that still belong to a building
-TILE = 64        # open ground is cut into squares
+TILE = 128       # open ground, and the trees on it, are cut into squares
 
 
 def read_blocks(path):
@@ -47,18 +55,20 @@ def short(b):
     return b.removeprefix("minecraft:")
 
 
-def bands(places):
+def bands(places, building):
     """[(first y, storey)] going up: a storey starts with its own slab."""
     first = {}
     for r in places["inside"]:
+        if building is not None and r["number"].split("-")[0] != building:
+            continue
         for _, y, _ in r["cells"][:1]:
             first.setdefault(r["storey"], collections.Counter())[y - 1] += len(r["cells"])
     low = {s: min(y for y, n in c.items() if n > 0.05 * sum(c.values())) for s, c in first.items()}
     return sorted((y, s) for s, y in low.items())
 
 
-def owners(world, places, only=None):
-    """{(x, y, z): piece name}"""
+def owners(world, places, only=None, other=None):
+    """{(x, y, z): piece name}. `other` numbers the buildings without floor plans, by [z, x]."""
     at = np.array(list(world))
     lo, hi = at.min(0), at.max(0)
     shape = hi[0] - lo[0] + 1, hi[2] - lo[2] + 1
@@ -75,15 +85,21 @@ def owners(world, places, only=None):
     which = np.where(count.max(0) > 0, count.argmax(0), -1)
     dist, near = ndimage.distance_transform_edt(which < 0, return_indices=True)
     which = np.where(dist <= REACH, which[near[0], near[1]], -1)
-    levels = bands(places)
-    starts = np.array([y for y, _ in levels])
+    levels = [bands(places, None if only else n) for n in names]
+    starts = [np.array([y for y, _ in v]) for v in levels]
     out = {}
-    for x, y, z in world:
+    for (x, y, z), b in world.items():
+        if b.startswith(TREES):
+            out[x, y, z] = f"trees/{(x - lo[0]) // TILE}-{(z - lo[2]) // TILE}"
+            continue
+        if other is not None and other[z, x]:
+            out[x, y, z] = f"undrawn/{other[z, x]}"
+            continue
         k = which[x - lo[0], z - lo[2]]
         if k < 0:
             out[x, y, z] = f"ground/{(x - lo[0]) // TILE}-{(z - lo[2]) // TILE}"
         else:
-            out[x, y, z] = f"{names[k]}/{levels[max(int(np.searchsorted(starts, y, 'right')) - 1, 0)][1]}"
+            out[x, y, z] = f"{names[k]}/{levels[k][max(int(np.searchsorted(starts[k], y, 'right')) - 1, 0)][1]}"
     return out
 
 
@@ -100,12 +116,25 @@ def runs(blocks):
 
 def load_piece(folder, name, origin):
     ox, oy, oz = origin
-    out = {}
+    out, forest = {}, []
     with open(Path(folder) / "world" / f"{name}.csv", newline="") as fh:
         for r in csv.DictReader(fh):
             x, y, z = int(r["x"]) + ox, int(r["y"]) + oy, int(r["z"]) + oz
+            if r["block"].startswith("tree:"):
+                forest.append((x, y, z, int(r["n"]), r["block"] == "tree:birch"))
+                continue
             for k in range(int(r["n"])):
                 out[x + k, y, z] = "minecraft:" + r["block"]
+    return grow(forest) | out if forest else out
+
+
+def grow(forest):
+    """All trunks stand; where two crowns meet, the first tree's leaves stay."""
+    out = {}
+    for t in forest:
+        for p, b in trees.blocks(*t):
+            if p not in out or "_log" in b:
+                out[p] = b
     return out
 
 
@@ -122,7 +151,8 @@ def join(folder, only=()):
         raise SystemExit(f"no such piece: {', '.join(missing) or folder}. Try: pieces.py list {folder}")
     world = {}
     for n in pick:
-        world.update(load_piece(folder, n, pieces[n]["at"]))
+        # "air" is a leaf missing from this piece's own trees, not a hole in another piece.
+        world.update((p, b) for p, b in load_piece(folder, n, pieces[n]["at"]).items() if b != "minecraft:air")
     return world
 
 
@@ -140,23 +170,46 @@ def split(out, folder):
     """Write the pieces of a finished build; return what is different from before."""
     out, folder = Path(out), Path(folder)
     world, places = read_blocks(out / "blocks.csv"), json.loads((out / "places.json").read_text())
-    only = folder.name if folder.name != "main" else None
+    only = None if any(r["number"].split("-")[0].isalnum() and "-" in r["number"] for r in places["inside"]) else "all"
+    site = out / "ground.npz"
+    other = np.load(site)["other"] if site.exists() else None
+    forest = collections.defaultdict(list)
+    if site.exists():
+        lo = min(p[0] for p in world), min(p[2] for p in world)
+        for x, y, z, tall, leafy in np.load(site)["trees"].tolist():
+            if world.get((x, y, z), "").endswith("_log[axis=y]"):
+                forest[f"trees/{(x - lo[0]) // TILE}-{(z - lo[1]) // TILE}"].append((x, y, z, tall, bool(leafy)))
     parts = collections.defaultdict(dict)
-    for p, name in owners(world, places, only).items():
+    for p, name in owners(world, places, only, other).items():
         parts[name][p] = world[p]
+    # A crown reaches over the edge of its square: leaves go where their tree is.
+    for name, stand in forest.items():
+        for p in grow(stand):
+            there = world.get(p, "")
+            if there.startswith(TREES):
+                for other in {name, f"trees/{(p[0] - lo[0]) // TILE}-{(p[2] - lo[1]) // TILE}"}:
+                    parts[other][p] = there
+            else:
+                parts[name][p] = "minecraft:air"
     old, dest = index(folder)["pieces"], folder / "world"
     before = {n: load_piece(folder, n, old[n]["at"]) for n in old}
     new, news = {}, {}
     for name, blocks in sorted(parts.items()):
         at = np.array(list(blocks)).min(0).tolist()
-        new[name] = dict(at=at, blocks=len(blocks))
+        new[name] = dict(at=at, blocks=sum(b != "minecraft:air" for b in blocks.values()))
         local = {(x - at[0], y - at[1], z - at[2]): b for (x, y, z), b in blocks.items()}
         path = dest / f"{name}.csv"
         path.parent.mkdir(parents=True, exist_ok=True)
         with open(path, "w", newline="") as fh:
             w = csv.writer(fh, lineterminator="\n")
             w.writerow(("y", "z", "x", "n", "block"))
-            w.writerows(runs(local))
+            if name in forest:
+                stand = [(x - at[0], y - at[1], z - at[2], h, k) for x, y, z, h, k in forest[name]]
+                w.writerows((y, z, x, h, "tree:birch" if k else "tree:spruce") for x, y, z, h, k in stand)
+                grown = grow(stand)
+                w.writerows(runs({p: b for p, b in local.items() if grown.get(p, "minecraft:air") != b}))
+            else:
+                w.writerows(runs(local))
         was = before.get(name)
         if was is None:
             news[name] = "new" if old else ""

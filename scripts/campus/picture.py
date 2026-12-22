@@ -27,12 +27,16 @@ COLOUR = {
     "lime_terracotta": (180, 220, 190), "orange_terracotta": (248, 222, 170), "magenta_terracotta": (228, 184, 214),
     "light_gray_terracotta": (214, 206, 200), "white_terracotta": (236, 228, 220),
     "light_blue_terracotta": (176, 206, 226),
+    "andesite": (196, 192, 184), "andesite_slab": (206, 202, 194), "stone_brick_slab": (178, 168, 160),
+    "polished_deepslate": (92, 94, 100), "polished_deepslate_slab": (100, 102, 108), "stone_brick_wall": (120, 120, 120),
+    "spruce_leaves": (62, 98, 62), "birch_leaves": (112, 148, 74), "spruce_log": (84, 62, 40), "birch_log": (214, 210, 200),
+    "sea_lantern": (250, 240, 170), "campfire": (240, 120, 40), "smooth_stone_slab": (190, 190, 186),
 }
 
 
 # From outside, walls in their own colours; on a plan they are ink.
 OUTSIDE = {"white_concrete": (222, 226, 226), "light_gray_concrete": (158, 158, 150), "polished_diorite": (192, 193, 194),
-           "smooth_stone": (178, 178, 176)}
+           "smooth_stone": (178, 178, 176), "white_terracotta": (214, 190, 172), "stone_bricks": (150, 146, 142)}
 
 
 def grid(path):
@@ -98,21 +102,38 @@ def cutaway(g, colour, s=3):
     return img
 
 
+def overview(g, names, colour):
+    """The whole site from straight above, lit from the north-west, taller things casting shade."""
+    top = g.shape[1] - 1 - (g[:, ::-1] > 0).argmax(1)
+    any_ = (g > 0).any(1)
+    seen = np.take_along_axis(g, top[:, None], 1)[:, 0]
+    c = colour[seen].astype(float)
+    h = np.where(any_, top, 0).astype(float)
+    dx, dz = np.gradient(h)
+    c *= np.clip(1 + 0.11 * (dx + dz), 0.55, 1.25)[..., None]
+    c[~any_] = 255
+    return np.clip(c, 0, 255).astype(np.uint8).transpose(1, 0, 2)
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("build", type=Path)
     ap.add_argument("--scale", type=int, default=4)
     a = ap.parse_args()
     g, names, colour = grid(a.build / "blocks.csv")
-    levels = json.loads((a.build / "report.json").read_text())["feet"]
-    for name, y in levels.items():
-        img = Image.fromarray(plan(g, names, colour, y)).resize(
-            (g.shape[0] * a.scale, g.shape[2] * a.scale), Image.NEAREST)
+    report = json.loads((a.build / "report.json").read_text())
+    whole = [0, 0, g.shape[0] - 1, g.shape[2] - 1]
+    for name, (y, x0, z0, x1, z1) in (report.get("views") or {k: [y, *whole] for k, y in report["feet"].items()}).items():
+        part = plan(g[x0:x1 + 1, :, z0:z1 + 1], names, colour, y)
+        img = Image.fromarray(part).resize((part.shape[1] * a.scale, part.shape[0] * a.scale), Image.NEAREST)
         ImageDraw.Draw(img).text((8, 8), f"{name}  (feet at y={y})", fill=(0, 0, 0))
         img.save(a.build / f"plan_{name}.png")
     for i, n in enumerate(names):
         colour[i] = OUTSIDE.get(n, colour[i])
-    Image.fromarray(cutaway(g, colour)).save(a.build / "cutaway.png")
+    if "views" in report:
+        Image.fromarray(overview(g, names, colour)).resize((2 * g.shape[0], 2 * g.shape[2]), Image.NEAREST).save(
+            a.build / "overview.png")
+    Image.fromarray(cutaway(g, colour, 2 if "views" in report else 3)).save(a.build / "cutaway.png")
 
 
 if __name__ == "__main__":

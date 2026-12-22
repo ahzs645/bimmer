@@ -223,6 +223,27 @@ def read_fifth(root):
     return out
 
 
+def frame(root):
+    """Longitude and latitude -> metres in the main campus' drawings (x, z)."""
+    # The public alignment: a similarity through six surveyed corners (alignment.ts).
+    ring = np.array(json.loads((root / PAGE / "unbc-187676.geojson").read_text())["geometry"]["coordinates"][0])
+    corners = [(40.095, -195.391, 0), (-30.25, -151.482, 891), (74.331, -108.744, 115),
+               (-47.688, -47.538, 848), (-77.143, 128.572, 608), (79.343, 170.775, 378)]
+    R = 6378137.0
+
+    def mercator(p):
+        p = np.radians(np.asarray(p, float))
+        return R * (p[..., 0] + 1j * np.log(np.tan(np.pi / 4 + p[..., 1] / 2)))
+    local = np.array([x - 1j * z for x, z, _ in corners])
+    world = mercator(ring[[i for *_, i in corners]])
+    (a, b), *_ = np.linalg.lstsq(np.c_[local, np.ones(6)], world, rcond=None)
+
+    def to_local(lng, lat):
+        q = (mercator(np.stack([lng, lat], -1)) - b) / a
+        return np.stack([q.real, -q.imag], -1)
+    return to_local
+
+
 def survey(root):
     """The LiDAR ground: longitude, latitude, metres above sea level."""
     g = json.loads((root / PAGE / "campus-ground.json").read_text())
@@ -292,23 +313,10 @@ def read_outdoors(root):
                      float(np.ptp(t[:, 0]) + np.ptp(t[:, 2]))) for t in panes]
     out["roofs"], out["panes"] = lower_roofs(root, out["roofs"], out["panes"])
 
-    # The public alignment: a similarity through six surveyed corners (alignment.ts).
-    ring = np.array(json.loads((root / PAGE / "unbc-187676.geojson").read_text())["geometry"]["coordinates"][0])
-    corners = [(40.095, -195.391, 0), (-30.25, -151.482, 891), (74.331, -108.744, 115),
-               (-47.688, -47.538, 848), (-77.143, 128.572, 608), (79.343, 170.775, 378)]
-    R = 6378137.0
-
-    def mercator(p):
-        p = np.radians(np.asarray(p, float))
-        return R * (p[..., 0] + 1j * np.log(np.tan(np.pi / 4 + p[..., 1] / 2)))
-    local = np.array([x - 1j * z for x, z, _ in corners])
-    world = mercator(ring[[i for *_, i in corners]])
-    A = np.c_[local, np.ones(6)]
-    (a, b), *_ = np.linalg.lstsq(A, world, rcond=None)
     lng, lat, height = survey(root)
-    q = (mercator(np.c_[lng, lat]) - b) / a
+    x, z = frame(root)(lng, lat).T
     floor1 = json.loads((root / PAGE / "campus-ground.json").read_text())["floor1"]
-    out["ground"] = np.c_[q.real, -q.imag, height - floor1]
+    out["ground"] = np.c_[x, z, height - floor1]
     return out
 
 

@@ -1,7 +1,7 @@
 {
  "repository": "https://github.com/ahzs645/PGMaps",
- "commit": "be3c70e1035989582ee0c0a05cd9806fbbc8dcef",
- "date": "2026-12-22T11:49:02-07:00",
+ "commit": "ab99b2961030ce25f12b8b6bebb08451c4e07974",
+ "date": "2026-12-22T12:53:16-07:00",
  "files": {
   "src/pages/dev-indoor-maps/floor-details-B.bin": "9b52544c30644ba182a2fd1e22ae324085a07841b297f3a4881865c16455f64e",
   "src/pages/dev-indoor-maps/floor-details-1.bin": "ba244d6d7234fe303ce8116ff42e97d71a216f2dcc0af62e272dcd1b9e0fb9bc",
@@ -20,6 +20,12 @@
   "src/pages/dev-indoor-maps/entrances.json": "7d7104f3a294204600ab3266251d94c92ca095eb430e0e2e653a5e77547465fc",
   "src/pages/dev-indoor-maps/facility-floors.json": "e667c1d6c5e970f739a9c6c9290afb1753d207b5b9586f579829ed45385682c1",
   "src/pages/dev-indoor-maps/facility-cells.json": "e6e336c67eb524ab7c4863bec1b1e821cb1383a1e599a6443ecb371e650ca63a",
+  "src/pages/dev-indoor-maps/campus-paths.json": "d855ad5ba73bcbbd682da9e0c10b6fe2e8a997804fa4dc54fc3d48a66a6c1d7f",
+  "src/pages/dev-indoor-maps/trails.json": "55ceef10e390cef56455f0f5ac008a805eb99ed8f3b5cb87051ff86e2710fd92",
+  "src/pages/dev-indoor-maps/unbc-roads.geojson": "dc57bfbe57358cf94a4e088748b229d8afdd13840aec6ee5a506b4ba090e8fd3",
+  "src/pages/dev-indoor-maps/unbc-187677.geojson": "822f99ca9267a26baf17f60ad6d721824e2afa3e49692fee61ec9f328668d0c4",
+  "src/pages/dev-indoor-maps/unbc-187629.geojson": "b763eb947f3494410c8e10830287f0c8959bb866cd3a995532553fe82612f9d4",
+  "src/pages/dev-indoor-maps/courtyard.ts": "abbcef5e45979f719db3da53850964ea37fdb8f119bcd9f54b992c530acf2cd5",
   "scripts/indoor-maps/visitor.zip": "b30ba5d5c12a363050e4b5442dcf8c3d447d82c29c62eb4c0b7674247d8ab25d",
   "scripts/indoor-maps/photo_roofs.py": "e7ad5393e85c688b51067c0a023707000ed840bdff2a33e24a27910aa2f1bd35",
   "LICENSE": "9a36d770fd314ec2c0d70e38385287de2007025662e3a4955b33d35924179903"
