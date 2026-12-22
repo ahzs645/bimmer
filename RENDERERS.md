@@ -15,6 +15,21 @@ in this repo; this doc compares them and explains when to use which.
 | `/play/` | **minecraft-web-client** — real vanilla block models (openable doors, oriented stairs, connected fences) | the upstream prebuilt `self-host.zip` release bundle + the campus world built in CI; `?map=ifc.zip` opens the committed IFC snapshot (`renderers/mcweb/unbc_world.zip`). Boots straight into the campus via `?map=world.zip` (an injected redirect that only fires when no query params are given) |
 | `/blockcraft/` | **BlockCraft (serverless)** — lightweight cube engine, world generated in-browser | `OFFLINE_MODE=1` static build of the tracked fork (see BLOCKCRAFT.md) |
 
+### Is there a better browser game?
+
+Looked at again in December 2026. For opening a Java world with working doors
+and stairs on a static page, no:
+
+| Project | Why not |
+|---|---|
+| [minecraft-web-client](https://github.com/zardoy/minecraft-web-client) (MIT) | **The one used.** Opens Java saves from a zip. Marked "maintenance only", but still released in December 2026. |
+| [prismarine-web-client](https://github.com/PrismarineJS/prismarine-web-client) (MIT) | What the above was forked from. Its README offers no way to open a world. |
+| [ClassiCube](https://github.com/ClassiCube/ClassiCube) | A client for Minecraft Classic of 2009, and does not aim at modern Minecraft. |
+| [Luanti for the web](https://github.com/paradust7/minetest-wasm) (MIT) | A different game: the world would have to be converted. |
+| Eaglercraft | Built from Mojang's own decompiled code, and [taken down from GitHub](https://torrentfreak.com/mojang-targets-repositories-of-browser-based-minecraft-copy-eaglercraft-230224/) for it. Not for a public university page. |
+
+For the real thing, open the downloaded world in Minecraft Java 1.20.4 or later.
+
 To refresh the deployed IFC model, regenerate + commit the two snapshots
 (`renderers/mcweb/unbc_world.zip` from `run.sh export` + `pack`, and
 `blockcraft/client/public/building.json` from `setup_blockcraft.py`).

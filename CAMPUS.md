@@ -335,9 +335,10 @@ follow their rooms even then.
 * Eleven of the 1,289 rooms cannot be entered on foot. Eight are too small to
   keep any floor. Three are the library lift shaft, which has its ladder.
 * The physics are prismarine's copy of the game's, not the game itself. Nobody
-  has yet walked this world in Minecraft itself; it does open in the browser
-  client of the web page. In the game, placing or
-  breaking a block beside a stair can bend it into a corner.
+  has yet walked this world in Minecraft itself. In the browser game of the web
+  page, a sample of doors and stairs from every building was opened, walked
+  through and climbed. In the game, placing or breaking a block beside a stair
+  can bend it into a corner.
 * The two detached buildings have no windows: the source draws none. They stand
   about 15 degrees off their true angle, so that their walls are straight.
 * Outdoor distances are stretched like the rest of the plan, and near a building
