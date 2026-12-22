@@ -204,3 +204,15 @@ the known upgrades, in order of value, are finer pitch (Recast's answer,
 already on the backlog) and per-element winding-number solidification
 (research-grade, only worth it if a future model shows systematic slab
 dropout beyond what ring-filling catches).
+
+## Addendum: straightening a plan, and stairs that work (researched 2026-12)
+
+For the floor-plan compiler ([CAMPUS.md](CAMPUS.md)). Sources marked *snippet*
+were seen only in search results, not read.
+
+- **Angled wings: nobody publishes a method.** [Arnis](https://github.com/louis-e/arnis) can turn the *whole world* to suit most buildings (`--rotation`, `--align-to-streets`). We found no tool that straightens wing by wing. That is why `correct.py` exists.
+- **Storey height.** Arnis uses 3 blocks for housing and 4 otherwise ([buildings.rs](https://raw.githubusercontent.com/louis-e/arnis/main/src/element_processing/buildings.rs)). We use 4.
+- **Scale.** MIT's campus was built ["close to 1:1"](https://www.technologyreview.com/2020/08/18/1006217/the-minecraft-institvte-of-technology/amp/). RIT reportedly used 2:1 outlines (*snippet*).
+- **Snapping.** Moving vertices to a grid while keeping topology is NP-hard ([Löffler et al.](https://arxiv.org/pdf/1608.08844)). Moving whole wall lines is not: it is the constraint-graph compaction of VLSI and orthogonal graph drawing ([Jünger et al.](https://arxiv.org/pdf/1706.06514)), and the linear programme gives whole numbers by itself. `snap.py` does this for all storeys at once.
+- **Stairs.** We found no published rule for stairs a player can climb without jumping, and no walkability score in the GDMC settlement contest. The rules in CAMPUS.md were measured with [prismarine-physics](https://github.com/PrismarineJS/prismarine-physics), which runs offline.
+- **Do not test with mineflayer-pathfinder's defaults.** It digs, jumps and does parkour, so it hides exactly the faults we look for.

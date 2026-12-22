@@ -39,14 +39,15 @@ using only moves that need no jump. The first option that works is kept:
 
 | Option | What it may do | Campus | 14 | 11 |
 |---|---|---|---|---|
-| `faithful` | stay on the drawn treads, near the drawn heights | 65 | 7 | 1 |
-| `adapted` | stay in the well, heights free | 1 | | |
-| `opened` | also cut a wall standing under the drawn treads | 10 | 2 | |
-| `widened` | also use up to a block or two of floor beside the well | 6 | | |
+| `faithful` | stay on the drawn treads, near the drawn heights | 64 | 6 | 1 |
+| `adapted` | stay in the well, heights free | 2 | | |
+| `opened` | also cut a wall standing under the drawn treads | 10 | 3 | |
+| `widened` | also use up to a block or two of floor beside the well | 7 | | |
 | `carved` | also cut partitions beside the well | | | |
 | `ladder` | a ladder shaft | | | |
 
-No stair needed the last two. The self-test covers the ladder.
+No stair needed the last two at 1:1. At 1.25 two flights are `carved`. The
+self-test covers the ladder.
 
 Rules the search obeys, measured with real movement physics in `walker/`:
 
@@ -57,6 +58,8 @@ Rules the search obeys, measured with real movement physics in `walker/`:
 * `shape=straight` is written explicitly, so the game does not bend corners.
 
 Stairs whose drawing stops at the cutting plane are continued up their own well.
+One, 07-S204, passes its last floor and climbs on to the top of a tower.
+A stair whose own steps would shut its landing in is planned again.
 Flights that cut off each other's landings are re-ordered and solved again.
 Level changes of one block inside a floor get a stair block. All ten lifts
 become ladder shafts, placed where they do not block a passage.
@@ -77,11 +80,11 @@ route from the lawn to each stair and to every eighth room.
 
 | | Campus | 14 | 11 |
 |---|---|---|---|
-| Stairs walked up and down | 82 of 82 | 9 of 9 | 1 of 1 |
+| Stairs walked up and down | 83 of 83 | 9 of 9 | 1 of 1 |
 | Lift ladders climbed | 27 of 27 | 2 of 2 | |
-| Routes from the lawn, both ways | 313 of 313 | 25 of 25 | 6 of 6 |
+| Routes from the lawn, both ways | 316 of 316 | 25 of 25 | 6 of 6 |
 | Room stops of the source reached | 999 of 999 | 16 of 16 | 5 of 5 |
-| Rooms entered | 1188 of 1206 | 53 of 53 | 28 of 29 |
+| Rooms entered | 1195 of 1206 | 53 of 53 | 28 of 29 |
 | Junctions of the walking network | 4726 of 4726 | 56 of 56 | 19 of 19 |
 
 Every stair PGMaps names (87 stops in the three buildings) has a built flight.
@@ -101,8 +104,13 @@ also takes a step out of each stair and checks that the audit notices.
   axis to be squared to.
 * **Stairs are shorter than life**, since they climb at 45 degrees. The rest of
   the well becomes landing.
-* Eleven of the 1,206 rooms are cupboards or voids with no way in. Seven more
-  are too small to keep any floor.
+* Eleven of the 1,206 rooms cannot be entered on foot. Seven are too small to
+  keep any floor. Three are the library lift shaft, which has its ladder. One is
+  a real room: 06-219, a narrow crescent behind the raked seats of the lecture
+  theatre, which the seating closes off.
+* The physics are prismarine's copy of the game's, not the game itself. Nobody
+  has yet walked this world in a Minecraft client. In the client, placing or
+  breaking a block beside a stair can bend it into a corner.
 * The two detached buildings are worlds of their own. They have no windows: the
   source draws none.
 * Lift ladders are for climbing. Routes that step on and off them mid-way are
