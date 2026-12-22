@@ -21,6 +21,13 @@ renderers, and docs.
 | `REVITER.md` | anything about where the IFC comes from: the RVT→IFC→voxel transformation chain, the engine's input contract, and the Reviter (licence-free RVT decoder) join |
 | `RENDERERS.md` / `BLOCKCRAFT.md` | the two web renderers and the Pages layout |
 
+## The second way in: PGMaps floor plans
+
+`scripts/campus/` compiles the campus from vector floor plans instead of the
+IFC. It straightens the whole plan with one continuous map (no torn seams), and
+every stair is walked with real physics. Read [CAMPUS.md](CAMPUS.md) first.
+It shares `blocks.csv`, the exporters and the audits with everything below.
+
 ## Where the IFC comes from
 
 `parsers/reviter` is a pinned git submodule holding **the parser** — a

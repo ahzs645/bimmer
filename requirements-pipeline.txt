@@ -1,7 +1,9 @@
 ifcopenshell
 litemapy
 mcschematic
+networkx
 numpy
 pillow
 scipy
+shapely
 trimesh

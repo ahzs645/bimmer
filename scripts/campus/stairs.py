@@ -50,6 +50,7 @@ class Flight:
     storeys: tuple = ()
     cells: dict = field(default_factory=dict)      # (row, col) -> source height, blocks
     open_head: bool = False        # the source cuts the drawing before the top
+    top: int | None = None         # block level of a landing no floor plan shows
     option: str | None = None
     path: list = field(default_factory=list)       # feet cells, bottom to top
     steps: dict = field(default_factory=dict)      # (row, col, y) -> facing or None
@@ -210,6 +211,22 @@ def step_ok(world, r, c, y, carve):
     return kind not in ("keep", "landing") and (kind != "wall" or carve is not None)
 
 
+def walled_in(world, q, built, enough=25):
+    """Do a stair's own steps shut its landing in?"""
+    def spread(barred):
+        seen, queue = {q[:2]}, [q[:2]]
+        while queue and len(seen) < enough:
+            r, c = queue.pop(0)
+            for dr, dc, _ in DIRS:
+                n = r + dr, c + dc
+                if n not in seen and n not in barred and world.kind(*n, q[2] - 1) in ("floor", "landing", "keep") \
+                        and all(world.kind(*n, q[2] + k) in ("air", "door") or world.door(*n, q[2] + k) for k in (0, 1)):
+                    seen.add(n)
+                    queue.append(n)
+        return len(seen)
+    return spread(built) < enough <= spread(())
+
+
 def self_clear(path):
     """A path may pass over itself only with a storey between."""
     seen = collections.defaultdict(list)
@@ -232,7 +249,20 @@ def solve(world, f, y0, y1, near):
             starts, ends = near(foot, y0, r), near(head, y1, r)
             if not starts or not ends:
                 continue
-            found = plan_path(world, f, y0, y1, starts, set(ends), option)
+            starts, ends = list(starts), set(ends)
+            for _ in range(12):
+                found = plan_path(world, f, y0, y1, starts, ends, option)
+                if not found:
+                    break
+                built = {s[:2] for s in found[0]}
+                shut_in = [walled_in(world, q[:3], built) for q in (found[0][0], found[0][-1])]
+                if shut_in[0]:
+                    starts.remove(found[0][0][:3])
+                if shut_in[1]:
+                    ends.discard(found[0][-1][:3])
+                if not any(shut_in):
+                    break
+                found = None
             if found and self_clear(found[0]):
                 f.option = option
                 f.path = [s[:3] for s in found[0]]
@@ -250,7 +280,7 @@ def ladder(world, f, y0, y1, near, foot):
         outs = [q for q in near([(r, c)], y1, 1) if abs(q[0] - r) + abs(q[1] - c) == 1]
         for dr, dc, name in DIRS:
             back = [(r - dr, c - dc, y) for y in range(y0, y1)]
-            if all(world.kind(*q) == "wall" for q in back) and ins and outs:
+            if all(world.kind(*q) in ("wall", "floor", "landing") for q in back) and ins and outs:
                 f.option = "ladder"
                 f.path = [ins[0]] + [(r, c, y) for y in range(y0, y1 + 1)] + [outs[0]]
                 f.steps = {(r, c, y): "ladder:" + name for y in range(y0, y1)}

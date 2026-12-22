@@ -30,6 +30,11 @@ COLOUR = {
 }
 
 
+# From outside, walls in their own colours; on a plan they are ink.
+OUTSIDE = {"white_concrete": (222, 226, 226), "light_gray_concrete": (158, 158, 150), "polished_diorite": (192, 193, 194),
+           "smooth_stone": (178, 178, 176)}
+
+
 def grid(path):
     names, ids, rows = [""], {}, []
     with open(path) as fh:
@@ -105,6 +110,8 @@ def main():
             (g.shape[0] * a.scale, g.shape[2] * a.scale), Image.NEAREST)
         ImageDraw.Draw(img).text((8, 8), f"{name}  (feet at y={y})", fill=(0, 0, 0))
         img.save(a.build / f"plan_{name}.png")
+    for i, n in enumerate(names):
+        colour[i] = OUTSIDE.get(n, colour[i])
     Image.fromarray(cutaway(g, colour)).save(a.build / "cutaway.png")
 
 

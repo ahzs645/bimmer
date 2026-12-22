@@ -76,6 +76,9 @@ class World:
     def entrances(self, max_y: int = 3) -> list[tuple[int, int, int]]:
         """Stand cells beside a ground-level door -- where a player comes in."""
         seeds = []
+        # A world on real ground starts below its lowest door, not at it.
+        lowest = min((p[1] for p, b in self.solid.items() if "door" in b and "half=lower" in b), default=0)
+        max_y = max(max_y, lowest + max_y - 1) if lowest > max_y else max_y
         for p, block in self.solid.items():
             if "door" not in block or "half=lower" not in block or p[1] > max_y:
                 continue

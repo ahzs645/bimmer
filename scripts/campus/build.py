@@ -61,6 +61,10 @@ class World:
             self.names.append(name)
         return self.ids[name]
 
+    def door(self, r, c, y):
+        return 0 <= r < self.use.shape[1] and 0 <= c < self.use.shape[2] and \
+            self.use[y - self.y0, r, c] == self.KINDS.index("door")
+
     def held(self, r, c, y):
         i = y - self.y0
         return 0 <= r < self.hold.shape[1] and 0 <= c < self.hold.shape[2] and bool(self.hold[i, r, c])
@@ -175,6 +179,22 @@ class Builder:
         ground = np.where(np.isnan(ground), NearestNDInterpolator(xy, h)(at), ground).reshape(self.shape)
         self.surface = ground
 
+    def lay_out(self, tick=lambda what: None):
+        self.floors(); tick("floors")
+        self.read_ground(); tick("ground survey")
+
+    def build(self, out, tick=lambda what: None):
+        self.raise_shell(); tick("walls and roofs")
+        self.stairs(); self.terrain(); tick("ground")
+        self.doors(); tick("doors")
+        self.route_stairs(); tick("stairs")
+        self.kerbs(); tick("level changes")
+        # Before the lifts exist, so that stairs alone have to reach everything.
+        self.reconcile(); self.kerbs(); tick("reconciled with the walking network")
+        self.lifts(); self.pair_doors(); self.guards(); tick("lifts and rails")
+        self.tiers(); self.windows(); self.lamps(); tick("seating, windows and lamps")
+        self.save(out); tick("saved")
+
     # -- floors, walls and roofs -------------------------------------------
     def floors(self):
         for layer in self.layers:
@@ -203,7 +223,8 @@ class Builder:
         """Where the source's shell has a roof, and how high, in blocks."""
         top = np.full(self.shape, -99)
         for h, p in self.plan.get("roofs", []):
-            y = int(round(float(self.curve(min(h, 13400)))))
+            # Penthouse roofs come down to the top storey; a stair tower's keeps its height.
+            y = int(round(float(self.curve(h if h < 14500 else 13400))))
             hit = cover([self.map.shape(p)], self.shape)
             top[hit] = np.maximum(top[hit], y)
         return top
@@ -235,8 +256,15 @@ class Builder:
                 y = layer.level[r, c]
                 if not layer.walls[r, c]:
                     w.put(r, c, y - 1, "minecraft:" + FLOORS[layer.names[layer.use[r, c]]], "floor")
+            # A line on an open deck, with no room beside it, is a parapet.
+            deck = (layer.use == layer.names.index("deck")) & (layer.level > -99)
+            rooms = ndimage.binary_dilation((layer.level > -99) & ~deck & ~layer.walls, np.ones((3, 3)), iterations=2)
+            parapet = ndimage.binary_dilation(deck, np.ones((3, 3))) & ~rooms
+            layer.parapet = parapet
             for (r, c), glass in layer.wall.items():
                 lo, hi = layer.lowest[r, c], layer.highest[r, c]
+                if parapet[r, c]:
+                    hi = lo + 1
                 name = GLASS if glass else MASS if layer.mass[r, c] else \
                     WALL_OUT if outside[r, c] else WALL_IN
                 w.put(r, c, lo - 1, WALL_OUT, "wall" if layer.level[r, c] < -50 else "floor")
@@ -247,7 +275,10 @@ class Builder:
         for i in order[::-1]:
             layer = self.layers[i]
             here = (layer.level > -99) | layer.walls
-            for r, c in zip(*np.nonzero(here & ~covered)):
+            # A deck is outdoors: open sky, unless the source's shell has a roof there.
+            sky = (layer.use == layer.names.index("deck")) & (layer.level > -99) & ~layer.walls \
+                & (roofs < layer.level + 2)
+            for r, c in zip(*np.nonzero(here & ~covered & ~sky & ~(layer.walls & layer.parapet))):
                 y = max(layer.ceiling[r, c], layer.highest[r, c] if layer.walls[r, c] else -99)
                 if w.kind(r, c, y) == "air":
                     void = layer.ceiling[r, c] - layer.level[r, c] > H and layer.level[r, c] > -50
@@ -435,6 +466,20 @@ class Builder:
             if not tops:
                 continue
             f.high = next(h for h, y in self.table.items() if y == tops[0])
+            last = max(h for h, _, _ in part)
+            if last > f.high + 1000:
+                # It passes its last floor and climbs on, up a tower: a second
+                # flight, to a landing on its topmost treads.
+                on = self.flight(f.high, f.high, [t for t in part if t[0] > f.high - 100])
+                on.top = int(round(float(self.curve(last))))
+                for q, v in on.cells.items():
+                    if v > on.top - 0.8:
+                        self.world.put(*q, on.top - 1, LANDING, "floor")
+                self.flights.append(on)
+                f = self.flight(a, f.high, [t for t in part if t[0] < f.high + 100])
+                self.flights.append(f)
+                loose.remove(item)
+                continue
             f.open_head = True
             for g in list(self.flights):       # the same well, one storey up
                 if g.low == f.high and any((r + i, c + j) in f.cells for r, c in g.cells
@@ -443,6 +488,9 @@ class Builder:
                         f.cells.setdefault(q, float("nan"))
             self.flights.append(f)
             loose.remove(item)
+
+    def top(self, f):
+        return self.table[f.high] if f.top is None else f.top
 
     def route_stairs(self):
         """Solve every flight; whoever fails goes first next time round."""
@@ -458,7 +506,7 @@ class Builder:
             for f in order:
                 f.option, f.path, f.steps = None, [], {}
                 self.world.look_round(f.cells)
-                if st.solve(self.world, f, self.table[f.low], self.table[f.high], self.floor_cells):
+                if st.solve(self.world, f, self.table[f.low], self.top(f), self.floor_cells):
                     self.lay(f)
             stranded = set()
             for f in order:
@@ -496,7 +544,7 @@ class Builder:
             name = best[0] if best and np.hypot(best[1] - c.x, best[2] - c.y) < 9 else f"at {c.x:.0f},{c.y:.0f}"
             seen[name, f.low] += 1
             n = seen[name, f.low]
-            f.id = f"{name} {f.low / 1000:g}>{f.high / 1000:g}" + (f" ({n})" if n > 1 else "")
+            f.id = f"{name} {f.low / 1000:g}>{'tower' if f.top else f'{f.high / 1000:g}'}" + (f" ({n})" if n > 1 else "")
 
     def lay(self, f):
         """Cut the well and set the blocks of a solved flight."""
@@ -757,7 +805,8 @@ class Builder:
             return None
 
         def cut(p, limit, why, deep=2):
-            seat = near(p)
+            # A junction may be drawn in a wall; a room's floor is where it is.
+            seat = p if why == "shut room" else near(p)
             if seat is None:
                 return
             way = join(seat, limit, deep)
@@ -794,7 +843,7 @@ class Builder:
         for limit, deep in ((60, 2), (120, 5)):
             for room in g["inside"]:
                 cells = [tuple(q) for q in room["cells"] if piece(tuple(q)) >= 0]
-                if len(cells) >= 2 and not any(piece(q) in joined for q in cells):
+                if cells and not any(piece(q) in joined for q in cells):
                     # From the room's biggest piece of floor, near its middle.
                     most = collections.Counter(piece(q) for q in cells).most_common(1)[0][0]
                     cells = np.array([q for q in cells if piece(q) == most])
@@ -904,6 +953,9 @@ class Builder:
                 cells = range(base, top + (half % 2))
                 if any(w.kind(r, c, y) not in ("air",) or w.held(r, c, y) for y in range(base, top + 3)):
                     continue
+                if self.blocks_way(r, c, base) or any(
+                        w.kind(r + a, c + b, base) == "door" for a, b, _ in st.DIRS):
+                    continue
                 for y in cells:
                     last = half % 2 and y == top
                     w.put(r, c, y, "minecraft:oak_slab[type=bottom,waterlogged=false]" if last
@@ -1000,7 +1052,7 @@ class Builder:
         def feet(p):
             return [int(p[1] - base[0]), int(p[2] - w.y0 - base[1]), int(p[0] - base[2])]
         rows = [dict(id=f.id, option=f.option, low_mm=f.low, high_mm=f.high,
-                     rise=self.table[f.high] - self.table[f.low], source_treads=len(f.treads),
+                     rise=self.top(f) - self.table[f.low], source_treads=len(f.treads),
                      blocks=len(f.steps), path=[feet(p) for p in f.path]) for f in self.flights]
         rows += [dict(id=k, option="lift", path=[feet(q) for q in p]) for k, p in self.lift_paths]
         (out / "places.json").write_text(json.dumps(self.places(feet)))
@@ -1034,20 +1086,10 @@ def main():
     else:
         b = Builder(pickle.loads(a.plan.read_bytes()), a.scale, a.storey)
         tick("straightened and snapped")
-        b.floors(); tick("floors")
-        b.read_ground(); tick("ground survey")
+        b.lay_out(tick)
         a.out.mkdir(parents=True, exist_ok=True)
         cache.write_bytes(pickle.dumps(b))
-    b.raise_shell(); tick("walls and roofs")
-    b.stairs(); b.terrain(); tick("ground")
-    b.doors(); tick("doors")
-    b.route_stairs(); tick("stairs")
-    b.kerbs(); tick("level changes")
-    # Before the lifts exist, so that stairs alone have to reach everything.
-    b.reconcile(); b.kerbs(); tick("reconciled with the walking network")
-    b.lifts(); b.pair_doors(); b.guards(); tick("lifts and rails")
-    b.tiers(); b.windows(); b.lamps(); tick("seating, windows and lamps")
-    b.save(a.out); tick("saved")
+    b.build(a.out, tick)
     print(json.dumps({k: v for k, v in b.report.items()}, indent=1, default=int))
     for f in b.flights:
         if f.option not in ("faithful",):

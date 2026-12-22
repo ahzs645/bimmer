@@ -70,7 +70,8 @@ def axis_families(seg, least=0.02):
             break
         around = seg[np.abs(fold(seg[:, 2] - i / 2)) < 2.5]
         exact = i / 2 + np.average(fold(around[:, 2] - i / 2), weights=around[:, 3])
-        peaks.append((float(exact % 90), float(share)))
+        if all(abs(fold(exact - p)) > 5 for p, _ in peaks):        # not the shoulder of one we have
+            peaks.append((float(exact % 90), float(share)))
         left[near] = 0
     return peaks
 

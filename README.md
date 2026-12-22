@@ -35,6 +35,15 @@ make parser-check   # preflight, needs no model
 make rvt RVT="UNBC Model ... .rvt"
 ```
 
+No model at all? The campus can also be compiled from the
+[PGMaps](https://github.com/ahzs645/PGMaps) floor plans, straightened onto the
+grid, with every stair walked by real Minecraft physics:
+
+```sh
+git clone https://github.com/ahzs645/PGMaps ../PGMaps
+make campus         # -> out/campus; see CAMPUS.md
+```
+
 That's it. See **[PIPELINE.md](PIPELINE.md)** for how it works, the block-mapping
 table, functional doors, per-stage reference, and Minecraft import instructions.
 
@@ -57,6 +66,8 @@ table, functional doors, per-stage reference, and Minecraft import instructions.
 | `scripts/walk_voxels.py` | **walk the converted world** and render what a player sees — frames, a GIF, and the route |
 | `scripts/inspect_interior.py` | sweep the whole interior: where it is cut off, where the envelope leaks, whether stairs bend |
 | `scripts/make_fixture_building.py` | a small IFC test building with an off-grid wing, so the pipeline is testable without the 67 MB model |
+| `scripts/campus/` | **floor plans → campus**: straighten, snap to blocks, re-plan every stair, prove it walks ([CAMPUS.md](CAMPUS.md)) |
+| `walker/` | walks stairs and routes with Minecraft's own movement physics, up and down, without jumping |
 | `renderers/mcweb/` | export the building to a Java world save for the **minecraft-web-client** renderer (real doors/stairs/slabs/fences) |
 | `Makefile` | `setup` / `p1` / `p05` / `all` / `viewer` / `clean` |
 | **[HANDOFF.md](HANDOFF.md)** | **start here to continue this work**: current audited state, known residuals, ranked backlog, and the traps that already bit us |

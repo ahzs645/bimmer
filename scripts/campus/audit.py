@@ -151,8 +151,10 @@ def main():
     bad = [s["id"] for s in stairs["stairs"] for end in (s["path"][0], s["path"][-1])
            if s["option"] != "lift" and label[tuple(end)] != main_piece]
     n = [s for s in stairs["stairs"] if s["option"] != "lift"]
+    ids = {s["id"]: [int(np.ravel_multi_index(p, label.shape)) for p in s["path"]] for s in n}
+    broken = [k for k, way in ids.items() if not all(links[a, b] or links[b, a] for a, b in zip(way, way[1:]))]
     result["stairs"] = dict(total=len(n) + len(stairs["unsolved"]), unsolved=[s["id"] for s in stairs["unsolved"]],
-                            cut_off=sorted(set(bad)))
+                            cut_off=sorted(set(bad)), broken=broken)
     rooms, lost = collections.Counter(), []
     for r in places["rooms"]:
         if not r["entries"]:
@@ -193,7 +195,7 @@ def main():
         (out / "tours.json").write_text(json.dumps(dict(tours=tours(label, links, main_piece, start, goals))))
     (out / "audit.json").write_text(json.dumps(result, indent=1))
     print(f"stairs    {result['stairs']['total']}: unsolved {result['stairs']['unsolved']}, "
-          f"cut off from the rest {result['stairs']['cut_off']}")
+          f"broken {broken}, cut off from the rest {result['stairs']['cut_off']}")
     print(f"rooms     {rooms[True]} of {sum(rooms.values())} reached without a jump")
     print(f"inside    {open_} rooms entered, {len(shut)} shut, {len(gone)} with no floor of their own")
     print(f"junctions {result['junctions']['reached']} of {result['junctions']['total']}")
@@ -206,7 +208,7 @@ def main():
             print("  shut", *r)
         for r in gone:
             print("  no floor", *r)
-    return bool(result["stairs"]["unsolved"] or result["stairs"]["cut_off"] or lost or not len(outside))
+    return bool(result["stairs"]["unsolved"] or result["stairs"]["cut_off"] or broken or lost or not len(outside))
 
 
 if __name__ == "__main__":

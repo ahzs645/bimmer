@@ -13,7 +13,7 @@ PY    := .venv/bin/python
 WORLD ?= out/unbc_1m
 MCWEB_WORLD ?= $(WORLD)
 
-.PHONY: help setup parser-setup parser-check contract rectify-preview \
+.PHONY: campus campus-check campus-facilities campus-world help setup parser-setup parser-check contract rectify-preview \
         fixture fixture-recovery walk inspect confirm selftest rectify-plan p1 p05 all voxels rvt \
         viewer mcweb blockcraft blockcraft-static blockcraft-stop clean
 
@@ -32,6 +32,12 @@ help:
 	@echo "  make contract          grade IFC=... against what the engine reads"
 	@echo "  make rectify-preview   see what --rectify would do to IFC=..., in seconds"
 	@echo "  make rectify-plan      the same wings drawn as an architectural plan, by the parser"
+	@echo ""
+	@echo "Campus from the PGMaps floor plans (no IFC or RVT; see CAMPUS.md):"
+	@echo "  make campus            PGMAPS=$(PGMAPS) -> $(CAMPUS), then walk every stair"
+	@echo "  make campus-facilities the Sport Centre and the Forestry Laboratory, same way"
+	@echo "  make campus-check      walk and audit the build that is already there"
+	@echo "  make campus-world      Minecraft world save (.zip) of the build"
 	@echo ""
 	@echo "Checking a build by walking it (no model, no client, no network):"
 	@echo "  make fixture           build a small IFC test building with an off-grid wing"
@@ -126,6 +132,37 @@ selftest:
 	$(PY) scripts/preview_rectify.py --self-test
 	$(PY) scripts/check_ifc_contract.py --self-test
 	$(PY) scripts/rvt_to_ifc.py --self-test
+	$(PY) scripts/campus/selftest.py
+
+# PGMaps floor plans -> straightened -> snapped to blocks -> every stair walked
+# with real Minecraft physics. CAMPUS.md explains the stages.
+PGMAPS ?= ../PGMaps
+CAMPUS ?= out/campus
+SCALE  ?= 1.0
+campus:
+	$(PY) scripts/campus/source.py "$(PGMAPS)" $(CAMPUS)/plan.pkl
+	$(PY) scripts/campus/build.py $(CAMPUS)/plan.pkl $(CAMPUS) --scale $(SCALE)
+	$(PY) scripts/campus/picture.py $(CAMPUS)
+	$(MAKE) campus-check CAMPUS=$(CAMPUS)
+
+campus-facilities:
+	for code in 14 11; do \
+	  $(PY) scripts/campus/facility.py "$(PGMAPS)" $$code out/campus-$$code/plan.pkl && \
+	  $(PY) scripts/campus/build.py out/campus-$$code/plan.pkl out/campus-$$code --scale $(SCALE) && \
+	  $(PY) scripts/campus/picture.py out/campus-$$code && \
+	  $(MAKE) campus-check CAMPUS=out/campus-$$code || exit 1; \
+	done
+
+campus-check:
+	[ -d walker/node_modules ] || npm ci --prefix walker
+	$(PY) scripts/campus/audit.py $(CAMPUS)
+	node walker/walk_stairs.mjs $(CAMPUS) > $(CAMPUS)/walk.txt || { cat $(CAMPUS)/walk.txt; exit 1; }
+	@tail -1 $(CAMPUS)/walk.txt
+	node walker/walk_stairs.mjs $(CAMPUS) --tour $(CAMPUS)/tours.json > $(CAMPUS)/tours.txt || { cat $(CAMPUS)/tours.txt; exit 1; }
+	@tail -1 $(CAMPUS)/tours.txt
+
+campus-world:
+	renderers/mcweb/run.sh all $(CAMPUS)/blocks.csv $(CAMPUS)/world
 
 # The same wing transforms, drawn by the PARSER's floor viewer instead of by
 # the stick diagram here: real wall poche, door swings, stair arrows. Reads the

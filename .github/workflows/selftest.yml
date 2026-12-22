@@ -74,6 +74,14 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install -r requirements-pipeline.txt
 
+      # The campus self-test walks its stairs with the real movement physics
+      # when the walker is installed, and says "skip" when it is not.
+      - name: Install the stair walker
+        run: npm ci --prefix walker --no-audit --no-fund
+
+      - name: The walker's own self-test
+        run: node walker/selftest.mjs
+
       # Driven through the Makefile target rather than six copied command
       # lines, so a self-test added to `selftest` is picked up here without
       # anyone remembering to edit this file. PY= overrides the .venv
