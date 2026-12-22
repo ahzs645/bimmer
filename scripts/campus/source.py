@@ -1,0 +1,292 @@
+#!/usr/bin/env python3
+"""Stage 1: read the PGMaps indoor map into one neutral plan.
+
+PGMaps publishes UNBC as *drawings*: coloured triangles per floor, a cut at
+610 mm, and a routing graph. The colours are semantic (each material of the
+drawing is one RGB), so they can be read back into the things a building is
+made of: slabs, walls, glazing, doors, treads, rooms. Nothing downstream knows
+the drawing format; a different source only has to produce the same dict.
+
+Axes everywhere: metres, x right, z down the plan, y up from Floor 1's datum.
+
+    source.py <pgmaps checkout> out/campus/plan.pkl
+"""
+from __future__ import annotations
+
+import collections
+import gzip
+import json
+import pickle
+import struct
+import sys
+import zipfile
+from concurrent.futures import ProcessPoolExecutor
+from pathlib import Path
+
+import numpy as np
+import shapely as sh
+
+PAGE = "src/pages/dev-indoor-maps"
+STOREYS = ("B", "1", "2", "3", "4")
+# storeyElevation() - floor1 in mapFloors.ts: what a drawing's own y=0 stands for.
+BASE_MM = {"B": -2200, "1": -1000, "2": 4400, "3": 7400, "4": 10400, "5": 13400}
+
+WALL_CAP, GLASS_CAP, EXTERIOR_DOOR = 0xDEDED9, 0x557E8C, 0x83B9EB
+SILL = 0x9ECBF1
+TREADS = (0xBDD5C9, 0xC8DED2, 0xBCD7D0, 0x90B6AE)
+SEATS = (0xF7AF52, 0xF8B65F, 0xF9BD6A, 0xFBC373, 0xFCC97C, 0xFDCF84, 0xFED58B)
+RAIL = 0x305465
+FLOOR = 0xF7F7F5
+WALK, STAFF = 0xDCEBF2, 0xDFB6BD
+USES = {0xFFCE7C: "teaching", 0xBBA9E6: "lab", 0xA1D9BF: "study", 0xFFDB95: "meeting",
+        0xC9B9ED: "office", 0xEAB9D4: "retail", 0xF7CEA0: "dining", 0xDCD7ED: "suite",
+        0xF1F2F4: "other", 0xBCE7F1: "washroom"}
+PAINT = {FLOOR: "floor", WALK: "walkway", STAFF: "staff", **USES}
+
+
+def decode(raw):
+    """One packed drawing: (triangles[n,3,(x,y,z,rgb)], common, plain, labels)."""
+    version, n, size, common, plain = struct.unpack_from("<5I", raw)
+    if version != 1:
+        raise ValueError("Unknown drawing format")
+    data = np.frombuffer(raw, "<i4", n * 4, 20).reshape(4, n).T
+    order = np.frombuffer(raw, "<i4", size, 20 + n * 16).cumsum()
+    return data[order].reshape(-1, 3, 4), common // 3, plain // 3, raw[20 + 16 * n + 4 * size:]
+
+
+def load_floor(root, storey):
+    """Triangles with absolute heights, exactly the ones PGMaps shows.
+
+    Applies the drawing's own corrections: retired triangles, and plain walls
+    in place of posts and boxed columns (`plainWalls` in roomAreas.ts).
+    """
+    with zipfile.ZipFile(root / "scripts/indoor-maps/visitor.zip") as z:
+        name = next(n for n in z.namelist() if n.startswith(f"assets/{storey}-"))
+        base, common, _, labels = decode(gzip.decompress(z.read(name)))
+    raw = gzip.decompress((root / PAGE / f"floor-details-{storey}.bin").read_bytes())
+    end = 4 + struct.unpack_from("<I", raw)[0]
+    detail, dcommon, _, _ = decode(raw[4:end])
+    meta = json.loads(raw[end:])
+
+    shown = np.ones(len(base), bool)
+    shown[np.array(meta["overhead"], int) // 3] = False
+    dshown = np.ones(len(detail), bool)
+    patch = meta.get("posts")
+    if patch:
+        shown[np.cumsum(patch["omit"])] = False
+        dshown[np.cumsum(patch["hide"])] = False
+        points = np.cumsum(np.array(patch["points"]), axis=1).T
+        added = points[np.cumsum(patch["indices"])].reshape(-1, 3, 4) if patch["indices"] else None
+    # A tread retired from one floor's view because something hides it is still
+    # a tread. Keep those out of `shown` but hand them to the stair reader.
+    base = base.copy()
+    base[:, :, 1] += BASE_MM[storey]
+    parts = [base[shown], detail[dshown]]
+    if patch and added is not None:
+        parts.append(added)
+        for key, rings in patch["rooms"].items():
+            meta["rooms"][key][1] = rings
+    return np.concatenate(parts), base[~shown], meta, json.loads(labels)
+
+
+def slab_under(y, slabs):
+    """The slab a cap, a room top or a floor tint belongs to."""
+    best = [s for s in slabs if -12 <= y - s <= 45 or 570 <= y - s <= 625]
+    return max(best) if best else None
+
+
+def merge(polys, grow=0.004):
+    polys = [p for p in polys if p.area > 1e-6]
+    if not polys:
+        return []
+    joined = sh.union_all(sh.buffer(polys, grow, join_style="mitre", quad_segs=1))
+    return [p for p in sh.get_parts(sh.make_valid(sh.buffer(joined, -grow, join_style="mitre", quad_segs=1)))
+            if p.area > 0.004 and p.geom_type == "Polygon"]
+
+
+def read_storey(args):
+    root, storey = args
+    tri, retired, meta, labels = load_floor(root, storey)
+    level = np.ptp(tri[:, :, 1], axis=1) == 0
+    flat = tri[level]
+    y, rgb = flat[:, 0, 1], flat[:, 0, 3]
+    poly = sh.polygons(flat[:, :, [0, 2]] / 1000.0)
+
+    # Slabs are where the bare plate or the walking tint lies, on 100 mm steps.
+    counts = collections.Counter()
+    for h, c, p in zip(y, rgb, poly):
+        if c in (FLOOR, WALK) and p.area > 0:
+            for lift in (25, 26, 5, 28, 0, 30):
+                if (h - lift) % 100 == 0:
+                    counts[int(h - lift)] += p.area
+                    break
+    slabs = sorted(h for h, a in counts.items() if a > 4)
+
+    grouped = collections.defaultdict(list)
+    for h, c, p in zip(y, rgb, poly):
+        grouped[int(c), int(h)].append(p)
+    out = dict(storey=storey, slabs=[], walls=[], glass=[], doors=[], treads=[], seats=[], rails=[])
+    floor = collections.defaultdict(list)
+    for (c, h), ps in grouped.items():
+        s = slab_under(h, slabs)
+        if c in PAINT and s is not None:
+            floor[s, PAINT[c]] += ps
+        elif c == WALL_CAP and s is not None and h - s > 500:
+            out["walls"] += [(s, p) for p in merge(ps)]
+        elif c == GLASS_CAP and s is not None:
+            out["glass"] += [(s, p) for p in merge(ps)]
+        elif c == EXTERIOR_DOOR and s is not None and h - s > 500:
+            out["doors"] += [(s, p, "exterior") for p in merge(ps)]
+        elif c == SILL and s is not None and h > s:
+            out["doors"] += [(s, p, "door") for p in merge(ps)]
+        elif c in SEATS:
+            out["seats"] += [(h, p) for p in merge(ps)]
+        elif c == RAIL:
+            out["rails"] += [(h, p) for p in merge(ps)]
+    for (s, use), ps in floor.items():
+        out["slabs"] += [(s, use, p) for p in merge(ps, 0.01)]
+    hidden = retired[np.ptp(retired[:, :, 1], axis=1) == 0]
+    for source in (flat, hidden):
+        g = collections.defaultdict(list)
+        keep = np.isin(source[:, 0, 3], TREADS)
+        for t, p in zip(source[keep], sh.polygons(source[keep][:, :, [0, 2]] / 1000.0)):
+            g[int(t[0, 1])].append(p)
+        out["treads"] += [(h, p, source is hidden) for h, ps in g.items() for p in merge(ps)]
+    rooms = {}
+    for key, (h, rings, *_) in meta["rooms"].items():
+        shape = sh.Polygon()
+        for ring in rings:
+            pts = np.array(ring, float).reshape(-1, 2) / 1000
+            if len(pts) > 2:
+                shape = shape.symmetric_difference(sh.make_valid(sh.Polygon(pts)))
+        absolute = h + BASE_MM[storey]
+        s = slab_under(absolute, slabs)
+        rooms[key] = (s if s is not None else absolute, shape)
+    out["rooms"] = rooms
+    out["levels"] = slabs
+    return out
+
+
+def read_graph(root):
+    """The walking network PGMaps gives directions on, in metres."""
+    d = json.loads(gzip.open(root / PAGE / "campus-stats.bin").read())
+    n = {k: np.cumsum(v) if k in ("x", "z") else np.array(v) for k, v in d["nodes"].items()}
+    e = d["edges"]
+    return dict(raw=d, storeys=d["storeys"], nodes=n, edges=e)
+
+
+def read_fifth(root):
+    """Floor 5 of 04, 08 and 10, registered into the campus frame (fifthFloor.ts)."""
+    plans = json.loads(gzip.open(root / PAGE / "fifth-plans.bin").read())
+    align = json.loads((root / PAGE / "fifth-alignment.json").read_text())
+    flights = json.loads(gzip.open(root / PAGE / "fifth-stairs.bin").read())["stairs"]
+    y = BASE_MM["5"]
+    out = dict(storey="5", slabs=[], walls=[], glass=[], doors=[], treads=[], seats=[],
+               rails=[], rooms={}, levels=[y])
+    wells = {f["number"] for f in flights}
+    for b in plans["buildings"]:
+        sheet, code = b["floors"][0], b["code"]
+
+        def at(x, z):
+            key = code if code != "10" else ("10E" if z > 3.2 or (x > 6.7 and z > 0) else "10W")
+            a = align[key]
+            return a[0] * x + a[1] * z + a[2], a[3] * x + a[4] * z + a[5]
+
+        def faces(v, height=None):
+            t = np.array(v, float).reshape(-1, 3, 3)
+            t = t[np.ptp(t[:, :, 1], axis=1) == 0]
+            if height is not None:
+                t = t[t[:, 0, 1] == height]
+            return [sh.Polygon([at(p[0], p[2]) for p in tri]) for tri in t]
+
+        for region in sheet["regions"]:
+            room = sheet["rooms"][region["room"]]
+            shapes = merge(faces(region["positions"]), 0.01)
+            if room["number"] in wells or not shapes:
+                continue
+            out["slabs"] += [(y, "other", p) for p in shapes]
+            out["rooms"][room["number"]] = (y, sh.union_all(shapes))
+        walls = np.array(sheet["walls"], float).reshape(-1, 3, 3)
+        out["walls"] += [(y, p) for p in merge(faces(sheet["walls"], walls[:, :, 1].max()))]
+        for o in sheet.get("openings") or []:
+            a, b2 = np.array(at(*o["span"][:2])), np.array(at(*o["span"][2:]))
+            out["doors"].append((y, sh.LineString([a, b2]).buffer(0.08, cap_style="flat"),
+                                 "door" if o["betweenRooms"] else "exterior"))
+    for f in flights:
+        v = np.array(f["faces"], float).reshape(-1, 3, 4)
+        g = collections.defaultdict(list)
+        for t in v:
+            if np.ptp(t[:, 1]) == 0 and int(t[0, 3]) in TREADS:
+                g[int(round(t[0, 1] * 1000))].append(sh.Polygon(t[:, [0, 2]]))
+        out["treads"] += [(h, p, False) for h, ps in g.items() for p in merge(ps)]
+    return out
+
+
+def read_outdoors(root):
+    """The shell and the ground: open decks, roofs, window panes, LiDAR heights."""
+    tri = decode(gzip.decompress((root / PAGE / "campus-exterior.bin").read_bytes()))[0]
+    y, rgb = tri[:, :, 1], tri[:, 0, 3]
+    level = np.ptp(y, axis=1) == 0
+    decks = level & (y[:, 0] == 4400) & np.isin(rgb, (0xAAC3CE, 0xD5DEDF))
+    out = dict(decks=[(4400, p) for p in merge(list(sh.polygons(tri[decks][:, :, [0, 2]] / 1000.0)), 0.01)])
+    roofs = collections.defaultdict(list)
+    for t, p in zip(tri[level], sh.polygons(tri[level][:, :, [0, 2]] / 1000.0)):
+        if t[0, 1] >= 4400 and p.area > 0.5:
+            roofs[int(t[0, 1])].append(p)
+    out["roofs"] = [(h, p) for h, ps in roofs.items() for p in merge(ps, 0.01)]
+    panes = tri[(rgb == 0x9CCBD2) & ~level].astype(float) / 1000
+    out["panes"] = [(t[:, [0, 2]].mean(0), t[:, 1].min(), t[:, 1].max(),
+                     float(np.ptp(t[:, 0]) + np.ptp(t[:, 2]))) for t in panes]
+
+    # The public alignment: a similarity through six surveyed corners (alignment.ts).
+    ring = np.array(json.loads((root / PAGE / "unbc-187676.geojson").read_text())["geometry"]["coordinates"][0])
+    corners = [(40.095, -195.391, 0), (-30.25, -151.482, 891), (74.331, -108.744, 115),
+               (-47.688, -47.538, 848), (-77.143, 128.572, 608), (79.343, 170.775, 378)]
+    R = 6378137.0
+
+    def mercator(p):
+        p = np.radians(np.asarray(p, float))
+        return R * (p[..., 0] + 1j * np.log(np.tan(np.pi / 4 + p[..., 1] / 2)))
+    local = np.array([x - 1j * z for x, z, _ in corners])
+    world = mercator(ring[[i for *_, i in corners]])
+    A = np.c_[local, np.ones(6)]
+    (a, b), *_ = np.linalg.lstsq(A, world, rcond=None)
+    g = json.loads((root / PAGE / "campus-ground.json").read_text())
+    packed = np.frombuffer((root / PAGE / "campus-ground.bin").read_bytes(), "<u2").reshape(g["rows"], g["columns"])
+    r, c = np.nonzero(packed)
+    lng = g["west"] + (c + 0.5) * g["step"][0]
+    lat = g["north"] - (r + 0.5) * g["step"][1]
+    q = (mercator(np.c_[lng, lat]) - b) / a
+    out["ground"] = np.c_[q.real, -q.imag, g["base"] + packed[r, c] / 100 - g["floor1"]]
+    return out
+
+
+def read(root):
+    root = Path(root)
+    with ProcessPoolExecutor() as pool:
+        fifth = pool.submit(read_fifth, root)
+        outdoors = pool.submit(read_outdoors, root)
+        storeys = list(pool.map(read_storey, [(root, s) for s in STOREYS]))
+        storeys.append(fifth.result())
+        outdoors = outdoors.result()
+    lifts = json.loads((root / PAGE / "floor-placement.json").read_text())["main"]
+    base = {k: BASE_MM[k] / 1000 for k in lifts}
+    stops = collections.defaultdict(list)
+    for s, v in lifts.items():
+        for name, x, y, z, unsure in v["lifts"]:
+            stops[name].append(dict(storey=s, at=(x, z), y=base[s] + y, unsure=bool(unsure)))
+    entrances = json.loads((root / PAGE / "entrances.json").read_text())["candidates"]
+    return dict(storeys={s["storey"]: s for s in storeys}, graph=read_graph(root),
+                lifts=dict(stops), entrances=entrances, **outdoors)
+
+
+if __name__ == "__main__":
+    plan = read(sys.argv[1])
+    out = Path(sys.argv[2])
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_bytes(pickle.dumps(plan))
+    for s in plan["storeys"].values():
+        print(s["storey"], "levels", s["levels"],
+              {k: len(v) for k, v in s.items() if k not in ("storey", "levels")})
+    print({k: len(plan[k]) for k in ("decks", "roofs", "panes", "ground")})
+    print("lifts", {k: len(v) for k, v in plan["lifts"].items()})
