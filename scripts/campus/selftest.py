@@ -208,6 +208,40 @@ def rules_hold():
         return good
 
 
+def plan_amended(tmp):
+    """campus/straight.json: what is missing gets a floor, a screen in a hall is glass, and nothing else changes."""
+    storey = dict(storey="1", levels=[0], glass=[], doors=[], slabs=[(0, "floor", sh.box(0, 0, 10, 10)), (0, "floor", sh.box(14, 0, 24, 10))],
+                  walls=[(0, sh.box(4, 2, 4.1, 6)), (0, sh.box(6, 2, 6.4, 6)), (0, sh.box(15, 2, 15.1, 6))])
+    plan, rules = dict(storeys={"1": storey}), tmp / "straight.json"
+    square = lambda *b: [list(p) for p in sh.box(*b).exterior.coords]            # noqa: E731
+    rules.write_text(json.dumps(dict(floor=[dict(storey="1", area=[[10, 0], [14, 0], [14, 10], [10, 10]])],
+                                     screens=[dict(storeys=["1"], area=square(0, 0, 10, 10))], clear=[dict(area=square(14, 0, 24, 10))])))
+    new = correct.amended(plan, rules)["storeys"]["1"]
+    whole = sh.union_all([p for *_, p in new["slabs"]])
+    good = check(abs(whole.area - 240) < .01 and whole.geom_type == "Polygon", "rules: `floor` joins two floors, and lies under neither")
+    good &= check([round(p.area, 1) for _, p in new["glass"]] == [.4] and len(new["walls"]) == 1, "rules: `screens` turns the thin wall to glass, `clear` takes one away")
+    return good & check(len(storey["walls"]) == 3 and len(storey["slabs"]) == 2, "rules: the plan as read stays as it was")
+
+
+def corner_squared():
+    """campus/straight.json: a slanting hallway gets square corners, and the room beside it grows to its wall."""
+    room, slant = sh.box(6, 0, 16, 20), sh.Polygon([(0, 0), (3, 0), (6, 20), (3, 20)])
+    room = room.union(sh.Polygon([(3.2, 0), (6, 0), (6, 18.5)]))
+    parts = dict(walls=[sh.LineString([(3.1, 0), (6.1, 20)]).buffer(.1), sh.LineString([(0, 0), (3, 20)]).buffer(.1)], glass=[], doors=[sh.box(4.1, 9, 5.1, 10)])
+
+    class Still:                                      # a map that moves nothing
+        pieces = [(sh.box(-50, -50, 50, 50), 0, 0, 0, 0)]
+        exactly = staticmethod(lambda k, pts: np.array(pts, float))
+        shape = staticmethod(lambda p: p)
+    rule = dict(of=[5, 5], wide=2, hall=[[1, 0], [1, 20]], area=[[-.3, -.2], [3.5, -.2], [6.4, 20.2], [2.6, 20.2]])
+    slabs = build.square_off(rule, Still, parts, [(0, "office", room), (0, "floor", slant)], [])
+    office = sh.union_all([p for _, use, p in slabs if use == "office"])
+    good = check(abs(office.bounds[0] - 2) < .4 and office.area > room.area + 10, "rules: `corners` lets the room grow to the straight hallway")
+    x = parts["doors"][0].centroid.x
+    slope = [p for p in parts["walls"] if min(p.bounds[2] - p.bounds[0], p.bounds[3] - p.bounds[1]) > 1.2 and sh.area(p) > .7 * sh.area(sh.box(*p.bounds))]
+    return good & check(abs(x - 2) < .4 and not slope, f"rules: its door goes along, to x {x:.1f}")
+
+
 def detours_seen():
     """A door that leads nowhere is noticed, though everything is still reached the long way."""
     good = True
@@ -288,9 +322,9 @@ def ladder_works():
 
 
 def main():
-    good = check(ladder_works(), "a shaft too tight for stairs gets a ladder") & grounds_hold() & rules_hold() & detours_seen()
+    good = check(ladder_works(), "a shaft too tight for stairs gets a ladder") & grounds_hold() & rules_hold() & corner_squared() & detours_seen()
     with tempfile.TemporaryDirectory() as tmp:
-        good &= edits_survive(Path(tmp))
+        good &= plan_amended(Path(tmp)) & edits_survive(Path(tmp))
     with tempfile.TemporaryDirectory() as tmp:
         out = Path(tmp)
         b = build.Builder(make_plan())

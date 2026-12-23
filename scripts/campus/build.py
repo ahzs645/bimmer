@@ -24,6 +24,7 @@ from scipy import ndimage
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import audit  # noqa: E402
+import garden  # noqa: E402
 import correct  # noqa: E402
 import layout  # noqa: E402
 import snap  # noqa: E402
@@ -200,6 +201,66 @@ def under_rakes(plan):
     return out
 
 
+def square_off(rule, m, parts, slabs, sheets):
+    """A slanting hallway drawn again with square corners. The rooms along it grow to its new wall, and
+    their doors go along. `parts` (walls, glass, doors) is changed; the new slabs come back.
+    `sheets`: hallway floor that lies under everything, and says nothing about where rooms end."""
+    piece = next(k for k in range(len(m.pieces) - 1, -1, -1) if m.pieces[k][0].contains(sh.Point(rule["of"])))
+    line = [np.array(p) for p in m.exactly(piece, rule["hall"])]
+    old = sh.Polygon(rule["area"])
+    old = sh.make_valid(sh.Polygon(m.exactly(piece, rule["area"])) if rule.get("rigid") else m.shape(old))
+    for i in range(1, len(line)):                       # each leg runs along the grid, on from the one before
+        k = int(abs(line[i] - line[i - 1]).argmin())
+        line[i][k] = line[i - 1][k]
+    hall = sh.LineString(line).buffer(rule["wide"] / 2, cap_style="flat", join_style="mitre")
+    rest = [(h, use, g) for h, use, p in slabs for g in sh.get_parts(sh.make_valid(p).difference(old)) if g.geom_type == "Polygon" and g.area > .05]
+    halls = [t for t in rest if t[1] in ("floor", "walkway")]
+    rest = [t for t in rest if t[1] not in ("floor", "walkway")]
+    built = sh.union_all([g for *_, g in rest])
+    around = sh.union_all([hall, old, *(sh.make_valid(p).buffer(.3) for *_, p in slabs if p.distance(old) < 25)])
+    filled = sh.union_all([sh.Polygon(g.exterior) for g in sh.get_parts(around.buffer(.05)) if g.geom_type == "Polygon"])
+    near = sh.union_all([sh.LineString(line), old]).convex_hull
+    free = filled.intersection(near).difference(sh.union_all([hall, built.buffer(.25)])).buffer(-.2).buffer(.2, join_style="mitre")
+    free = sh.union_all([g for g in sh.get_parts(free) if g.distance(old) < .3])
+    level = min((g.distance(old), h) for h, _, g in rest)[1]
+    # Every room that loses its wall takes the ground straight beside it.
+    grown = []
+    for h, use, g in sorted(rest, key=lambda t: -t[2].area):
+        edge = g.boundary.intersection(old.buffer(.12))
+        if edge.length < 1 or hall.intersects(g.buffer(-.3)):
+            continue
+        z0, z1 = edge.bounds[1], edge.bounds[3]
+        grown.append([z1 - z0, h, use, g, sh.box(near.bounds[0], z0, near.bounds[2], z1)])
+    grown.sort(key=lambda t: -t[0])
+    new, left = [], free
+    for _, h, use, g, band in grown:
+        mine = sh.union_all([q for q in sh.get_parts(left.intersection(band)) if q.geom_type == "Polygon" and q.distance(g) < .3])
+        if mine.area > 1:
+            new.append([h, use, mine, g])
+            left = left.difference(mine)
+    for q in sorted(sh.get_parts(left), key=lambda q: -q.area):
+        beside = [(n[2].buffer(.1).intersection(q.boundary).length, i) for i, n in enumerate(new)] if q.geom_type == "Polygon" else []
+        if beside and max(beside)[0] > .3:
+            new[max(beside)[1]][2] = new[max(beside)[1]][2].union(q.buffer(.02))
+    walls = [sh.make_valid(p).difference(old) for p in parts["walls"]]
+    beside = sh.union_all([built, *(sh.make_valid(p) for *_, p in sheets + halls)]).difference(sh.union_all([hall, free.buffer(.3), old if not rule.get("rigid") else sh.Polygon()]))
+    side = hall.boundary.difference(beside.buffer(-.3).buffer(.65))
+    inner = side.intersection(free.buffer(.3))
+    lines = [(inner, .12), (side.difference(free.buffer(.3)), .2)]
+    lines += [(n[2].boundary.difference(sh.union_all([n[3].buffer(.5), hall.buffer(.3)])), .12) for n in new]
+    walls += [q.buffer(t, cap_style="square", join_style="mitre") for q, t in lines]
+    glass = [sh.make_valid(p).difference(old) for p in parts["glass"]]
+    polygons = lambda v: [g for p in v for g in sh.get_parts(p) if g.geom_type == "Polygon" and g.area > .02]      # noqa: E731
+    parts["walls"], parts["glass"] = polygons(walls), polygons(glass)
+    for i, d in enumerate(parts["doors"]):
+        c = d.centroid
+        if old.contains(c):                             # onto the new wall, straight across from where it was
+            across = inner.intersection(sh.LineString([(near.bounds[0] - 1, c.y), (near.bounds[2] + 1, c.y)]))
+            x = min(((abs(q - c.x), q) for q in sh.get_coordinates(across)[:, 0]), default=(0, c.x))[1]
+            parts["doors"][i] = sh.box(x - .1, c.y - .5, x + .1, c.y + .5)
+    return halls + rest + [(level, "floor", hall.difference(built))] + [(h, use, g) for h, use, g, _ in new]
+
+
 def make_layers(plan, whole):
     layers = []
     decks, rakes = open_decks(plan), under_rakes(plan)
@@ -210,15 +271,21 @@ def make_layers(plan, whole):
             if group:
                 parts = {k: [m.shape(p[1], solid=k == "walls") for p in s[k] if p[0] in group]
                          for k in ("walls", "glass", "doors")}
-                layer = snap.Layer((s["storey"], "gallery" if group == [3000] else "main"), group, parts)
-                layer.slabs = [(h, use, m.shape(rakes.get((key, i), p))) for i, (h, use, p) in enumerate(s["slabs"]) if h in group]
-                layer.slabs += [(h, "deck", m.shape(p)) for h, p in decks if h in group]
+                slabs = [(h, use, m.shape(rakes.get((key, i), p))) for i, (h, use, p) in enumerate(s["slabs"]) if h in group]
+                # Hallway floor lies on in one sheet under the pieces, so that none shows between two.
+                sheets = [(h, use, m.bend(p)) for h, use, p in s["slabs"] if h in group and m.pieces and use in ("floor", "walkway")]
                 for gap, side, cut in whole.openings:      # where the plan was let part: a hall, walled on one side
                     for h in group:
                         floor = sh.union_all([sh.make_valid(p) for a, _, p in s["slabs"] if a == h])
                         if floor.intersection(cut.buffer(1.5)).area > 0.8 * cut.buffer(1.5).area:
-                            layer.slabs.insert(0, (h, "walkway", gap))
-                            layer.parts["walls"].append(side.buffer(0.1, cap_style="flat"))
+                            sheets.append((h, "walkway", gap))
+                            parts["walls"].append(side.buffer(0.1, cap_style="flat"))
+                for rule in correct.read_corners(plan) if m.pieces else ():
+                    if rule["storey"] == key and group != [3000]:
+                        slabs = square_off(rule, m, parts, slabs, sheets)
+                layer = snap.Layer((s["storey"], "gallery" if group == [3000] else "main"), group, parts)
+                layer.slabs = sheets + slabs
+                layer.slabs += [(h, "deck", m.shape(p)) for h, p in decks if h in group]
                 layer.door_meta = [(p[0], p[2]) for p in s["doors"] if p[0] in group]
                 layers.append(layer)
     return layers
@@ -226,7 +293,7 @@ def make_layers(plan, whole):
 
 class Builder:
     def __init__(self, plan, scale=1.0, storey=4, before=None):
-        plan = correct.cleared(plan)
+        plan = correct.amended(plan)
         self.plan, self.scale, self.H = plan, scale, storey
         self.report = dict(scale=scale, storey_blocks=storey)
         self.map = correct.straighten(plan, scale, before=before)
@@ -261,15 +328,20 @@ class Builder:
         self.read_ground(); tick("ground survey")
 
     def build(self, out, tick=lambda what: None):
-        self.raise_shell(); self.pitched(); tick("walls and roofs")
+        self.raise_shell(); self.pitched()
+        self.gardens = []
+        for rule in correct.read_gardens(self.plan) if self.map.openings else ():
+            garden.roof(self, rule, cover, moved)
+        tick("walls and roofs")
         self.stairs(); self.terrain(); tick("ground")
         self.doors(); tick("doors")
         self.route_stairs(); tick("stairs")
         self.kerbs(); tick("level changes")
         # Before the lifts exist, so that stairs alone have to reach everything.
-        self.reconcile(); self.kerbs(); tick("reconciled with the walking network")
-        self.lifts(); self.free_doors(); self.reconcile(again=True); self.free_doors(); self.pair_doors(); self.tiers(); self.close_slots(); self.fill_traps(); self.guards(); self.fill_traps(); tick("lifts and rails")
-        self.windows(); self.lamps(); tick("seating, windows and lamps")
+        self.wall_up(); self.reconcile(); self.kerbs(); tick("reconciled with the walking network")
+        self.lifts(); self.free_doors(); self.reconcile(again=True); self.free_doors()
+        self.reconcile(again=True); self.free_doors(); self.pair_doors(); self.tiers(); self.close_slots(); self.fill_traps(); self.guards(); self.fill_traps(deep=True); tick("lifts and rails")
+        self.windows(); garden.plant(self); self.lamps(); tick("seating, windows and lamps")
         self.save(out); tick("saved")
 
     # -- floors, walls and roofs -------------------------------------------
@@ -662,7 +734,7 @@ class Builder:
         out = []
         for a, b, part in self.found[0]:
             treads = [self.map.shape(p) for _, p, _ in part]
-            box = sh.union_all(treads).bounds
+            box = sh.MultiPolygon([g for p in treads for g in sh.get_parts(p) if g.geom_type == "Polygon"]).bounds
             size = np.array([box[2] - box[0], box[3] - box[1]])
             if max(size) > 9:
                 continue                             # a grand stair has room enough
@@ -935,7 +1007,8 @@ class Builder:
                         new = [go(q, along, d) for q in cells]
                         way = [go(cells[0], along, k) for k in range(min(d, 0), max(d, 0) + len(cells))]
                         if all(q in cells or wall(q, y) for q in new) and all(stand(go(q, ahead, side), y) for q in way) \
-                                and all(stand(go(q, ahead, -side), y) for q in new):
+                                and all(stand(go(q, ahead, -side), y) for q in new) \
+                                and all(w.kind(*go(q, along, k), y) in ("wall", "glass", "door", "keep") for q, k in ((new[0], -1), (new[-1], 1))):
                             return new
                 return None
 
@@ -1158,17 +1231,46 @@ class Builder:
                 n += 1
         self.report["slots_closed"] = n
 
-    def fill_traps(self):
+    def wall_up(self):
+        """A door that opens onto the side of a step, by way of a nook one block big, goes
+        if its room has another way out: one would catch in the nook on the way down."""
+        w, n = self.world, 0
+        steps = {q[:2] + (q[2] + k,) for f in self.flights for q, face in f.steps.items() if face for k in (0, -1)}
+        solid = ("wall", "floor", "landing", "keep")
+        for *_, (cells, y) in self.door_cells:
+            for q in cells if len(cells) == 1 and w.door(*cells[0], y) else ():
+                for a, b, _ in st.DIRS:
+                    nook, room = (q[0] + a, q[1] + b), (q[0] - a, q[1] - b)
+                    ahead = (nook[0] + a, nook[1] + b)
+                    if (*ahead, y) not in steps or not w.clear(*nook, y) or w.held(*nook, y) or not w.clear(*room, y) \
+                            or any(w.kind(nook[0] + s * b, nook[1] + s * a, y) not in solid for s in (1, -1)):
+                        continue
+                    was = [(p, y + k, w.block[y + k - w.y0][p], w.use[y + k - w.y0][p]) for p in (q, nook) for k in (0, 1)]
+                    for p, h, *_ in was:
+                        w.drop(*p, h)
+                        w.put(*p, h, WALL_IN, "wall")
+                    label = audit.flood(*w.codes())
+                    if label[room[1], y - w.y0, room[0]] == np.bincount(label[label >= 0]).argmax():
+                        n += 1
+                        self.hung -= {(*q, y, 0), (*q, y, 1)}
+                        break
+                    for p, h, block, use in was:
+                        w.block[h - w.y0][p], w.use[h - w.y0][p] = block, use
+        self.door_cells = [d for d in self.door_cells if all(w.door(*q, d[3][1]) for q in d[3][0])]
+        self.report["walled_up"] = n
+
+    def fill_traps(self, deep=False):
         """Holes beside a flight that a person can step into and not walk out of.
         Filled, block by block, until they are level with where one falls from.
-        Only near stairs: other low places may be ground that the site joins on to."""
+        Near stairs; and `deep`, once the rails stand, every one of two blocks or more.
+        Other low places may be ground that the site joins on to."""
         w = self.world
         n = 0
         steps = np.isin(w.block, [i for i, name in enumerate(w.names) if "_stairs[" in name])
         near = ndimage.binary_dilation(steps, np.ones((9, 5, 5)))
         while True:
             K, F = w.codes()
-            holes = [h for h in audit.traps(K, audit.flood(K, F)) if near[h[1], h[2], h[0]]]
+            holes = [h for h in audit.traps(K, audit.flood(K, F)) if near[h[1], h[2], h[0]] or deep and h[3] > 1]
             done = 0
             for c, i, r, _ in holes:
                 y = i + w.y0
@@ -1324,7 +1426,9 @@ class Builder:
         w, H = self.world, self.H
         if not again:
             self.between = set()           # where one walks from a flight to the next
-        label = audit.flood(*w.codes()).transpose(1, 2, 0)[:w.block.shape[0]]
+        kinds, faces = w.codes()
+        kinds[kinds == audit.LADDER] = audit.AIR              # a lift is no way in: the stairs alone must do
+        label = audit.flood(kinds, faces).transpose(1, 2, 0)[:w.block.shape[0]]
         g = self.places(lambda p: list(p))
         at = [tuple(p) if p else None for p in g["nodes"]]
         votes = collections.Counter(int(label[p[2] - w.y0, p[0], p[1]]) for p in at if p)
@@ -1345,7 +1449,7 @@ class Builder:
                 return None
             return min(here)[1] if here else None
 
-        def join(p, limit, deep, goal=None):
+        def join(p, limit, deep, goal=None, bend=False, pace=1.0):
             r, c, y = p[:3]
             heap, came = [(0.0, r, c, 0, None)], {}
             while heap:
@@ -1362,14 +1466,14 @@ class Builder:
                 for dr, dc, _ in st.DIRS:
                     q = r + dr, c + dc
                     # Straight through a wall, never along inside it.
-                    if thick and prev and (r - prev[0], c - prev[1]) != (dr, dc):
+                    if thick and prev and not bend and (r - prev[0], c - prev[1]) != (dr, dc):
                         continue
                     body = [w.kind(*q, y + k) for k in (0, 1)]
                     foot = w.kind(*q, y - 1)
                     if any(w.held(*q, y + k) for k in (-1,)):
                         continue
                     if piece((*q, y)) >= 0:
-                        step, t = 1.0, 0
+                        step, t = pace, 0
                     elif body == ["wall", "wall"] and foot != "keep" and thick < deep:
                         step, t = 14.0, thick + 1
                     elif body == ["air", "air"] and foot == "air":
@@ -1384,7 +1488,10 @@ class Builder:
             seat = p if why == "shut room" or goal else near(p)
             if seat is None:
                 return
-            way = join(seat, limit, deep, goal)
+            pace = 4.0 if door else 1.0               # the way round is there: it is the short one that is wanted
+            way = join(seat, limit, deep, goal, pace=pace)
+            if way is None and door:                  # round a corner in the wall, then
+                way = join(seat, limit, deep, goal, True, pace)
             if way is None:
                 tally["no way: " + why] += 1
                 return
@@ -1423,7 +1530,7 @@ class Builder:
                 every = [tuple(q) for q in room["cells"] if piece(tuple(q)) >= 0]
                 # Every part of the room worth walking into, the biggest first, from near its middle.
                 for most, n in collections.Counter(piece(q) for q in every).most_common():
-                    if most in joined or n < min(4, len(every)) or n < 0.12 * len(every):
+                    if most in joined or n < min(4, -(-len(every) // 3)) or n < 0.12 * len(every):
                         continue
                     cells = np.array([q for q in every if piece(q) == most])
                     mid = np.abs(cells - cells.mean(0)).sum(1).argmin()
@@ -1433,7 +1540,7 @@ class Builder:
         flat = dict(edges=g["edges"], nodes=[p and (p[1], p[2] - w.y0, p[0]) for p in at])
         for a, b, _ in audit.detours(flat, numbers, links)[0]:
             if a[1] == b[1]:
-                cut((a[2], a[0], a[1] + w.y0), 25 + 2 * (abs(a[0] - b[0]) + abs(a[2] - b[2])), "led round", 2,
+                cut((a[2], a[0], a[1] + w.y0), 45 + 4 * (abs(a[0] - b[0]) + abs(a[2] - b[2])), "led round", 3,
                     (b[2], b[0], b[1] + w.y0), True)
         if again:
             tally.update(self.report["reconciled"])

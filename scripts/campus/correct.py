@@ -93,19 +93,46 @@ def read_rules(path=RULES):
     return d["keep"] + d.get("open", [])
 
 
-def cleared(plan, path=RULES):
-    """The plan without the walls, glass and doors that straight.json leaves out under `clear`."""
+def read_corners(plan, path=RULES):
+    """Slanting hallways that are drawn again with square corners."""
     path = Path(path)
-    areas = json.loads(path.read_text()).get("clear", []) if path.exists() and "table" not in plan else []
-    if not areas:
+    return json.loads(path.read_text()).get("corners", []) if path.exists() and "table" not in plan else []
+
+
+def read_gardens(plan, path=RULES):
+    path = Path(path)
+    return json.loads(path.read_text()).get("gardens", []) if path.exists() and "table" not in plan else []
+
+
+def amended(plan, path=RULES):
+    """The plan with what straight.json changes in it before anything is moved:
+
+    `clear`    walls, glass and doors that are left out
+    `floor`    floor that is missing, at the height of the floor at its first point
+    `screens`  thin walls that stand in an open hall: glass"""
+    path = Path(path)
+    rules = json.loads(path.read_text()) if path.exists() and "table" not in plan else {}
+    if not any(rules.get(k) for k in ("clear", "floor", "screens")):
         return plan
-    gone = sh.union_all([sh.make_valid(sh.Polygon(a["area"])) for a in areas])
+    areas = lambda kind: [(a, sh.make_valid(sh.Polygon(a["area"]))) for a in rules.get(kind, [])]     # noqa: E731
+    gone = sh.union_all([g for _, g in areas("clear")])
     plan = dict(plan, storeys={k: dict(s) for k, s in plan["storeys"].items()})
     for s in plan["storeys"].values():
         for kind in ("walls", "glass"):
             s[kind] = [(h, q) for h, g in s[kind] for q in (sh.get_parts(g.difference(gone)) if g.intersects(gone) else [g])
                        if q.geom_type == "Polygon" and q.area > 0.02]
         s["doors"] = [d for d in s["doors"] if not gone.contains(d[1].centroid)]
+    for a, g in areas("floor"):
+        s, at = plan["storeys"][a["storey"]], sh.Point(a["area"][0])
+        h = min(s["slabs"], key=lambda t: (round(t[2].distance(at), 2), -t[2].area))[0]
+        bare = g.difference(sh.union_all([sh.make_valid(p) for b, _, p in s["slabs"] if b == h]))
+        s["slabs"] = s["slabs"] + [(h, "walkway", q) for q in sh.get_parts(bare) if q.geom_type == "Polygon" and q.area > 0.1]
+    for a, g in areas("screens"):
+        for k in a["storeys"]:
+            s = plan["storeys"][k]
+            thin = [w for w in s["walls"] if g.contains(w[1]) and w[1].buffer(-0.12).is_empty]
+            s["walls"] = [w for w in s["walls"] if not any(w is t for t in thin)]
+            s["glass"] = s["glass"] + thin
     return plan
 
 
@@ -197,6 +224,7 @@ class Map:
         free = np.ones(np.shape(u), bool)
         for k, (area, *_) in enumerate(self.pieces):
             pts = np.asarray(pts, float)
+            sh.prepare(area)
             here = free & sh.contains_xy(area, pts[..., 0], pts[..., 1])
             free &= ~here
             if here.any():
@@ -228,7 +256,8 @@ class Map:
                 return move(geom, t, np.median(to, axis=0) - turned(np.median(p, axis=0), t))
         out, rest = [], geom
         for k, (area, *_) in enumerate(self.pieces):
-            if not rest.intersects(area):
+            sh.prepare(area)
+            if not area.intersects(rest):
                 continue
             whole = geom.area < 3 and area.contains(geom.centroid)      # a door or a tread is not cut in two
             part = sh.transform(rest if whole else rest.intersection(area), lambda p: self.exactly(k, p))
@@ -240,7 +269,8 @@ class Map:
         if not rest.is_empty:
             out.append(self.bend(rest, most))
         out = [g for q in out for g in sh.get_parts(q) if g.geom_type == geom.geom_type or g.geom_type == "Polygon"]
-        return sh.union_all(out, grid_size=1e-6)
+        out = sh.union_all([sh.make_valid(g) for g in out], grid_size=1e-6)
+        return out if out.is_valid else sh.make_valid(out)
 
     def inverse_grid(self, w, h):
         """Source x, z for the centre of every block column (nan outside)."""
@@ -593,24 +623,23 @@ def settle(rules, kept, base, footprint, cells, lines):
 
 
 def part(m, rules, kept, base):
-    """Give the pieces beside each opening their exact place, and the floor between them its shape."""
+    """Give every piece its exact place, and the floor between two that part its shape.
+
+    The lattice is coarse: where two pieces meet they share its cells, and would bend each other."""
+    if m.scale != 1:
+        return
     cx, cz = np.meshgrid(m.x0 + (np.arange(m.X.shape[1] - 1) + .5) * STEP, m.z0 + (np.arange(m.X.shape[0] - 1) + .5) * STEP)
     number = {}
+    for name, (shape, way) in kept.items():
+        core = sh.contains_xy(shape.buffer(-1), cx, cz)
+        if not core.any():
+            continue
+        p, t = np.c_[cx[core], cz[core]], -math.radians(facing(way, base) + base)
+        number[name] = len(m.pieces)
+        to = grain(np.median(Map.forward(m.plain(), p) - turned(p, t), axis=0))
+        m.pieces.append((shape, t, float(to[0]), float(to[1]), None))
     for o in (r for r in rules if "between" in r):
         cut = sh.LineString(o["line"])
-        for name in o["between"]:
-            if name in number:
-                continue
-            shape, way = kept[name]
-            core = sh.contains_xy(shape.difference(cut.buffer(2 * STEP)), cx, cz)
-            p, t = np.c_[cx[core], cz[core]], -math.radians(facing(way, base) + base)
-            c, s = math.cos(t), math.sin(t)
-            turned = np.c_[c * p[:, 0] - s * p[:, 1], s * p[:, 0] + c * p[:, 1]] * m.scale
-            if m.scale != 1:
-                raise SystemExit("straight.json: openings are for one block per metre")
-            number[name] = len(m.pieces)
-            to = grain((Map.forward(m.plain(), p) - turned).mean(0))
-            m.pieces.append((shape.intersection(cut.buffer(4)), t, float(to[0]), float(to[1]), None))
         a, b = (m.exactly(number[n], np.array(o["line"], float)) for n in o["between"])
         gap = sh.make_valid(sh.Polygon(np.r_[a, b[::-1]]))
         m.openings.append((gap, sh.LineString(a), cut))

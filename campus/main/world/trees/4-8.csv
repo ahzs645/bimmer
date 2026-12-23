@@ -1,12 +1,6 @@
 y,z,x,n,block
-1,4,8,3,tree:birch
-1,4,3,4,tree:spruce
-1,7,11,3,tree:spruce
-0,0,35,1,"spruce_leaves[distance=1,persistent=true,waterlogged=false]"
-1,0,35,1,"spruce_leaves[distance=1,persistent=true,waterlogged=false]"
-2,5,2,1,air
-2,8,11,1,air
-3,0,0,3,"birch_leaves[distance=1,persistent=true,waterlogged=false]"
-3,8,11,1,air
-4,0,0,3,"birch_leaves[distance=1,persistent=true,waterlogged=false]"
-5,0,0,3,"birch_leaves[distance=1,persistent=true,waterlogged=false]"
+0,2,6,3,tree:spruce
+0,1,1,4,tree:spruce
+0,5,9,3,tree:birch
+2,6,8,3,air
+3,6,8,3,air
