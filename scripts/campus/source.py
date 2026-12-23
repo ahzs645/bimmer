@@ -149,7 +149,18 @@ def slopes(tri, lowered=()):
     area = np.linalg.norm(n, axis=1) / 2
     up = np.abs(n[:, 1]) / np.maximum(2 * area, 1e-9)
     c = tri[:, 0, 3]
-    pick = np.flatnonzero((up > 0.05) & (up < 0.9995) & (area > 0.01) & ~np.isin(c, HANDRAIL))
+    fair = (area > 0.01) & ~np.isin(c, HANDRAIL)
+    pick = (up > 0.05) & (up < 0.9995) & fair
+    # The top of a rounded roof is flat: it goes with the slopes that rise to it, and rise no further.
+    for _ in range(3):
+        crest = {}
+        for q, h in zip(np.round(p[pick].reshape(-1, 3), 1).tolist(), np.repeat(p[pick][:, :, 1].max(1), 3)):
+            crest[tuple(q)] = max(crest.get(tuple(q), -99), h)
+        for i in np.flatnonzero((up >= 0.9995) & fair & ~pick):
+            near = [crest.get(tuple(q)) for q in np.round(p[i], 1).tolist()]
+            near = [h for h in near if h is not None]
+            pick[i] = len(near) > 1 and max(near) < p[i][:, 1].max() + 0.05
+    pick = np.flatnonzero(pick)
     p, area, c = p[pick].copy(), area[pick], c[pick]
     if not len(p):
         return []
@@ -356,6 +367,26 @@ def lower_roofs(root, roofs, panes):
     return roofs, panes, lowered
 
 
+def windows(tri):
+    """The panes of a shell: their triangles in metres, and [(middle, low, high, width)]."""
+    pick = np.isin(tri[:, 0, 3], (0x9CCBD2, 0x83B4BF)) & (np.ptp(tri[:, :, 1], axis=1) > 0)  # the upper and the lower lights
+    panes = tri[pick].astype(float) / 1000
+    return panes, [(t[:, [0, 2]].mean(0), t[:, 1].min(), t[:, 1].max(), float(np.ptp(t[:, 0]) + np.ptp(t[:, 2]))) for t in panes]
+
+
+def split(tri, panes, step=0.8):
+    """A point every step along each pane, not only one in the middle: [(x, z), low, high, width]."""
+    out = {}
+    for t, (_, lo, hi, wide) in zip(tri, panes):
+        flat = t[:, [0, 2]]
+        a, b = max(((flat[i], flat[j]) for i, j in ((0, 1), (1, 2), (2, 0))), key=lambda e: np.hypot(*(e[0] - e[1])))
+        n = max(int(np.ceil(np.hypot(*(a - b)) / step)), 1)
+        for k in range(n):
+            at = a + (b - a) * (k + 0.5) / n
+            out[tuple(np.round(at, 1).tolist()), round(float(lo), 2), round(float(hi), 2)] = wide
+    return [(np.array(at), lo, hi, wide) for (at, lo, hi), wide in sorted(out.items())]
+
+
 def read_outdoors(root):
     """The shell and the ground: open decks, roofs, window panes, LiDAR heights."""
     tri = decode(gzip.decompress((root / PAGE / "campus-exterior.bin").read_bytes()))[0]
@@ -375,10 +406,9 @@ def read_outdoors(root):
         if t[0, 1] >= 4400 and p.area > 0.5:
             roofs[int(t[0, 1])].append(p)
     out["roofs"] = [(h, p) for h, ps in roofs.items() for p in merge(ps, 0.01)]
-    panes = tri[(rgb == 0x9CCBD2) & ~level].astype(float) / 1000
-    out["panes"] = [(t[:, [0, 2]].mean(0), t[:, 1].min(), t[:, 1].max(),
-                     float(np.ptp(t[:, 0]) + np.ptp(t[:, 2]))) for t in panes]
+    panes, out["panes"] = windows(tri)
     out["roofs"], out["panes"], lowered = lower_roofs(root, out["roofs"], out["panes"])
+    out["panes"] = split(panes, out["panes"])
     out["slopes"] = slopes(tri, lowered)
 
     lng, lat, height = survey(root)

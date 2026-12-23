@@ -19,6 +19,7 @@ import sys
 from pathlib import Path
 
 import numpy as np
+from scipy import ndimage
 from scipy.sparse import coo_matrix
 from scipy.sparse.csgraph import breadth_first_order, connected_components, dijkstra
 
@@ -189,6 +190,19 @@ def detours(places, number, links, slack=14):
     return sorted(out, key=lambda t: (t[0][1], t[0])), sum(map(len, legs.values()))
 
 
+def drafty(K, places):
+    """Rooms the open air gets into with every door shut: there is a hole in the outside somewhere."""
+    lab, _ = ndimage.label(np.isin(K, (AIR, RAIL)))      # half blocks and ladders fill their hole
+    sky = lab == lab[0, -1, 0]
+    out = []
+    for r in places.get("inside", []) + places.get("spaces", []):
+        if r.get("use") != "deck":
+            open_ = [q for q in r["cells"] if sky[q[0], q[1] + 1, q[2]] and K[q[0], q[1] - 1, q[2]] != AIR]
+            if open_:
+                out.append((r["number"], r["storey"], open_[len(open_) // 2], len(open_), len(r["cells"])))
+    return out
+
+
 def main():
     out = Path(sys.argv[1])
     K, F, grass = load(out / "blocks.csv")
@@ -258,6 +272,7 @@ def main():
     result["traps"] = [p[:3] for p in traps(K, label, least=2) if lifts or not shafts[p[:3]]]
     around, legs = detours(places, number, links)
     result["detours"] = dict(total=legs, around=around)
+    result["drafts"] = drafty(K, places)
     # The paths outside: every cell of each on the same piece as the buildings.
     paths = places.get("paths", [])
     torn = [(p["id"], p["name"], int(sum(label[tuple(c)] != main_piece for c in p["cells"])), len(p["cells"])) for p in paths
@@ -292,6 +307,7 @@ def main():
     print(f"doors     {sum(doors)} of {len(doors)}, {len(blind)} open onto a wall or a drop")
     print(f"traps     {len(result['traps'])} holes one can fall into and not climb out of")
     print(f"detours   {len(around)} of {legs} legs of the source's walking network lead round the building instead")
+    print(f"outside   {len(result['drafts'])} rooms the open air gets into with the doors shut")
     if paths:
         print(f"paths     {len(paths) - len(torn)} of {len(paths)} joined to the buildings without a jump")
     if "-v" in sys.argv:
@@ -312,7 +328,10 @@ def main():
             print("  no floor", *r)
         for a, b, _ in around:
             print("  detour", a, b)
-    return bool(result["stairs"]["unsolved"] or result["stairs"]["cut_off"] or apart or broken or lost or torn or blind or result["traps"] or not len(outside))
+        for r in result["drafts"]:
+            print("  open to the air", *r)
+    return bool(result["stairs"]["unsolved"] or result["stairs"]["cut_off"] or apart or broken or lost or torn or blind or result["traps"]
+                or result["drafts"] or not len(outside))
 
 
 if __name__ == "__main__":

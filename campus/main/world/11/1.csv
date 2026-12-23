@@ -607,7 +607,8 @@ y,z,x,n,block
 3,27,25,1,white_concrete
 3,27,33,1,white_concrete
 3,27,43,1,light_gray_concrete
-3,28,9,35,light_gray_concrete
+3,28,9,1,light_gray_concrete
+3,28,10,34,glass
 4,3,16,16,light_gray_concrete
 4,3,32,1,"oak_door[facing=north,half=upper,hinge=left,open=false,powered=false]"
 4,3,33,11,light_gray_concrete
@@ -791,7 +792,8 @@ y,z,x,n,block
 4,27,25,1,white_concrete
 4,27,33,1,white_concrete
 4,27,43,1,light_gray_concrete
-4,28,9,35,light_gray_concrete
+4,28,9,1,light_gray_concrete
+4,28,10,34,glass
 5,3,16,28,light_gray_concrete
 5,4,15,1,light_gray_concrete
 5,4,20,1,white_concrete
@@ -938,4 +940,5 @@ y,z,x,n,block
 5,27,25,1,white_concrete
 5,27,33,1,white_concrete
 5,27,43,1,light_gray_concrete
-5,28,9,35,light_gray_concrete
+5,28,9,1,light_gray_concrete
+5,28,10,34,glass

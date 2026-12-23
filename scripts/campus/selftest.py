@@ -293,6 +293,22 @@ def bricked_up(out):
     return code != 0 and [x, y, z] in found["doors"]["blind"]
 
 
+def hole_seen(out):
+    """An audit of the same world with one block out of an outside wall must fail, and name the room."""
+    was = (out / "blocks.csv").read_text()
+    world = pieces.read_blocks(out / "blocks.csv")
+    room = json.loads((out / "places.json").read_text())["inside"][0]
+    x, y, z = room["cells"][0]
+    x = min(q[0] for q in world if q[1:] == (y + 1, z))      # the outermost wall in this row
+    while (x, y + 1, z) in world:
+        del world[x, y + 1, z]
+        x += 1
+    pieces.write_blocks(out / "blocks.csv", world)
+    code, found = audit(out)
+    (out / "blocks.csv").write_text(was)
+    return code != 0 and len(found["drafts"]) > 0
+
+
 def check(ok, what):
     print(("ok    " if ok else "FAIL  ") + what)
     return ok
@@ -339,6 +355,7 @@ def main():
         good &= check(b.report["reconciled"].get("opened: shut room", 0)
                       + b.report["reconciled"].get("opened: walking network", 0) >= 1, "a room drawn without a door got one")
         good &= check(bricked_up(out), "a door with a wall behind it is noticed")
+        good &= check(hole_seen(out), "a hole in the outside is noticed")
         walker = HERE.parents[1] / "walker"
         if (walker / "node_modules").is_dir():
             for extra in ([], ["--tour", out / "tours.json"]):

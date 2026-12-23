@@ -2755,7 +2755,7 @@ y,z,x,n,block
 5,94,0,3,dirt
 5,94,37,1,light_gray_concrete
 5,94,97,1,light_gray_concrete
-5,95,0,4,dirt
+5,95,1,3,dirt
 5,95,37,1,light_gray_concrete
 5,95,97,1,light_gray_concrete
 5,96,1,3,dirt
@@ -2764,7 +2764,7 @@ y,z,x,n,block
 5,97,1,3,dirt
 5,97,37,1,light_gray_concrete
 5,97,97,1,light_gray_concrete
-5,98,0,4,dirt
+5,98,1,3,dirt
 5,98,37,1,light_gray_concrete
 5,98,97,1,light_gray_concrete
 5,99,0,3,dirt

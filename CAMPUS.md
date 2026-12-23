@@ -129,20 +129,28 @@ build them for people to use:
   game does not bend corners.
 * **A rail on every open side** ([below](#rails-guards-and-pits)).
 
+The big stairs outdoors are not routed but laid as they are drawn (`grand_stairs()`
+in `build.py`): the fan of the Agora, the straight one beside it, the one up to 05 and
+the double one by 04. Each drawn tread becomes whole and half blocks at its own height
+over its full width, so they keep their shape. Where the drawing is steeper
+than a person can walk, a lane up the middle is made that is not. The
+walls beside them are cut down to step height, with a rail on top.
+
 A stairwell needs four blocks across for that, and the walls around it are moved
 to give it (`flanks` in `snap.py`). The first option that works is kept:
 
 | Option | What it may do | Main | 14 | 11 |
 |---|---|---|---|---|
-| `wide` | two blocks wide, inside the well, near the drawn heights | 57 | 4 | 1 |
-| `wide, moved` | heights free, up to a block of floor beside the well | 7 | 5 | |
-| `wide, cut in` | also cut partitions beside the well | 16 | | |
+| `as drawn` | outdoors: every tread at its own height, over its full width | 4 | | |
+| `wide` | two blocks wide, inside the well, near the drawn heights | 48 | 4 | 1 |
+| `wide, moved` | heights free, up to a block of floor beside the well | 10 | 5 | |
+| `wide, cut in` | also cut partitions beside the well | 19 | | |
 | `faithful`, `adapted` | one block wide, inside the well | 2 | | |
-| `opened`, `widened`, `carved` | one block wide, cutting or using floor beside the well | 1 | | |
+| `opened`, `widened`, `carved` | one block wide, cutting or using floor beside the well | | | |
 | `ladder` | a ladder shaft | | | |
 The one-block options are what is left for wells that hold no more. There,
-turning on a step costs as much as four more steps. Three flights are
-still one block wide: the spiral on top of 07-S204, and two short ones by the 07 atrium.
+turning on a step costs as much as four more steps. Two flights are
+still one block wide: the spiral on top of 07-S204, and a short one by the 07 atrium.
 
 Stairs whose drawing stops at the cutting plane are continued up their own well.
 One, 07-S204, passes its last floor and climbs on to the top of a tower.
@@ -169,18 +177,43 @@ flights. The rail stands on the last block of floor if two clear blocks are left
 to walk on, else on a block of its own over the drop. Outside corners get a post,
 because two rails that touch only at their tips let a player through. A rail that
 would block a door or part one place from another is taken away again.
-The campus has 2,910 blocks of rail, 335 of them corner posts. In 47 places, most of
-them in tight stairwells, a rail would have stood in the way and was left out.
+A landing one block up from the floor gets one too: step off it, and the only way
+back is a jump.
+The campus has 2,757 blocks of rail, 313 of them corner posts. In 11 places no rail
+fits: ten are a drop of two blocks onto the steps of the stair itself, where a rail would be
+in its headroom, and one is a drop of a single block. Minecraft takes no health for a fall of three.
 
 Slots between a landing and a wall are floored over, and holes beside a flight
 that one could step into and not leave are filled.
+
+### A closed outside
+
+A plan has no gaps in its outside walls, but blocks made from it do: where a wall was
+moved to its line and the one it met was not, where a roof stops a block short, where a wall
+is drawn as high as its own storey and the room beside it is two storeys tall. `drafts()`
+in `build.py` lets the open air in from above and follows it with every door shut. Whatever
+room it gets into has a hole somewhere, and `seal()` closes it:
+
+* A wall goes on up to the roof, in its own colour.
+* A gap in a corner becomes wall. Where someone would look out, it is glass.
+* A stair whose headroom sticks out of the building gets a glass bay round it, with a door
+  if the stair comes out there.
+* Nothing is put in front of a door.
+
+The open middle of a theatre is not outside: it has a roof over it.
+
+`audit.py` does the same with its own code on the finished world and fails if a room
+is open to the air. In the version before this, it was 184 rooms.
+
+Windows are read from the panes of the shell, in both shades of glass it uses, and stand at
+their real height, on the courtyard side as well.
 
 ### Glass roofs
 
 The pitched roofs and skylights of the shell, the triangles over the Agora, the
 atria and the gyms, are drawn from its mesh (`slopes` in `source.py`,
 `pitched()` in `build.py`): light blue glass where the shell has glass, stone
-and slabs elsewhere, closed at the ends. A flat lid under glass is removed, so
+and slabs elsewhere, closed at the ends. The flat ridge of a rounded roof belongs to it. A flat lid under glass is removed, so
 the light comes in.
 
 ### Closing the gap to the source
@@ -345,22 +378,24 @@ the middle. It may not jump.
 | | Whole site |
 |---|---|
 | Stairs walked up and down | 93 of 93 |
-| The same, both lanes, steering badly | 2160 of 2160 walks, on the 90 wide ones |
+| The same, both lanes, steering badly | 2184 of 2184 walks, on the 91 wide ones |
+| Rooms the open air gets into with every door shut | none |
 | Holes to fall into and not get out of | none |
 | Lift ladders climbed | 29 of 29 |
-| Routes from the lawn, both ways | 460 of 460 |
+| Routes from the lawn, both ways | 461 of 461 |
 | Paths joined to each other and walkable | 57 of 57 |
 | Room stops of the source reached | 1020 of 1020 |
-| Rooms entered, those without a number included | 1534 of 1544 |
+| Rooms entered, those without a number included | 1538 of 1544 |
 | Doorways with a wall, earth or a drop on one side | none |
 | Junctions of the walking network | 4798 of 4801 |
-| Steps of that network that go as straight here as in the source | 3629 of 3629 |
+| Steps of that network that go as straight here as in the source | 3631 of 3631 |
 
 Every stair PGMaps names (87 stops in the three buildings) has a built flight.
 Another `SCALE` is built and walked by the same command, and stops if it fails.
 
 `selftest.py` runs it all on a made-up building with a wing at 30 degrees. It
-also takes a step out of each stair and checks that the audit notices, and it
+also takes a step out of each stair and a block out of an outside wall and checks that
+the audit notices, and it
 builds in that world, moves a wall in its source, renumbers a room, and checks
 where everything went.
 
@@ -459,10 +494,12 @@ follow their rooms even then.
   the round theatre of 06 and the Agora arc.
 * **Stairs are shorter than life**, since they climb at 45 degrees. The rest of
   the well becomes landing.
-* Ten of the 1,544 rooms keep no floor of their own: too small, or all stairwell or lift
-  shaft. Every other room can be entered on foot.
-* The winter garden between 07 and 05 stands where the plan has nothing, and the rooms at the
-  corners of the west service corridor of 07 are larger than on the plan.
+* Six of the 1,544 rooms keep no floor of their own. All are slivers of the drawing,
+  under one square metre. Small rooms that had lost theirs to a stair or a wall get a cell or
+  two and a door back (`cupboards()`).
+* The winter garden between 07 and 05 stands where the plan has nothing. That is the price
+  of turning 05 square. Rooms keep their size: of all above 6 m², only two stairwells
+  are over 30 % larger than drawn.
 * The physics are prismarine's copy of the game's, not the game itself. Nobody
   has yet walked this world in Minecraft itself. In the browser game of the web
   page, all 93 stairs were climbed and come down again in first person, with the
@@ -470,9 +507,9 @@ follow their rooms even then.
   picked at random were opened by hand and walked through, four of them at the
   second try. In the game,
   placing or breaking a block beside a stair can bend it into a corner.
-* In 47 places an edge has no rail: where one would block a stair or a door, and on
-  corners of roofs.
-* The two detached buildings have no windows: the source draws none. They stand
+* In 11 places an edge has no rail (see [above](#rails-guards-and-pits)). One careless walk of 2,184
+  went over such an edge, and came down on the stair below it.
+* The sports hall has no windows: the source draws none. Both detached buildings stand
   about 15 degrees off their true angle, so that their walls are straight.
 * Outdoor distances are stretched like the rest of the plan, and near a building
   the ground is not at its true height (see above).

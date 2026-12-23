@@ -216,3 +216,19 @@ were seen only in search results, not read.
 - **Snapping.** Moving vertices to a grid while keeping topology is NP-hard ([Löffler et al.](https://arxiv.org/pdf/1608.08844)). Moving whole wall lines is not: it is the constraint-graph compaction of VLSI and orthogonal graph drawing ([Jünger et al.](https://arxiv.org/pdf/1706.06514)), and the linear programme gives whole numbers by itself. `snap.py` does this for all storeys at once.
 - **Stairs.** We found no published rule for stairs a player can climb without jumping, and no walkability score in the GDMC settlement contest. The rules in CAMPUS.md were measured with [prismarine-physics](https://github.com/PrismarineJS/prismarine-physics), which runs offline.
 - **Do not test with mineflayer-pathfinder's defaults.** It digs, jumps and does parkour, so it hides exactly the faults we look for.
+
+## Addendum: other campuses built in Minecraft (researched 2026-12)
+
+What their own pages say, read for outdoor stairs, railings, roof edges and gaps.
+None of them says how it does those four, and none reports a check that every
+stair and room can be reached.
+
+| Build | How it got its shape | Worth copying |
+|---|---|---|
+| [Purdue](https://www.cs.purdue.edu/news/articles/2021/purdue_minecraft.html) | by hand, 3 million blocks, from a virtual tour and topographic maps | heights from a survey: we use LiDAR |
+| [UC Berkeley library](https://www.lib.berkeley.edu/about/news/fiat-blocks) | by hand, one block per cubic metre, ground from SRTM | iron bars where the building has a metal lattice: our rails |
+| [Cornell](https://cals.cornell.edu/news/block-party-videogame-version-campus-brings-hill-life) | by hand, from topographic maps, Street View and a map of the trees | trees where they really stand: ours come from LiDAR |
+| [Arnis](https://github.com/louis-e/arnis) | generated from OpenStreetMap, façades from photos, interiors made up | its roofs by shape. It mentions railings only on piers, and stairs not at all |
+
+So the outside stairs and the check for holes in CAMPUS.md are our own. The page of tips of
+BuildTheEarth and the article on MIT could not be read this time.

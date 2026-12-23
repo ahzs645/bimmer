@@ -20,7 +20,7 @@ import numpy as np
 import shapely as sh
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from source import PAGE, decode, merge, read_graph, slopes, survey  # noqa: E402
+from source import PAGE, decode, merge, read_graph, slopes, split, survey, windows  # noqa: E402
 
 SHELLS = {"14": "sport", "11": "lab"}
 USES = {"gym": "meeting", "field": "study", "walkway": "walkway", "change": "washroom", "washroom": "washroom",
@@ -113,7 +113,8 @@ def read(root, code):
     ring = sh.union_all([p for h, _, p in storeys[max(storeys)]["slabs"]]).buffer(0.6)
     roofs = [(top + 3000, sh.Polygon(p.exterior)) for p in sh.get_parts(ring)]
     shell = decode(gzip.decompress((root / PAGE / f"{SHELLS[code]}-exterior.bin").read_bytes()))[0]
-    return dict(storeys=storeys, graph=g, roofs=roofs, slopes=slopes(shell), lifts={f"Lift {code}": lifts} if lifts else {}, entrances=[],
+    return dict(storeys=storeys, graph=g, roofs=roofs, slopes=slopes(shell),
+                panes=split(*windows(shell)), lifts={f"Lift {code}": lifts} if lifts else {}, entrances=[],
                 bases=bases, table={mm: i for i, mm in enumerate(sorted(bases.values()))},
                 ground=np.c_[xy[near], h[near] - ground])
 

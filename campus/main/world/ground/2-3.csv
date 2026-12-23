@@ -3362,10 +3362,10 @@ y,z,x,n,block
 8,114,108,1,light_gray_concrete
 8,115,0,11,dirt
 8,115,11,2,grass_block[snowy=false]
-8,115,108,1,light_gray_concrete
+8,115,108,1,glass
 8,116,0,11,dirt
 8,116,11,1,grass_block[snowy=false]
-8,116,108,1,light_gray_concrete
+8,116,108,1,glass
 8,117,0,11,dirt
 8,117,11,1,grass_block[snowy=false]
 8,118,0,10,dirt
@@ -3738,7 +3738,7 @@ y,z,x,n,block
 9,114,108,1,light_gray_concrete
 9,115,0,7,polished_deepslate
 9,115,7,4,grass_block[snowy=false]
-9,115,108,1,light_gray_concrete
+9,115,108,1,glass
 9,116,0,7,polished_deepslate
 9,116,7,4,grass_block[snowy=false]
 9,116,108,1,glass
@@ -4104,7 +4104,7 @@ y,z,x,n,block
 10,113,108,4,light_gray_concrete
 10,114,0,2,polished_deepslate_slab[type=bottom]
 10,114,108,1,light_gray_concrete
-10,115,108,1,light_gray_concrete
+10,115,108,1,glass
 10,116,108,1,glass
 10,125,108,1,light_gray_concrete
 11,0,12,7,dirt
@@ -4257,8 +4257,8 @@ y,z,x,n,block
 11,87,1,1,andesite_slab[type=bottom]
 11,113,108,4,light_gray_concrete
 11,114,108,1,light_gray_concrete
-11,115,108,1,light_gray_concrete
-11,116,108,1,light_gray_concrete
+11,115,108,1,glass
+11,116,108,1,glass
 11,125,108,1,light_gray_concrete
 12,0,4,8,dirt
 12,0,12,7,grass_block[snowy=false]

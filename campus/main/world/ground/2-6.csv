@@ -970,13 +970,13 @@ y,z,x,n,block
 3,74,108,6,polished_deepslate
 3,74,114,7,grass_block[snowy=false]
 3,74,121,6,polished_deepslate
-3,74,127,1,grass_block[snowy=false]
+3,74,127,1,andesite
 3,75,101,4,dirt
 3,75,105,3,grass_block[snowy=false]
 3,75,108,6,polished_deepslate
 3,75,114,6,grass_block[snowy=false]
 3,75,120,7,polished_deepslate
-3,75,127,1,grass_block[snowy=false]
+3,75,127,1,andesite
 3,76,101,4,dirt
 3,76,105,4,grass_block[snowy=false]
 3,76,109,5,polished_deepslate

@@ -144,7 +144,8 @@ y,z,x,n,block
 3,16,55,1,light_gray_concrete
 3,16,56,9,smooth_stone
 3,16,65,1,light_gray_concrete
-3,16,66,6,smooth_stone
+3,16,66,5,smooth_stone
+3,16,71,1,light_gray_concrete
 3,17,49,1,light_gray_concrete
 3,17,50,1,smooth_stone
 3,17,51,1,light_gray_concrete
@@ -152,7 +153,8 @@ y,z,x,n,block
 3,17,55,1,light_gray_concrete
 3,17,56,9,smooth_stone
 3,17,65,1,light_gray_concrete
-3,17,66,6,smooth_stone
+3,17,66,5,smooth_stone
+3,17,71,1,light_gray_concrete
 3,18,18,32,light_gray_concrete
 3,18,50,1,smooth_stone
 3,18,51,24,light_gray_concrete
@@ -597,6 +599,7 @@ y,z,x,n,block
 4,16,59,2,stone_bricks
 4,16,61,1,"stone_brick_stairs[facing=west,half=bottom,shape=straight,waterlogged=false]"
 4,16,65,1,white_concrete
+4,16,71,1,light_gray_concrete
 4,16,72,4,dirt
 4,17,49,1,light_gray_concrete
 4,17,51,1,white_concrete
@@ -604,6 +607,7 @@ y,z,x,n,block
 4,17,59,2,stone_bricks
 4,17,61,1,"stone_brick_stairs[facing=west,half=bottom,shape=straight,waterlogged=false]"
 4,17,65,1,white_concrete
+4,17,71,1,light_gray_concrete
 4,17,72,5,dirt
 4,18,18,32,light_gray_concrete
 4,18,51,20,white_concrete
@@ -787,7 +791,7 @@ y,z,x,n,block
 4,28,77,3,dirt
 4,29,15,3,dirt
 4,29,18,1,light_gray_concrete
-4,29,21,1,white_concrete
+4,29,21,1,"oak_door[facing=east,half=lower,hinge=left,open=false,powered=false]"
 4,29,25,1,white_concrete
 4,29,28,1,"oak_door[facing=east,half=lower,hinge=left,open=false,powered=false]"
 4,29,42,1,white_concrete
@@ -812,7 +816,7 @@ y,z,x,n,block
 4,30,77,3,dirt
 4,31,15,3,dirt
 4,31,18,1,light_gray_concrete
-4,31,22,1,"oak_door[facing=east,half=lower,hinge=left,open=false,powered=false]"
+4,31,22,1,white_concrete
 4,31,25,1,white_concrete
 4,31,28,1,white_concrete
 4,31,31,1,white_concrete
@@ -826,7 +830,7 @@ y,z,x,n,block
 4,31,77,3,stone_bricks
 4,32,18,1,light_gray_concrete
 4,32,22,1,white_concrete
-4,32,23,2,"stone_brick_stairs[facing=south,half=bottom,shape=straight,waterlogged=false]"
+4,32,24,1,"stone_brick_stairs[facing=east,half=bottom,shape=straight,waterlogged=false]"
 4,32,25,1,white_concrete
 4,32,28,1,white_concrete
 4,32,31,1,"oak_door[facing=east,half=lower,hinge=left,open=false,powered=false]"
@@ -841,6 +845,7 @@ y,z,x,n,block
 4,32,79,1,grass_block[snowy=false]
 4,33,18,1,light_gray_concrete
 4,33,22,1,white_concrete
+4,33,24,1,"stone_brick_stairs[facing=east,half=bottom,shape=straight,waterlogged=false]"
 4,33,25,1,white_concrete
 4,33,28,1,white_concrete
 4,33,31,1,white_concrete
@@ -855,7 +860,8 @@ y,z,x,n,block
 4,33,77,2,stone_bricks
 4,33,79,1,grass_block[snowy=false]
 4,34,18,1,light_gray_concrete
-4,34,22,1,"oak_door[facing=east,half=lower,hinge=left,open=false,powered=false]"
+4,34,22,1,white_concrete
+4,34,24,1,"stone_brick_stairs[facing=east,half=bottom,shape=straight,waterlogged=false]"
 4,34,25,52,light_gray_concrete
 4,34,77,1,stone_bricks
 4,35,18,1,light_gray_concrete
@@ -943,6 +949,7 @@ y,z,x,n,block
 5,16,55,1,white_concrete
 5,16,58,1,"stone_brick_stairs[facing=west,half=bottom,shape=straight,waterlogged=false]"
 5,16,65,1,white_concrete
+5,16,71,1,light_gray_concrete
 5,16,72,4,dirt
 5,17,16,1,dirt
 5,17,49,1,light_gray_concrete
@@ -950,6 +957,7 @@ y,z,x,n,block
 5,17,55,1,white_concrete
 5,17,58,1,"stone_brick_stairs[facing=west,half=bottom,shape=straight,waterlogged=false]"
 5,17,65,1,white_concrete
+5,17,71,1,light_gray_concrete
 5,17,72,5,dirt
 5,18,16,1,dirt
 5,18,18,32,light_gray_concrete
@@ -1143,7 +1151,7 @@ y,z,x,n,block
 5,28,79,1,grass_block[snowy=false]
 5,29,15,3,dirt
 5,29,18,1,light_gray_concrete
-5,29,21,1,white_concrete
+5,29,21,1,"oak_door[facing=east,half=upper,hinge=left,open=false,powered=false]"
 5,29,25,1,white_concrete
 5,29,28,1,"oak_door[facing=east,half=upper,hinge=left,open=false,powered=false]"
 5,29,42,1,white_concrete
@@ -1170,7 +1178,7 @@ y,z,x,n,block
 5,30,79,1,grass_block[snowy=false]
 5,31,15,3,dirt
 5,31,18,1,light_gray_concrete
-5,31,22,1,"oak_door[facing=east,half=upper,hinge=left,open=false,powered=false]"
+5,31,22,1,white_concrete
 5,31,25,1,white_concrete
 5,31,28,1,white_concrete
 5,31,31,1,white_concrete
@@ -1184,7 +1192,7 @@ y,z,x,n,block
 5,31,77,2,stone_brick_slab[type=bottom]
 5,32,18,1,light_gray_concrete
 5,32,22,1,white_concrete
-5,32,25,1,white_concrete
+5,32,25,1,"stone_brick_stairs[facing=east,half=bottom,shape=straight,waterlogged=false]"
 5,32,28,1,white_concrete
 5,32,31,1,"oak_door[facing=east,half=upper,hinge=left,open=false,powered=false]"
 5,32,34,1,"oak_door[facing=east,half=upper,hinge=left,open=false,powered=false]"
@@ -1196,8 +1204,7 @@ y,z,x,n,block
 5,32,76,1,light_gray_concrete
 5,33,18,1,light_gray_concrete
 5,33,22,1,white_concrete
-5,33,23,2,"stone_brick_stairs[facing=south,half=bottom,shape=straight,waterlogged=false]"
-5,33,25,1,white_concrete
+5,33,25,1,"stone_brick_stairs[facing=east,half=bottom,shape=straight,waterlogged=false]"
 5,33,28,1,white_concrete
 5,33,31,1,white_concrete
 5,33,34,1,white_concrete
@@ -1209,7 +1216,7 @@ y,z,x,n,block
 5,33,68,1,white_concrete
 5,33,76,1,light_gray_concrete
 5,34,18,1,light_gray_concrete
-5,34,22,1,"oak_door[facing=east,half=upper,hinge=left,open=false,powered=false]"
+5,34,22,1,white_concrete
 5,34,25,52,light_gray_concrete
 5,35,18,1,light_gray_concrete
 5,35,22,2,white_concrete
@@ -1301,6 +1308,7 @@ y,z,x,n,block
 6,16,64,1,"lantern[hanging=true,waterlogged=false]"
 6,16,65,1,white_concrete
 6,16,69,1,"lantern[hanging=true,waterlogged=false]"
+6,16,71,1,light_gray_concrete
 6,16,72,4,grass_block[snowy=false]
 6,17,16,1,dirt
 6,17,49,1,light_gray_concrete
@@ -1308,6 +1316,7 @@ y,z,x,n,block
 6,17,55,1,white_concrete
 6,17,57,1,"stone_brick_stairs[facing=west,half=bottom,shape=straight,waterlogged=false]"
 6,17,65,1,white_concrete
+6,17,71,1,light_gray_concrete
 6,17,72,5,grass_block[snowy=false]
 6,18,16,1,dirt
 6,18,18,32,light_gray_concrete
@@ -1503,6 +1512,7 @@ y,z,x,n,block
 6,31,18,1,light_gray_concrete
 6,31,19,1,"lantern[hanging=true,waterlogged=false]"
 6,31,22,1,white_concrete
+6,31,24,1,"lantern[hanging=true,waterlogged=false]"
 6,31,25,1,white_concrete
 6,31,28,1,white_concrete
 6,31,29,1,"lantern[hanging=true,waterlogged=false]"
@@ -1521,7 +1531,7 @@ y,z,x,n,block
 6,31,76,1,light_gray_concrete
 6,32,18,1,light_gray_concrete
 6,32,22,1,white_concrete
-6,32,25,1,white_concrete
+6,32,26,1,"stone_brick_stairs[facing=east,half=bottom,shape=straight,waterlogged=false]"
 6,32,28,1,white_concrete
 6,32,31,1,white_concrete
 6,32,34,1,white_concrete
@@ -1533,7 +1543,7 @@ y,z,x,n,block
 6,32,76,1,light_gray_concrete
 6,33,18,1,light_gray_concrete
 6,33,22,1,white_concrete
-6,33,25,1,white_concrete
+6,33,26,1,"stone_brick_stairs[facing=east,half=bottom,shape=straight,waterlogged=false]"
 6,33,28,1,white_concrete
 6,33,31,1,white_concrete
 6,33,34,1,white_concrete
@@ -1546,7 +1556,6 @@ y,z,x,n,block
 6,33,76,1,light_gray_concrete
 6,34,18,1,light_gray_concrete
 6,34,22,1,white_concrete
-6,34,23,2,"stone_brick_stairs[facing=south,half=bottom,shape=straight,waterlogged=false]"
 6,34,25,52,light_gray_concrete
 6,35,18,1,light_gray_concrete
 6,35,22,2,white_concrete
@@ -1603,7 +1612,7 @@ y,z,x,n,block
 6,49,15,1,light_gray_concrete
 6,50,2,3,dirt
 6,50,15,1,light_gray_concrete
-6,51,3,2,dirt
+6,51,3,4,dirt
 6,51,11,3,dirt
 6,52,4,4,dirt
 6,52,10,4,dirt

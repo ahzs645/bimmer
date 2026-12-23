@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import argparse
 import collections
+import heapq
 import csv
 import json
 import pickle
@@ -329,18 +330,21 @@ class Builder:
 
     def build(self, out, tick=lambda what: None):
         self.raise_shell(); self.pitched()
+        self.posts, self.under_stairs = set(), {}
+        self.home = np.any([ndimage.binary_fill_holes((l.level > -99) & (l.use != l.names.index("deck")) | l.walls & ~l.parapet) for l in self.layers], 0)
         self.gardens = []
         for rule in correct.read_gardens(self.plan) if self.map.openings else ():
             garden.roof(self, rule, cover, moved)
         tick("walls and roofs")
         self.stairs(); self.terrain(); tick("ground")
-        self.doors(); tick("doors")
-        self.route_stairs(); tick("stairs")
+        self.doors(); self.cupboards(); self.seal(); tick("doors")
+        self.grand_stairs(); self.route_stairs(); self.flights += self.grand; tick("stairs")
         self.kerbs(); tick("level changes")
         # Before the lifts exist, so that stairs alone have to reach everything.
         self.wall_up(); self.reconcile(); self.kerbs(); tick("reconciled with the walking network")
         self.lifts(); self.free_doors(); self.reconcile(again=True); self.free_doors()
-        self.reconcile(again=True); self.free_doors(); self.pair_doors(); self.tiers(); self.close_slots(); self.fill_traps(); self.guards(); self.fill_traps(deep=True); tick("lifts and rails")
+        self.reconcile(again=True); self.free_doors(); self.pair_doors(); self.tiers(); self.close_slots(); self.fill_traps()
+        self.seal(last=True); self.free_doors(); self.seal(last="again"); self.guards(); self.fill_traps(deep=True); tick("lifts and rails")
         self.windows(); garden.plant(self); self.lamps(); tick("seating, windows and lamps")
         self.save(out); tick("saved")
 
@@ -367,6 +371,53 @@ class Builder:
             level[fill], use[fill] = level[near[0], near[1]][fill], use[near[0], near[1]][fill]
             layer.level, layer.use, layer.names, layer.walls = level, use, names, walls
             layer.near = np.where(dist < 6, level[near[0], near[1]], -99)
+            self.tidy(layer)
+
+    def tidy(self, layer, wide=60):
+        """The outline of the floor and the outline of the walls are two drawings, and never quite agree.
+        A strip of floor beyond the outside wall goes, and a niche in the front of a house
+        whose outer wall is missing gets one. Neither where the walking network comes."""
+        deck = (layer.level > -99) & (layer.use == layer.names.index("deck"))
+        room = (layer.level > -99) & ~deck & ~layer.walls
+        lab, _ = ndimage.label(~room & ~layer.walls)
+        out = (lab > 0) & (np.bincount(lab.ravel())[lab] > wide)
+        # The open middle of a theatre has a roof over it: that is not outside.
+        roofed = self.roof_levels() > max(self.table[h] for h in layer.levels) + 1
+        out &= np.bincount(lab.ravel(), roofed.ravel())[lab] < 0.5 * np.bincount(lab.ravel())[lab]
+        walked = np.zeros(self.shape, bool)
+        g = self.plan["graph"]["nodes"]
+        on = np.array([self.plan["graph"]["storeys"][k] == layer.key[0] for k in g["storey"]])
+        if on.any():
+            at = layer.settle(self.map.on(layer.key[0]).forward(np.c_[g["x"], g["z"]][on] / 1000.0))
+            c, r = np.clip(np.floor(at).astype(int), 0, np.array(self.shape)[::-1] - 1).T
+            walked[r, c] = True
+        lab, _ = ndimage.label(room)
+        tally = collections.Counter()
+        for i, box in enumerate(ndimage.find_objects(lab), 1):
+            box = tuple(slice(max(b.start - 1, 0), b.stop + 1) for b in box)
+            here, open_ = lab[box] == i, out[box]
+            if layer.key[1] == "gallery" or here.sum() > 40 or walked[box][here].any():
+                continue
+            sides = [np.pad(open_, 1)[1 + a:1 + a + here.shape[0], 1 + b:1 + b + here.shape[1]] & here for a, b, _ in st.DIRS]
+            edge = sum(int(v.sum()) for v in sides)
+            if not edge:
+                continue
+            if edge > 0.6 * here.sum() and edge > 3 or here.sum() <= 2 and edge > here.sum():
+                flat = deck[box]
+                if flat.any():                       # beside a terrace it is more of the terrace
+                    near = ndimage.distance_transform_edt(~flat, return_indices=True)
+                    join = here & (near[0] < 3)
+                    layer.level[box][join] = layer.level[box][near[1][0], near[1][1]][join]
+                    layer.use[box][join] = layer.names.index("deck")
+                    here = here & ~join
+                layer.level[box][here] = -99
+                tally["strips"] += 1
+            else:
+                for r, c in np.argwhere(np.any(sides, 0)):
+                    q = int(r + box[0].start), int(c + box[1].start)
+                    layer.wall[q], layer.walls[q] = 0, True
+                tally["niches"] += 1
+        self.report.setdefault("tidied", {})["-".join(layer.key)] = dict(tally)
 
     def roof_levels(self):
         """Where the source's shell has a roof, and how high, in blocks."""
@@ -402,7 +453,10 @@ class Builder:
                 self.lone_rooms(layer, base + H - 1 + tall)
             lowest = np.where(layer.level > -99, layer.level, 99)
             lowest = ndimage.minimum_filter(lowest, 3)
-            highest = ndimage.maximum_filter(np.where(layer.level > -99, layer.ceiling, -99), 3)
+            # A wall is as high as the rooms beside it: its own column may stick out from under the terrace over them.
+            highest = ndimage.maximum_filter(np.where((layer.level > -99) & ~layer.walls, layer.ceiling, -99), 3)
+            layer.ceiling = ceiling = np.where(layer.walls & (highest > -99), highest, layer.ceiling)
+            highest = np.where(highest > -99, highest, ndimage.maximum_filter(np.where(layer.level > -99, layer.ceiling, -99), 3))
             layer.lowest = np.where(lowest < 99, lowest, base)
             layer.highest = np.where(highest > -99, np.minimum(highest, base + H + 4), base + H - 1)
             # A wall between a room and a hall that goes on up ends under the floor over the room:
@@ -410,6 +464,14 @@ class Builder:
             stop = ndimage.minimum_filter(np.where(layer.under, layer.ceiling, 999), 3)
             layer.stops = (stop < 999) & (stop < layer.highest)
             layer.highest = np.where(layer.stops, stop, layer.highest)
+            # Where an outside wall ends: at the ceiling of the highest room beside it.
+            room = (layer.level > -99) & (layer.use != layer.names.index("deck"))
+            reach = ndimage.maximum_filter(np.where(room, layer.ceiling, -99), 3)
+            layer.reach = np.where(layer.stops | (reach < -50), layer.highest, np.maximum(reach, layer.highest))
+        # How high the rooms of every layer reach, two blocks out: a wall beside one is no parapet,
+        # though the room is drawn on another floor plan.
+        reach = [ndimage.maximum_filter(np.where((l.level > -99) & (l.use != l.names.index("deck")) & ~l.walls, l.ceiling, -99), 5)
+                 for l in self.layers]
         for i in order:
             layer = self.layers[i]
             indoors = ndimage.binary_fill_holes((layer.level > -99) | layer.walls)
@@ -422,12 +484,16 @@ class Builder:
             # A line on an open deck, with no room beside it, is a parapet.
             deck = (layer.use == layer.names.index("deck")) & (layer.level > -99)
             rooms = ndimage.binary_dilation((layer.level > -99) & ~deck & ~layer.walls, np.ones((3, 3)), iterations=2)
+            rooms |= np.any([v > layer.lowest + 2 for v in reach], 0)
             parapet = ndimage.binary_dilation(deck, np.ones((3, 3))) & ~rooms
             layer.parapet = parapet
             for (r, c), glass in layer.wall.items():
                 lo, hi = layer.lowest[r, c], layer.highest[r, c]
-                if parapet[r, c]:
-                    hi = lo + 1
+                if parapet[r, c]:                    # guards() puts a rail where one is needed
+                    if layer.level[r, c] < -50:
+                        w.put(r, c, lo - 1, WALL_OUT, "wall")
+                        continue
+                    hi = lo
                 name = GLASS if glass else MASS if layer.mass[r, c] else \
                     WALL_OUT if outside[r, c] else WALL_IN
                 w.put(r, c, lo - 1, WALL_OUT, "wall" if layer.level[r, c] < -50 else "floor")
@@ -441,10 +507,19 @@ class Builder:
         # a lecture theatre with a roof like any room's.
         rakes = [self.map.on(k).shape(s["slabs"][i][2]) for (k, i) in under_rakes(self.plan) for s in [self.plan["storeys"][k]]]
         self.dark = set(zip(*(v.tolist() for v in np.nonzero(cover(rakes, self.shape, 1.0))))) if rakes else set()
-        covered = np.zeros(self.shape, bool)
+        covered, self.shafts = np.zeros(self.shape, bool), np.zeros(self.shape, bool)
         for i in order[::-1]:
             layer = self.layers[i]
             here = (layer.level > -99) | layer.walls
+            deck = (layer.use == layer.names.index("deck")) & (layer.level > -99)
+            # A stairwell or a shaft has no floor here, and goes up under the same roof as the rooms round it.
+            holes, n = ndimage.label(ndimage.binary_fill_holes(here & ~deck) & ~here)
+            small = np.isin(holes, 1 + np.flatnonzero(np.bincount(holes.ravel())[1:] <= 60)) if n else here & False
+            if small.any():
+                near = ndimage.distance_transform_edt(~(here & ~deck & ~layer.walls), return_distances=False, return_indices=True)
+                layer.ceiling = np.where(small, layer.ceiling[near[0], near[1]], layer.ceiling)
+                self.shafts |= small
+            here |= small
             # A deck is outdoors: open sky, unless the source's shell has a roof there.
             sky = (layer.use == layer.names.index("deck")) & (layer.level > -99) & ~layer.walls \
                 & (roofs < layer.level + 2)
@@ -452,9 +527,122 @@ class Builder:
                 y = max(layer.ceiling[r, c], layer.highest[r, c] if layer.walls[r, c] else -99)
                 if w.kind(r, c, y) == "air":
                     void = layer.ceiling[r, c] - layer.level[r, c] > H and layer.level[r, c] > -50 \
-                        and (r, c) not in self.dark
+                        and (r, c) not in self.dark and not small[r, c]
                     w.put(r, c, y, GLASS_ROOF if void else ROOF, "roof")
             covered |= here
+
+    def indoors(self):
+        """Every cell that belongs inside a house: from the floor to the ceiling of each storey,
+        walls, stairwells and shafts included. As [y, row, column]."""
+        y0, out = self.world.y0, np.zeros(self.world.block.shape, bool)
+        height = np.arange(out.shape[0])[:, None, None] + y0
+        for l in self.layers:
+            deck = (l.level > -99) & (l.use == l.names.index("deck"))
+            home = (l.level > -99) & ~deck | l.walls & ~l.parapet
+            holes, _ = ndimage.label(ndimage.binary_fill_holes(home) & ~home)
+            home |= (holes > 0) & (np.bincount(holes.ravel())[holes] <= 60)
+            low = np.where(l.level > -99, l.level, l.lowest)
+            high = np.where(l.walls, l.reach, l.ceiling)
+            out |= home & (height >= low) & (height < high)
+        for (r, c), y in self.under_stairs.items():          # the sky over a stair is no room
+            out[y - y0:, r, c] = False
+        return out
+
+    def drafts(self):
+        """Where the air outside gets into a house, but for its doors: cells just inside."""
+        w = self.world
+        bars = [i for i, n in enumerate(w.names) if "iron_bars" in n or "lantern" in n]
+        air = (w.use == w.KINDS.index("air")) | np.isin(w.block, bars)
+        inside = self.indoors()
+        lab, _ = ndimage.label(air & ~inside)
+        sky = lab == lab[-1, 0, 0]
+        return ndimage.binary_dilation(sky) & air & inside, sky, inside
+
+    def seal(self, last=False):
+        """Close the outside. Where a wall stops short of the roof it goes on up, and round a corner
+        that was left open there is a wall. A way in with a floor to walk on waits for the last
+        round, when the stairs are in: what is still open then is glazed."""
+        w, n = self.world, 0
+        firm = [w.KINDS.index(k) for k in ("wall", "glass", "roof")]
+        porch = {(r + d * (axis == 1), c + d * (axis == 0), y + k): (d * (axis == 1), d * (axis == 0)) for r, c, y, axis in self.hung for d in (1, -1) for k in (0, 1)}
+        for _ in range(12):
+            leak, sky, inside = self.drafts()
+            put = []
+            for i, r, c in np.argwhere(leak):
+                y = int(i) + w.y0
+                if w.hold[i, r, c]:
+                    continue
+                wall = any(l.walls[r, c] and l.lowest[r, c] <= y < l.reach[r, c] for l in self.layers)
+                ahead = porch.get((int(r), int(c), y))
+                if ahead and (not wall or last == "again"):  # not right in front of a door: one block further out
+                    out = [(int(r) + a, int(c) + b, y) for a, b, _ in st.DIRS if last and sky[i, r + a, c + b] and not (wall and (a, b) == ahead)]
+                    put += [(*q, GLASS, "glass") for q in out if w.kind(*q) == "air" and not w.held(*q)]
+                    if any(w.held(*q) for q in out):         # a stair is there: then the door has to go
+                        put.append((int(r), int(c), y, GLASS, "glass"))
+                    continue
+                over = i + 1 < len(w.use) and w.use[i + 1, r, c] in firm
+                walk = any(w.kind(r, c, y - k) != "air" for k in (1, 2))       # feet or a head would be here
+                if wall and not walk or wall and over or not walk and (w.use[i - 1, r, c] in firm or over) or w.use[i - 1, r, c] in firm:
+                    put.append((int(r), int(c), y, WALL_OUT, "wall"))
+                elif last:
+                    put.append((int(r), int(c), y, *((GLASS, "glass") if walk else (WALL_OUT, "wall"))))
+            for r, c, y, name, kind in put:                  # like the wall it goes on from
+                if kind == "wall":
+                    name = next((w.names[w.block[i, r, c]] for i in (y - 1 - w.y0, y + 1 - w.y0)
+                                 if 0 <= i < len(w.use) and w.use[i, r, c] == firm[0]), name)
+                w.put(r, c, y, name, kind)
+            n += len(put)
+            if not put:
+                break
+        # Where a stair needs the room up to the open air, a bay is built round all the room it needs.
+        if last:
+            leak, sky, inside = self.drafts()
+            free = sky & w.hold
+            for r, c in self.under_stairs:                   # the stairs outside stay outside
+                free[:, r, c] = False
+            path = {tuple(q[:3]) for f in self.flights for q in (*f.path, *f.second)}
+            lab, k = ndimage.label(free | leak & w.hold)
+            size = np.bincount(lab.ravel(), minlength=k + 1)
+            bay = np.isin(lab, [v for v in np.unique(lab[leak & w.hold]) if v and size[v] < 90])
+            up = np.zeros_like(bay)                          # room to stand up in it
+            up[1:] = bay[:-1]
+            up[2:] &= w.use[:-2] > 0
+            bay |= up & sky & (w.use == 0)
+            shell, ways, taken = {}, {}, w.hold | bay
+            for i, r, c in np.argwhere(bay):
+                for u, a, b in ((1, 0, 0), *((0, a, b) for a, b, _ in st.DIRS)):
+                    j, q = int(i) + u, (int(r) + a, int(c) + b, int(i) + u + w.y0)
+                    if j < len(sky) and sky[j, q[0], q[1]] and not taken[j, q[0], q[1]] and w.kind(*q) == "air":
+                        shell[q] = (ROOF, "roof", 0) if u else (GLASS, "glass", 0 if b else 1)
+            floor = [q for q in shell if w.use[q[2] - 1 - w.y0, q[0], q[1]] not in (0, firm[0])]
+            for q in sorted(floor):
+                if q in path or self.blocks_way(*q):         # where the stair comes out, a door
+                    ways[q] = shell[q][2]
+                else:
+                    w.put(*q, *shell[q][:2])
+            for q in sorted(shell):
+                if w.kind(*q) == "air" and not {q, (q[0], q[1], q[2] - 1)} & {*ways, *path}:
+                    w.put(*q, *shell[q][:2])
+            n += len(shell)
+            for (r, c, y), axis in sorted(ways.items()):
+                if all(w.kind(r, c, y + k) == "air" and not w.held(r, c, y + k) for k in (0, 1)) and w.kind(r, c, y - 1) != "air":
+                    self.hang([(r, c)], y, axis)
+                    self.door_cells.append((0, 0, "added", ([(r, c)], y)))
+        if last == "again":                                  # slits a block high, where a stair cut into a wall
+            full = w.use > 0
+            slit = np.zeros_like(full)
+            slit[1:-1] = ~full[1:-1] & ~w.hold[1:-1] & full[:-2] & full[2:]
+            height = np.arange(len(w.use))[:, None, None] + w.y0
+            slit &= np.any([l.walls & (height >= l.lowest) & (height < l.reach + 2) for l in self.layers], 0)
+            for i, r, c in np.argwhere(slit):
+                w.put(int(r), int(c), int(i) + w.y0, WALL_IN, "wall")
+            self.report["slits"] = int(slit.sum())
+        leak = self.drafts()[0]
+        self.report["sealed"] = self.report.get("sealed", 0) + n
+        left, k = ndimage.label(leak, np.ones((3, 3, 3)))
+        self.ways_in = [(int(v), tuple((s.start, s.stop) for s in box))
+                        for v, box in zip(np.bincount(left.ravel())[1:], ndimage.find_objects(left))]
+        self.report["ways_in"] = len(self.ways_in)
 
     def lone_rooms(self, layer, lid):
         """A small room that stands in a hall two storeys high or more has a ceiling of its own."""
@@ -512,7 +700,7 @@ class Builder:
         halves = np.where(glass, 2 * -(-halves // 2), halves)
         # A skylight rises at least one block off its roof.
         top = np.where(on, halves // 2, 0)
-        inside = ndimage.binary_erosion(on)
+        inside, eaves = ndimage.binary_erosion(on), []
         for r, c in zip(*np.nonzero(on)):
             name = GLASS_ROOF if glass[r, c] else ROOF
             y = top[r, c] - 1                        # the highest whole block
@@ -541,13 +729,20 @@ class Builder:
                           for (a, b, _), v in zip(st.DIRS, around) if v == -99]
                 while down > max(w.y0, min(beside)) and w.kind(r, c, down - 1) == "air" and y - down < 14:
                     down -= 1
-                if y - down >= 14:                   # an eave in the open
+                if y - down >= 14:                   # an eave in the open: the gable stands behind it
                     down = min(y, low)
+                    eaves += [(r - a, c - b) for (a, b, _), v in zip(st.DIRS, around) if v == -99 and on[r - a, c - b]]
             for k in range(down, y + 1):
                 if w.kind(r, c, k) == "air" or w.kind(r, c, k) == "floor" and k == y:
                     w.put(r, c, k, name, "roof")
             if halves[r, c] % 2 and w.kind(r, c, y + 1) == "air":
                 w.put(r, c, y + 1, "minecraft:smooth_stone_slab[type=bottom,waterlogged=false]", "glass")
+        for r, c in eaves:
+            under = range(int(top[r, c]) - 2, int(top[r, c]) - 14, -1)
+            foot = next((k for k in under if w.kind(r, c, k) != "air"), None)
+            if foot is not None:
+                for k in under[:under.index(foot)]:
+                    w.put(r, c, k, GLASS_ROOF if glass[r, c] else ROOF, "roof")
         self.report["pitched"] = dict(columns=int(on.sum()), glass=int(glass.sum()))
 
     # -- doors --------------------------------------------------------------
@@ -667,6 +862,64 @@ class Builder:
                                f"hinge={hinge},open=false,powered=false]", "door")
             if self.world.kind(r, c, y - 1) not in ("floor", "landing", "keep"):
                 self.world.put(r, c, y - 1, WALL_OUT, "floor")
+
+    def cupboards(self, least=1.0):
+        """Rooms so narrow that the walls, a whole block thick, took all their floor. Each gets one or two
+        columns of its own again, as near as can be to where it is drawn, behind a door: out of the
+        thickness of the walls where they allow it, else out of the room next to it."""
+        w, self.cupboard = self.world, {}
+        for s in self.plan["storeys"].values():
+            for number, (mm, shape) in s["rooms"].items():
+                if shape.area < least:                       # a sill, or a shaft for pipes
+                    continue
+                level = min(self.table, key=lambda h: abs(h - mm))
+                layer, y = self.layer_at(level), self.table[level]
+                here = moved(layer, self.map.on(s["storey"]).shape(shape))
+                if (cover([here], self.shape) & ~layer.walls).any():
+                    continue
+                open_ = lambda q: w.kind(*q, y) == "air" and w.kind(*q, y + 1) == "air" and w.kind(*q, y - 1) == "floor"    # noqa: E731
+                x0, z0, x1, z1 = here.bounds
+                best = None
+                for r in range(max(int(z0) - 3, 2), min(int(z1) + 4, self.shape[0] - 3)):
+                    for c in range(max(int(x0) - 3, 2), min(int(x1) + 4, self.shape[1] - 3)):
+                        for a, b, _ in st.DIRS:
+                            for deep in (2, 1):
+                                room = [(r - a * k, c - b * k) for k in range(deep)]
+                                door, step = (r + a, c + b), (r + 2 * a, c + 2 * b)
+                                ring = {(i + u, j + v) for i, j in room for u, v, _ in st.DIRS} - {*room, door}
+                                frame = {(door[0] + b, door[1] + a), (door[0] - b, door[1] - a)}
+                                if not open_(step) or any(w.kind(*q, y) not in ("wall", "air") or w.kind(*q, y + 2) in ("glass", "door") or w.hold[y - w.y0][q]
+                                                          for q in (*room, door, *ring, *frame)):
+                                    continue
+                                if any(w.door(q[0] + u, q[1] + v, y) for q in (*ring, *room, door, *frame) for u, v, _ in st.DIRS):
+                                    continue
+                                new = [q for q in (*room, door, *ring, *frame) if w.kind(*q, y) == "air"]
+                                if any(self.blocks_way(*q, y) for q in new):
+                                    continue
+                                far = np.mean([here.distance(sh.Point(j + 0.5, i + 0.5)) for i, j in room])
+                                cost = far + 0.6 * len(new) + (0 if deep == 2 or shape.area < 2 else 1)
+                                if best is None or cost < best[0]:
+                                    best = cost, room, door, ring | frame
+                if best is None:
+                    self.report.setdefault("no_cupboard", []).append(str(number))
+                    continue
+                _, room, door, ring = best
+                for q in ring:
+                    for k in range(y, max(layer.ceiling[q], y + 3)):
+                        if w.kind(*q, k) == "air":
+                            w.put(*q, k, WALL_IN, "wall")
+                for q in room:
+                    for k in range(y, y + 3):
+                        w.drop(*q, k)
+                    w.put(*q, y - 1, "minecraft:" + FLOORS["other"], "floor")
+                axis = 0 if door[0] == room[0][0] else 1
+                for k in range(y + 2, max(layer.ceiling[door], y + 3)):
+                    if w.kind(*door, k) == "air":
+                        w.put(*door, k, WALL_IN, "wall")
+                self.hang([door], y, axis)
+                self.door_cells.append((0, 0, "added", ([door], y)))
+                self.cupboard[str(number)] = [(*q, y) for q in room]
+        self.report["cupboards"] = sorted(self.cupboard)
 
     # -- stairs ------------------------------------------------------------
     def meet(self, f, limit=14):
@@ -821,6 +1074,177 @@ class Builder:
 
     def top(self, f):
         return self.table[f.high] if f.top is None else f.top
+
+    def grand_stairs(self):
+        """Stairs out of doors are as wide as a street, and have the room to be built as they are drawn:
+        every block column at the height of the tread over it, in steps half a block high. Then
+        they can be walked from every side, round the fan of the Agora too. A side that drops
+        away stands on a wall with a rail. Where a stair is too steep for that, solve() plans it."""
+        w, self.grand = self.world, []
+        rooms = np.array([np.where(l.use == l.names.index("deck"), -99, l.level) for l in self.layers])
+        for f in list(self.flights):
+            y0, y1 = self.table[f.low], self.top(f)
+            cells = {q: h for q, h in f.cells.items() if h == h}
+            if len(cells) < 20 or "outdoors" not in f.storeys and np.mean([self.home[q] for q in cells]) > 0.9:
+                continue
+            indoors = (rooms == y1).any(0)                   # a storey of the house goes on over it
+            lo, hi = np.array(list(cells)).min(0) - 3, np.array(list(cells)).max(0) + 4
+            box = slice(max(lo[0], 0), hi[0]), slice(max(lo[1], 0), hi[1])
+            r0, c0 = box[0].start, box[1].start
+            tall = np.full((box[0].stop - r0, box[1].stop - c0), np.nan)
+            for (r, c), h in cells.items():
+                tall[r - r0, c - c0] = h
+            on = tall == tall
+            # A column the drawing missed, and a kerb between the last tread and its landing.
+            solid = lambda y: np.isin(w.use[y - 1 - w.y0][box], [w.KINDS.index(k) for k in ("floor", "landing")])      # noqa: E731
+            free = lambda y: np.isin(w.use[y - w.y0][box], [0, w.KINDS.index("lamp")]) & np.isin(w.use[y + 1 - w.y0][box], [0, w.KINDS.index("lamp")])  # noqa: E731
+            gap = ndimage.binary_closing(on, np.ones((3, 3)), iterations=1) & ~on & ~(solid(y1) & free(y1) & self.home[box])
+            cross = ndimage.generate_binary_structure(2, 1)
+            gap &= ndimage.maximum_filter(np.where(on, tall, -99), 3) - ndimage.minimum_filter(np.where(on, tall, 99), 3) < 1.3
+            near = ndimage.distance_transform_edt(~on, return_distances=False, return_indices=True)
+            tall = np.where(gap, tall[near[0], near[1]], tall)
+            on |= gap
+            # Under the wall of a storey above it goes on where there is headroom, and stops where there is none.
+            upper = np.isin(w.use[y1 - w.y0][box], [w.KINDS.index("wall"), w.KINDS.index("glass")]) & (w.use[y1 + 2 - w.y0][box] != 0) \
+                & (w.use[y1 - 1 - w.y0][box] != 0)
+            upper &= ~(tall > y1 - 1)                        # at its top it goes in through the wall
+            on &= ~(upper & (tall > y1 - 2.8))
+            # Where the fan passes over the house it stands on the wall of the house, which stays.
+            cliff = np.where(on, ndimage.maximum_filter(np.where(on, tall, -99), footprint=cross) - tall, 0) > 1.3
+            hall = np.isin(y0, rooms) and (rooms == y0).any(0)[box] & ~np.isin(w.use[y0 - w.y0][box], [w.KINDS.index("wall"), w.KINDS.index("glass")]) & ~on
+            on &= ~((cliff | ndimage.binary_dilation(hall, cross) & (tall < y1 - 1)) & np.isin(w.use[y0 - w.y0][box], [w.KINDS.index("wall"), w.KINDS.index("glass")]))
+            high = ndimage.binary_dilation(on & (tall > y1 - 0.75), cross)
+            kerb = high & ~on & ~(solid(y1) & free(y1)) & ndimage.binary_dilation(solid(y1) & free(y1), cross) & (w.use[y1 + 2 - w.y0][box] == 0) \
+                & ~ndimage.binary_dilation(on & (tall < y1 - 1.3), cross)
+            tall[kerb], on = y1, on | kerb
+            level = np.where(on, np.rint(2 * np.nan_to_num(tall)), 0).astype(int)
+            top = ~on & solid(y1) & free(y1) & ndimage.binary_dilation(on & (tall > y1 - 0.75), cross)
+            foot = ~on & solid(y0) & free(y0) & ndimage.binary_dilation(on & (tall < y0 + 0.75), cross)
+            if not top.any() or not foot.any():
+                continue
+            pin = np.where(top, 2 * y1, np.where(foot, 2 * y0, 0))
+            field = on | top | foot
+            height = np.where(top, y1, np.where(foot, y0, np.where(on, tall, 0)))
+
+            def reach(value, start, sign):
+                """How high (sign 1) or low (-1) a walk of half steps from the start cells can be, cell by cell."""
+                far = np.where(start, sign * value, 10 ** 6)
+                for _ in range(200):
+                    step = far.copy()
+                    for a, b, _ in st.DIRS:                  # never up or down a cliff
+                        to, by = np.roll(far, (a, b), (0, 1)), np.roll(height, (a, b), (0, 1))
+                        step = np.where(field & (np.abs(by - height) < 1.3), np.minimum(step, to + 1), step)
+                    if (step == far).all():
+                        break
+                    far = step
+                return sign * far
+
+            most, least = reach(pin, top | foot, 1), reach(pin, top | foot, -1)
+            if (least > most)[field].any():
+                continue                                     # too steep for half steps
+            level = np.where(top | foot, pin, np.clip(level, least, most))
+            level = np.where(field, (reach(level, field, 1) + reach(level, field, -1)) // 2, -999)
+            flat = level.copy()                              # with the ground and the landing it joins
+            for ends, y in ((top, y1), (foot, y0)):
+                more = ndimage.binary_dilation(ends, np.ones((3, 3)), iterations=2) & solid(y) & free(y) & (flat < -900)
+                flat[more] = 2 * y
+            route = self.up_the_middle(flat)
+            if route is None:
+                continue
+            for r, c in np.argwhere(on):
+                q, h = (int(r) + r0, int(c) + c0), int(level[r, c])
+                for y in range(h // 2, y1 - 1 if upper[r, c] else max(h // 2 + 4, y1 if indoors[q] else y1 + 2)):
+                    w.drop(*q, y)
+                for y in range(y0 - 2, h // 2):
+                    if y == h // 2 - 1 or w.kind(*q, y) == "air" and not (self.home[q] and w.kind(*q, y0 - 1) == "floor"):
+                        w.put(*q, y, LANDING, "landing")
+                if h % 2:
+                    w.put(*q, h // 2, "minecraft:stone_brick_slab[type=bottom,waterlogged=false]", "landing")
+            # What is left of the walls under the landing does not stand in its way.
+            for r, c in np.argwhere(ndimage.binary_dilation(top, np.ones((3, 3)), iterations=2) & ~on & (w.use[y1 - w.y0][box] == w.KINDS.index("wall"))
+                                    & (w.use[y1 + 1 - w.y0][box] == 0) & ndimage.binary_dilation(on, np.ones((3, 3)), iterations=2)):
+                w.drop(int(r) + r0, int(c) + c0, y1)
+            # A wall that only holds the stair up is as high as the stair, and has a rail on it.
+            room = (rooms > -99).any(0)
+            for r, c in np.argwhere(ndimage.binary_dilation(on, cross) & ~on):
+                q = int(r) + r0, int(c) + c0
+                if w.kind(*q, y0) != "wall" or room[max(q[0] - 1, 0):q[0] + 2, max(q[1] - 1, 0):q[1] + 2].any():
+                    continue
+                beside = [int(level[r + a, c + b]) for a, b, _ in st.DIRS if on[r + a, c + b]]
+                y = -(-max(beside) // 2)
+                for k in range(y, y1 + 2):
+                    w.drop(*q, k)
+                w.put(*q, y - 1, LANDING, "keep")
+                self.under_stairs[q] = y
+            # A rail on the walls the stair runs down between, from the terrace.
+            low = ndimage.binary_dilation(on & (level < 2 * y1 - 3), cross) & ~ndimage.binary_dilation(on & (level > 2 * y1 - 2), cross)
+            for r, c in np.argwhere(low & ~on & ~top & ~foot & ~indoors[box]):
+                q = int(r) + r0, int(c) + c0
+                if w.kind(*q, y1 - 1) in ("wall", "floor") and all(w.kind(*q, y1 + k) == "air" for k in (0, 1)) and not self.blocks_way(*q, y1):
+                    w.put(*q, y1, "minecraft:iron_bars", "keep")
+                    self.posts.add((*q, y1))
+            for r, c in np.argwhere(on):                     # the sides
+                h = int(level[r, c])
+                for a, b, _ in st.DIRS:
+                    n = r + a, c + b
+                    q = n[0] + r0, n[1] + c0
+                    if field[n] or h < 2 * y0 + 2:
+                        continue
+                    y = -(-h // 2)
+                    if any(w.kind(*q, k) != "air" for k in (y, y + 1)) or w.kind(*q, y - 1) not in ("air", "keep") or any(w.door(q[0] + i, q[1] + j, y0) for i in (-2, -1, 0, 1, 2) for j in (-2, -1, 0, 1, 2)):
+                        continue
+                    for k in range(y - 1, y0 - 3, -1):
+                        if w.kind(*q, k) != "air":
+                            break
+                        w.put(*q, k, LANDING, "keep")
+                    w.put(*q, y, "minecraft:iron_bars", "keep")
+                    self.posts.add((*q, y))
+            for r, c in np.argwhere(on):
+                h = int(level[r, c])
+                self.under_stairs[int(r) + r0, int(c) + c0] = h // 2
+                for y in range(-(-h // 2), -(-h // 2) + 3):
+                    w.hold[y - w.y0, r + r0, c + c0] = True
+            f.option, f.width, f.steps = "as drawn", 2, {}
+            f.path = [(r + r0, c + c0, int(flat[r, c]) // 2) for r, c in route]
+            f.second = [(r + r0 + 1, c + c0 + 1, int(flat[r + 1, c + 1]) // 2) for r, c in route]
+            f.middle = [(2 * (r + r0) + 2, 2 * (c + c0) + 2, float(flat[r:r + 2, c:c + 2].max()) / 2) for r, c in route]
+            f.blocks = int(on.sum())
+            self.flights.remove(f)
+            self.grand.append(f)
+        self.report["grand_stairs"] = {f.id: f.blocks for f in self.grand}
+
+    @staticmethod
+    def up_the_middle(level):
+        """The way up for two abreast, two by two columns at a time, away from the sides, with few turns."""
+        two = lambda m: m[:-1, :-1] & m[1:, :-1] & m[:-1, 1:] & m[1:, 1:]       # noqa: E731
+        field = level > -900
+        spread = ndimage.maximum_filter(level, 2, origin=-1) - ndimage.minimum_filter(level, 2, origin=-1)
+        good, last = two(field) & (spread[:-1, :-1] <= 2), two(field & (level >= level.max()))
+        first = two(field & (level <= level[field].min()))
+        side = ndimage.distance_transform_edt(np.pad(field, 1))[1:-1, 1:-1]
+        cost = 1 + 3 / np.maximum(np.minimum(side[:-1, :-1], side[1:, 1:]), 1)
+        heap = [(0.0, i, (int(r), int(c), -1), None) for i, (r, c) in enumerate(np.argwhere(first))]
+        came, n = {}, len(heap)
+        heapq.heapify(heap)
+        while heap:
+            far, _, state, prev = heapq.heappop(heap)
+            if state in came:
+                continue
+            came[state] = prev
+            r, c, d = state
+            if last[r, c]:
+                out = []
+                while state is not None:
+                    out.append(state[:2])
+                    state = came[state]
+                return out[::-1]
+            for k, (a, b, _) in enumerate(st.DIRS):
+                q = r + a, c + b
+                if 0 <= q[0] < good.shape[0] and 0 <= q[1] < good.shape[1] and good[q] and (*q, k) not in came \
+                        and np.abs(level[q[0]:q[0] + 2, q[1]:q[1] + 2] - level[r:r + 2, c:c + 2]).max() <= 1:
+                    n += 1
+                    heapq.heappush(heap, (far + cost[q] + (4.0 if d not in (-1, k) else 0), n, (*q, k), state))
+        return None
 
     def route_stairs(self):
         """Solve every flight; whoever fails goes first next time round."""
@@ -1063,7 +1487,7 @@ class Builder:
         the open sides of stairs. It stands on the last block of the floor where two
         clear blocks are left to walk on; else on a block of its own, over the drop."""
         w = self.world
-        rails, sides, tally = {}, set(), collections.Counter()
+        rails, sides, tally, self.open_edges = {}, set(), collections.Counter(), []
         around = [(a, b) for a in (-1, 0, 1) for b in (-1, 0, 1) if a or b]
 
         def drop(q, y):
@@ -1093,7 +1517,7 @@ class Builder:
             if w.kind(*q, y - 2) == "air" and w.kind(*q, y - 3) != "air":
                 floor = None                         # somebody walks right under it
             elif w.held(*q, y - 1):
-                return False
+                floor = None                         # the third clear block over a stair: the rail hangs just above it
             if floor and w.kind(*q, y - 1) != "air":
                 return False
             if floor and any(w.held(*q, y - k) for k in (2, 3, 4)):
@@ -1124,6 +1548,17 @@ class Builder:
                             rails[(*n, y + k)] = 1
                             w.put(*n, y + k, "minecraft:iron_bars", "keep")
                         tally["beside stairs"] += 1
+        # A landing a block up from the floor: one step off it and the only way back is a jump.
+        for f in self.flights:
+            ends = {y for _, _, y in (min(f.steps, key=lambda q: q[2]), max(f.steps, key=lambda q: q[2]))} if f.steps else set()
+            for (r, c, y), face in () if f in self.grand else f.steps.items():
+                for n in [(r + a, c + b) for a, b, _ in st.DIRS] if face is None and y not in ends else ():
+                    if all(w.kind(*n, y + k) == "air" and not w.held(*n, y + k) for k in (0, -1)) and w.kind(*n, y - 2) != "air":
+                        for k in (-1, 0):
+                            rails[(*n, y + k)] = 1
+                            w.put(*n, y + k, "minecraft:iron_bars", "keep")
+                        tally["beside landings"] += 1
+        rails.update((q, 1) for q in self.posts)
         edge = []
         for q in sorted(cells):
             *p, y = q
@@ -1161,7 +1596,7 @@ class Builder:
                     tally["narrow"] += 1
                 else:
                     tally["left open"] += 1
-                    self.open_edges = getattr(self, "open_edges", []) + [(*p, y)]
+                    self.open_edges.append((*p, y))
         # Round an outside corner two rails touch only at their tips, and a person fits
         # between: a post in the corner itself.
         for r, c, y in list(rails):
@@ -1192,9 +1627,15 @@ class Builder:
             if not gone:
                 tally["still apart"] = int(lost.sum())
                 break
-        # A post that joins nothing guards nothing, and stands in the way.
+        # One of those may have been in the way of a better one.
+        for r, c, y in self.open_edges if tally["taken away again"] else ():
+            for a, b, _ in st.DIRS:
+                if stand((r, c), y) and drop((r + a, c + b), y) and mount((r + a, c + b), y, None):
+                    tally["over the drop"] += 1
+                    tally["left open"] -= 1
+        # A post that joins nothing guards nothing, and stands in the way; but over a deep drop it stays.
         for r, c, y in list(rails):
-            if not any((r + a, c + b, y + k) in rails or k == 0 and w.kind(r + a, c + b, y) == "wall"
+            if not all(w.kind(r, c, y - k) == "air" for k in (2, 3, 4)) and not any((r + a, c + b, y + k) in rails or k == 0 and w.kind(r + a, c + b, y) == "wall"
                        for a, b, _ in st.DIRS for k in (-1, 0, 1)):
                 w.drop(r, c, y)
                 del rails[r, c, y]
@@ -1422,7 +1863,6 @@ class Builder:
         across floor, through at most two blocks of wall, bridging a gap.
         `again` is for the rooms whose way in a lift has taken since.
         """
-        import heapq
         w, H = self.world, self.H
         if not again:
             self.between = set()           # where one walks from a flight to the next
@@ -1708,25 +2148,35 @@ class Builder:
         self.report["tier_columns"] = n
 
     def windows(self):
-        """Glaze the outside walls where the source's shell has panes."""
-        w = self.world
-        n = 0
+        """Glaze the walls that face the open air where the source's shell has panes, as high as they
+        are there; and a wall that looks out on a courtyard is an outside wall like any other."""
+        w, n = self.world, 0
+        _, sky, _ = self.drafts()
+        cross = ndimage.generate_binary_structure(2, 1)[None]
+        out = ndimage.binary_dilation(sky, cross) & (w.use == w.KINDS.index("wall"))
+        w.block[out & (w.block == w.id(WALL_IN))] = w.id(WALL_OUT)
+        levels = sorted(self.table)
         for (x, z), lo, hi, _ in self.plan.get("panes", []):
-            mid = (lo + hi) / 2 * 1000
-            storey = [k for k in self.table if k <= mid]
-            if not storey:
-                continue
-            layer = self.layer_at(max(storey))
-            q = layer.settle(self.map.on(layer.key[0]).forward([[x, z]]))[0]
-            r, c = int(np.floor(q[1])), int(np.floor(q[0]))
-            y = self.table[max(storey)]
-            for i, j in ((0, 0), (0, 1), (0, -1), (1, 0), (-1, 0)):
-                if (r + i, c + j) in layer.wall and layer.outside[r + i, c + j]:
-                    for k in (1, 2):
-                        if w.kind(r + i, c + j, y + k) == "wall":
-                            w.put(r + i, c + j, y + k, GLASS, "glass")
-                            n += 1
+            lo, hi = 1000 * lo, 1000 * hi
+            for level in [k for k in levels if k <= (lo + hi) / 2][:-4:-1]:
+                y = self.table[level]
+                higher = [k for k in levels if k > level and self.table[k] >= y + self.H]
+                tall, blocks = (higher[0] - level, self.table[higher[0]] - y) if higher else (3000, self.H)
+                if lo > level + tall:
                     break
+                layer = self.layer_at(level)
+                q = layer.settle(self.map.on(layer.key[0]).forward([[x, z]]))[0]
+                r, c = int(np.floor(q[1])), int(np.floor(q[0]))
+                rows = range(round((lo - level) * blocks / tall), min(round((hi - level) * blocks / tall), blocks - 1))
+                hit = next(((r + i, c + j) for i, j in ((0, 0), (0, 1), (0, -1), (1, 0), (-1, 0)) if (r + i, c + j) in layer.wall
+                            and any(out[y + k - w.y0, r + i, c + j] for k in range(max(rows.start, 0), rows.stop))), None)
+                if hit is None:
+                    continue
+                for k in rows:
+                    if k >= 0 and out[y + k - w.y0][hit] and w.kind(*hit, y + k) == "wall":
+                        w.put(*hit, y + k, GLASS, "glass")
+                        n += 1
+                break
         self.report["window_blocks"] = n
 
     def lamps(self, every=5):
@@ -1778,9 +2228,9 @@ class Builder:
                 layer = self.layer_at(min(self.table, key=lambda h: abs(h - mm)))
                 y = self.table[min(self.table, key=lambda h: abs(h - mm))]
                 hit = cover([moved(layer, self.map.on(s["storey"]).shape(shape))], self.shape) & ~layer.walls
-                cells = np.argwhere(hit)
+                cells = np.argwhere(hit) if hit.any() else [q[:2] for q in self.cupboard.get(str(number), [])]
                 uses = np.bincount(layer.use[hit & (layer.level > -99)], minlength=1)
-                inside.append(dict(number=str(number), storey=s["storey"], use=layer.names[int(uses.argmax())],
+                inside.append(dict(number=str(number), storey=s["storey"], use=layer.names[int(uses.argmax())] if uses.any() else "other",
                                    cells=[feet((int(r), int(c), y)) for r, c in cells]))
         # Rooms the plan draws and gives no number.
         spaces = []
@@ -1819,9 +2269,9 @@ class Builder:
         rows = [dict(id=f.id, option=f.option, low_mm=f.low, high_mm=f.high,
                      rise=self.top(f) - self.table[f.low], source_treads=len(f.treads),
                      follows=[g.id for g in self.stacked[f.id] if self.top(g) == self.table[f.low]],
-                     blocks=len(f.steps), width=f.width, path=[feet(p) for p in f.path],
+                     blocks=len(f.steps) or getattr(f, "blocks", 0), width=f.width, path=[feet(p) for p in f.path],
                      second=[feet(p) for p in f.second],
-                     middle=[[float(c / 2 - base[0]), int(y - w.y0 - base[1]), float(r / 2 - base[2])] for r, c, y in f.middle]) for f in self.flights]
+                     middle=[[float(c / 2 - base[0]), float(y - w.y0 - base[1]), float(r / 2 - base[2])] for r, c, y in f.middle]) for f in self.flights]
         rows += [dict(id=k, option="lift", path=[feet(q) for q in p]) for k, p in self.lift_paths]
         places = self.places(feet)
         places["origin"] = [int(v) for v in base]
