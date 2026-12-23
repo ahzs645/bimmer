@@ -13,7 +13,7 @@ PY    := .venv/bin/python
 WORLD ?= out/unbc_1m
 MCWEB_WORLD ?= $(WORLD)
 
-.PHONY: campus campus-check campus-part-main campus-part-14 campus-part-11 campus-world campus-lidar campus-page campus-update campus-keep campus-load help setup parser-setup parser-check contract rectify-preview \
+.PHONY: campus campus-check campus-second campus-part-main campus-part-14 campus-part-11 campus-world campus-lidar campus-page campus-update campus-keep campus-load help setup parser-setup parser-check contract rectify-preview \
         fixture fixture-recovery walk inspect confirm selftest rectify-plan p1 p05 all voxels rvt \
         viewer mcweb blockcraft blockcraft-static blockcraft-stop clean
 
@@ -38,6 +38,7 @@ help:
 	@echo "  make campus-lidar      read the ground, trees and undrawn buildings from the survey again"
 	@echo "  make campus-page       the web page: map, downloads and the world to walk in"
 	@echo "  make campus-check      walk and audit the build that is already there"
+	@echo "  make campus-second     walk it all again on another copy of Minecraft's movement (needs cargo)"
 	@echo "  make campus-world      Minecraft world save (.zip) of the build"
 	@echo "  make campus-keep       SAVE=world.zip -> keep what was built in the game"
 	@echo "  make campus-update     newest PGMaps, and everything kept put back on it"
@@ -146,6 +147,12 @@ SCALE  ?= 1.0
 # Where this world's layout, edits and pieces are kept. Another scale is another world.
 KEEP   ?= $(if $(filter 1 1.0,$(SCALE)),campus/main,$(CAMPUS)/keep)
 # The three buildings side by side, then one world of all of them on the LiDAR ground.
+# A second opinion: other code, the newest version of the game, and every door opened by hand.
+campus-second:
+	cargo build --release --locked --quiet --manifest-path walker/second/Cargo.toml
+	walker/second/target/release/second-opinion $(CAMPUS)
+	walker/second/target/release/second-opinion $(CAMPUS) --tour
+
 campus:
 	$(MAKE) -j3 campus-part-main campus-part-14 campus-part-11
 	$(PY) scripts/campus/grounds.py $(CAMPUS) "$(PGMAPS)" $(KEEP)

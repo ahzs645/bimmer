@@ -25,10 +25,12 @@ from scipy import ndimage
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import audit  # noqa: E402
+import fronts  # noqa: E402
 import garden  # noqa: E402
 import correct  # noqa: E402
 import layout  # noqa: E402
 import snap  # noqa: E402
+import square  # noqa: E402
 import stairs as st  # noqa: E402
 
 # What a floor is made of. The colours PGMaps gives rooms are for its map, and for ours (picture.py).
@@ -270,7 +272,7 @@ def make_layers(plan, whole):
         # The 3 m gallery is drawn on Floor 2 but passes under its deck.
         for group in ([h for h in s["levels"] if h == 3000], [h for h in s["levels"] if h != 3000]):
             if group:
-                parts = {k: [m.shape(p[1], solid=k == "walls") for p in s[k] if p[0] in group]
+                parts = {k: [m.shape(p[1], solid=k == "walls", thin=k != "walls") for p in s[k] if p[0] in group]
                          for k in ("walls", "glass", "doors")}
                 slabs = [(h, use, m.shape(rakes.get((key, i), p))) for i, (h, use, p) in enumerate(s["slabs"]) if h in group]
                 # Hallway floor lies on in one sheet under the pieces, so that none shows between two.
@@ -344,8 +346,9 @@ class Builder:
         self.wall_up(); self.reconcile(); self.kerbs(); tick("reconciled with the walking network")
         self.lifts(); self.free_doors(); self.reconcile(again=True); self.free_doors()
         self.reconcile(again=True); self.free_doors(); self.pair_doors(); self.tiers(); self.close_slots(); self.fill_traps()
-        self.seal(last=True); self.free_doors(); self.seal(last="again"); self.guards(); self.fill_traps(deep=True); tick("lifts and rails")
-        self.windows(); garden.plant(self); self.lamps(); tick("seating, windows and lamps")
+        self.seal(last=True); self.free_doors()
+        fronts.close(self, cover, moved, WALL_IN); self.free_doors(); self.seal(last="again"); self.guards(); self.fill_traps(deep=True); tick("lifts and rails")
+        self.windows(); self.free_doors(); garden.plant(self); self.lamps(); tick("seating, windows and lamps")
         self.save(out); tick("saved")
 
     # -- floors, walls and roofs -------------------------------------------
@@ -371,6 +374,8 @@ class Builder:
             level[fill], use[fill] = level[near[0], near[1]][fill], use[near[0], near[1]][fill]
             layer.level, layer.use, layer.names, layer.walls = level, use, names, walls
             layer.near = np.where(dist < 6, level[near[0], near[1]], -99)
+        square.square(self, cover, moved, st.clean_treads(self.plan))
+        for layer in self.layers:
             self.tidy(layer)
 
     def tidy(self, layer, wide=60):
@@ -750,7 +755,13 @@ class Builder:
         tally = collections.Counter()
         self.door_cells, self.hung = [], set()
         for number, layer in enumerate(self.layers):
-            for geom, (mm, kind) in zip(layer.parts["doors"], layer.door_meta):
+            for n, (geom, (mm, kind)) in enumerate(zip(layer.parts["doors"], layer.door_meta)):
+                if n in layer.seats:                 # on a wall that square.py moved
+                    axis, cells = layer.seats[n]
+                    placed = self.fit_door(layer, axis, cells[0][1 - axis], cells[0][axis], len(cells), tally)
+                    if placed:
+                        self.door_cells.append((number, mm, kind, placed))
+                        continue
                 rect = geom.minimum_rotated_rectangle
                 if rect.geom_type != "Polygon":
                     continue
@@ -1001,6 +1012,18 @@ class Builder:
                 want[1 - across] = max(3 + -(-rise // 2), int(size[1 - across]))
             for mm in (a, b):
                 out.append((self.layers.index(self.layer_at(mm)), box, want))
+        # A stair that climbs on past its last floor turns in its well twice as often.
+        for a, b, part in self.found[1]:
+            if a is None or b is not None or len(part) < 4:
+                continue
+            passed = [h for h in self.table if a <= h < part[-1][0] - 1000 and self.table[h] - self.table[a] in range(0, 9)]
+            if len(passed) < 2:
+                continue
+            box = sh.union_all([self.map.shape(p) for _, p, _ in part]).bounds
+            want = [int(np.ceil(box[2] - box[0])) + 1, int(np.ceil(box[3] - box[1])) + 1]
+            want[int(np.argmin(want))] -= 1
+            for i in {self.layers.index(self.layer_at(h)) for h in passed}:
+                out.append((i, box, want))
         return out
 
     def stairs(self):
@@ -1202,7 +1225,7 @@ class Builder:
             for r, c in np.argwhere(on):
                 h = int(level[r, c])
                 self.under_stairs[int(r) + r0, int(c) + c0] = h // 2
-                for y in range(-(-h // 2), -(-h // 2) + 3):
+                for y in range(-(-h // 2), h // 2 + 3):      # a head, half a block up: not more, or the house beside it stays open
                     w.hold[y - w.y0, r + r0, c + c0] = True
             f.option, f.width, f.steps = "as drawn", 2, {}
             f.path = [(r + r0, c + c0, int(flat[r, c]) // 2) for r, c in route]
@@ -1398,7 +1421,7 @@ class Builder:
         """No door may open onto a wall or a drop. One that does slides along its own wall to
         where both sides are open, or the wall behind it is opened, or it goes."""
         w = self.world
-        solid = ("wall", "floor", "landing")
+        solid = ("wall", "floor", "landing", "glass")
         tally = collections.Counter()
 
         def shut(q, y):
@@ -2192,8 +2215,9 @@ class Builder:
                     if w.kind(r, c, y + k) != "air":
                         break
                 if w.kind(r, c, y + k) == "floor" and w.clear(r, c, y + k - 1) and not w.held(r, c, y + k - 1) \
-                        and not any(w.held(r, c, y + j) for j in range(k)):
-                    w.put(r, c, y + k - 1, LAMP, "lamp")
+                        and not any(w.held(r, c, y + j) for j in range(k)) \
+                        and not (k == 3 and any(w.kind(r + a, c + b, y) in ("floor", "landing", "keep") for a, b in ((0, 0), (-1, 0), (1, 0), (0, -1), (0, 1)))):
+                    w.put(r, c, y + k - 1, LAMP, "lamp")          # over a step it would hang in the way
                     n += 1
         self.report["lamps"] = n
 
@@ -2227,7 +2251,7 @@ class Builder:
             for number, (mm, shape) in s["rooms"].items():
                 layer = self.layer_at(min(self.table, key=lambda h: abs(h - mm)))
                 y = self.table[min(self.table, key=lambda h: abs(h - mm))]
-                hit = cover([moved(layer, self.map.on(s["storey"]).shape(shape))], self.shape) & ~layer.walls
+                hit = square.across(layer, cover([moved(layer, self.map.on(s["storey"]).shape(shape))], self.shape)) & ~layer.walls
                 cells = np.argwhere(hit) if hit.any() else [q[:2] for q in self.cupboard.get(str(number), [])]
                 uses = np.bincount(layer.use[hit & (layer.level > -99)], minlength=1)
                 inside.append(dict(number=str(number), storey=s["storey"], use=layer.names[int(uses.argmax())] if uses.any() else "other",
@@ -2235,13 +2259,9 @@ class Builder:
         # Rooms the plan draws and gives no number.
         spaces = []
         for s in self.plan["storeys"].values():
-            known = sh.union_all([q.buffer(0) for _, q in s["rooms"].values()])
-            for mm, use, shape in s["slabs"]:
-                shape = sh.make_valid(shape)
-                if use in ("walkway", "deck", "floor") or shape.area < 4 or shape.intersection(known).area > 0.3 * shape.area:
-                    continue
+            for mm, use, shape in fronts.unnumbered(s):
                 layer = self.layer_at(mm)
-                hit = cover([moved(layer, self.map.on(s["storey"]).shape(shape))], self.shape) & ~layer.walls & (layer.level == self.table[mm])
+                hit = square.across(layer, cover([moved(layer, self.map.on(s["storey"]).shape(shape))], self.shape)) & ~layer.walls & (layer.level == self.table[mm])
                 if hit.sum() > 2:
                     spaces.append(dict(number=f"no number ({use})", storey=s["storey"], use=use,
                                        cells=[feet((int(r), int(c), self.table[mm])) for r, c in np.argwhere(hit)]))

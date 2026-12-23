@@ -335,7 +335,7 @@ y,z,x,n,block
 0,66,61,1,white_concrete
 0,66,73,1,white_concrete
 0,66,76,1,white_concrete
-0,66,86,1,white_concrete
+0,66,84,3,white_concrete
 0,66,87,1,stone_bricks
 0,66,88,6,smooth_stone
 0,67,17,12,smooth_stone
@@ -432,6 +432,7 @@ y,z,x,n,block
 0,73,51,1,white_concrete
 0,73,61,11,white_concrete
 0,73,73,1,white_concrete
+0,73,76,1,white_concrete
 0,73,82,1,white_concrete
 0,73,87,1,stone_bricks
 0,73,88,7,smooth_stone
@@ -1123,7 +1124,7 @@ y,z,x,n,block
 1,66,61,1,white_concrete
 1,66,73,1,white_concrete
 1,66,76,1,white_concrete
-1,66,86,1,white_concrete
+1,66,84,3,white_concrete
 1,66,87,1,"iron_bars[east=true,north=false,south=true,waterlogged=false,west=true]"
 1,66,88,1,"iron_bars[east=false,north=true,south=false,waterlogged=false,west=true]"
 1,66,93,1,"iron_bars[east=false,north=true,south=true,waterlogged=false,west=false]"
@@ -1202,6 +1203,7 @@ y,z,x,n,block
 1,73,51,1,white_concrete
 1,73,61,11,white_concrete
 1,73,73,1,white_concrete
+1,73,76,1,white_concrete
 1,73,82,1,white_concrete
 1,73,87,1,"iron_bars[east=false,north=true,south=true,waterlogged=false,west=false]"
 1,73,95,1,white_concrete
@@ -1661,7 +1663,7 @@ y,z,x,n,block
 2,66,61,1,white_concrete
 2,66,73,1,white_concrete
 2,66,76,1,white_concrete
-2,66,86,1,white_concrete
+2,66,84,3,white_concrete
 2,67,29,1,light_gray_concrete
 2,67,35,1,white_concrete
 2,67,61,1,white_concrete
@@ -1719,6 +1721,7 @@ y,z,x,n,block
 2,73,51,1,white_concrete
 2,73,61,11,white_concrete
 2,73,73,1,white_concrete
+2,73,76,1,white_concrete
 2,73,82,1,white_concrete
 2,73,95,1,white_concrete
 2,74,29,1,light_gray_concrete
@@ -2030,7 +2033,6 @@ y,z,x,n,block
 3,64,35,1,white_concrete
 3,64,40,48,light_blue_stained_glass
 3,65,35,1,white_concrete
-3,65,36,1,"lantern[hanging=true,waterlogged=false]"
 3,65,40,48,light_blue_stained_glass
 3,65,91,1,"lantern[hanging=true,waterlogged=false]"
 3,65,98,1,light_gray_concrete
@@ -2114,7 +2116,6 @@ y,z,x,n,block
 3,80,40,28,light_blue_stained_glass
 3,80,68,2,smooth_stone
 3,80,70,18,light_blue_stained_glass
-3,80,91,1,"lantern[hanging=true,waterlogged=false]"
 3,80,98,1,light_gray_concrete
 3,81,29,1,light_gray_concrete
 3,81,32,1,white_concrete

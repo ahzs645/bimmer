@@ -203,6 +203,42 @@ def drafty(K, places):
     return out
 
 
+def ajar(K, places):
+    """Rooms that cannot be shut: places where one walks out of a room through no door. Those of one or
+    two blocks are doorways without a door; wider ones are open fronts."""
+    air = (K == AIR) | (K == SLAB)
+    walk = air[:, 1:-1] & (K[:, 2:] == AIR) & np.isin(K[:, :-2], (SOLID, SLAB))
+    rooms = [r for r in places.get("inside", []) + places.get("spaces", []) if r["cells"]]
+    whose = np.zeros(walk.shape, np.int32)
+    for i, r in enumerate(rooms, 1):
+        for x, y, z in r["cells"]:
+            whose[x, y - 1, z] = i
+    plus = ndimage.generate_binary_structure(2, 1)
+    narrow, wide, shut = [], [], 0
+    for i, r in enumerate(rooms, 1):
+        y = r["cells"][0][1]
+        if r.get("use") in ("walkway", "deck") or "-S" in r["number"] or len(r["cells"]) < 2:
+            continue
+        a = np.array([c for c in r["cells"] if c[1] == y])[:, [0, 2]]
+        lo, hi = np.maximum(a.min(0) - 12, 0), a.max(0) + 13
+        box = slice(lo[0], hi[0]), y - 1, slice(lo[1], hi[1])
+        here = (whose[box] == i) & walk[box]
+        lab, n = ndimage.label(walk[box] & ~here)
+        size = np.bincount(lab.ravel(), minlength=n + 1)
+        other = np.bincount(lab.ravel(), (whose[box] > 0).ravel(), minlength=n + 1)
+        big = (size > 12) | (other > 1)                      # smaller: a corner of the room itself
+        big[0] = False
+        for k in np.unique(lab[[0, -1]]).tolist() + np.unique(lab[:, [0, -1]]).tolist():
+            big[k] = k > 0
+        here |= walk[box] & ~big[lab]
+        parts, m = ndimage.label(here & ndimage.binary_dilation(big[lab], plus), np.ones((3, 3)))
+        shut += m == 0
+        for k in range(1, m + 1):
+            q = np.argwhere(parts == k)
+            (narrow if len(q) < 3 else wide).append((r["number"], r["storey"], (int(q[0][0] + lo[0]), y, int(q[0][1] + lo[1])), len(q)))
+    return shut, narrow, wide
+
+
 def main():
     out = Path(sys.argv[1])
     K, F, grass = load(out / "blocks.csv")
@@ -273,6 +309,8 @@ def main():
     around, legs = detours(places, number, links)
     result["detours"] = dict(total=legs, around=around)
     result["drafts"] = drafty(K, places)
+    closed, gaps, fronts = ajar(K, places)
+    result["ajar"] = dict(closed=closed, gaps=gaps, open=fronts)
     # The paths outside: every cell of each on the same piece as the buildings.
     paths = places.get("paths", [])
     torn = [(p["id"], p["name"], int(sum(label[tuple(c)] != main_piece for c in p["cells"])), len(p["cells"])) for p in paths
@@ -308,9 +346,15 @@ def main():
     print(f"traps     {len(result['traps'])} holes one can fall into and not climb out of")
     print(f"detours   {len(around)} of {legs} legs of the source's walking network lead round the building instead")
     print(f"outside   {len(result['drafts'])} rooms the open air gets into with the doors shut")
+    print(f"closed    {closed} rooms have walls and doors all round, {len({r[:2] for r in gaps})} have a doorway without a door, "
+          f"{len({r[:2] for r in fronts})} are open to the hall")
     if paths:
         print(f"paths     {len(paths) - len(torn)} of {len(paths)} joined to the buildings without a jump")
     if "-v" in sys.argv:
+        for r in gaps:
+            print("  doorway without a door", *r)
+        for r in fronts:
+            print("  open", *r)
         for r in torn:
             print("  torn", *r)
         for r in lost:

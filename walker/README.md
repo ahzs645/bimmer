@@ -61,3 +61,18 @@ previous column by 0.1 while already a full block higher. That column needs 2.8 
   and only matters for ceilings between 2.3 and 2.4 above the feet.
 - It resolves x before z; vanilla starts with the larger component. The self-test therefore
   runs every scene in four rotations.
+
+## second/: the same walks on other physics
+
+A small Rust program on [`ghast-physics`](https://github.com/Crefax/Ghast) (MIT or Apache-2.0),
+Minecraft 26.4. No server or client, and nothing of Mojang's is downloaded.
+
+```sh
+make campus-second      # from the top folder; or:
+cargo run --release --manifest-path walker/second/Cargo.toml -- <build_dir> [--tour] [--doors hand|pass|open|closed] [--only TEXT]
+```
+
+It reads the same `blocks.csv`, `stairs.json` and `tours.json`. `--doors hand`, the default, starts
+with every door shut and clicks the one in the way. With `open`, every door stands open all
+the time, and some then block the way past: that is so in the game as well.
+Exit code: 0 all walk both ways, 1 some fail, 2 bad input.

@@ -93,6 +93,12 @@ def read_rules(path=RULES):
     return d["keep"] + d.get("open", [])
 
 
+def read_between(path=RULES):
+    """"straight": no wall between the pieces is bent. Without it the lattice stretches what lies there."""
+    path = Path(path)
+    return json.loads(path.read_text()).get("between", "") if path.exists() else ""
+
+
 def read_corners(plan, path=RULES):
     """Slanting hallways that are drawn again with square corners."""
     path = Path(path)
@@ -187,6 +193,7 @@ class Map:
         self.pieces = []                   # beside an opening: (polygon, turn, x, z, where it is cut or None), exact
         self.away = {}
         self.own = {}                      # storey -> rooms that are pieces of their own there
+        self.between = ""                  # "straight": no wall between the pieces is bent
         self.openings = []                 # the floor that opened: (polygon in blocks, its first side)
 
     def on(self, storey):
@@ -194,7 +201,9 @@ class Map:
         if not self.own.get(storey):
             return self
         m = Map(self.x0, self.z0, self.step, self.X, self.Z, self.angle, self.inside)
-        m.pieces = self.own[storey] + self.pieces
+        m.pieces, m.between = self.own[storey] + self.pieces, self.between
+        if m.between:
+            m.openings = self.openings
         return m
 
     def apart(self, k):
@@ -239,9 +248,9 @@ class Map:
         """This map without its exact pieces."""
         return self if not self.pieces else Map(self.x0, self.z0, self.step, self.X, self.Z, self.angle, self.inside)
 
-    def shape(self, geom, most=1.0, solid=False):
+    def shape(self, geom, most=1.0, solid=False, thin=False):
         """A geometry carried through the map, bending where the map bends.
-        `solid`: a wall. One that stands alone, a pillar, keeps its own shape."""
+        `solid`: a wall. One that stands alone, a pillar, keeps its own shape. `thin`: glass or a door."""
         if geom.is_empty:
             return geom
         x0, z0, x1, z1 = geom.bounds
@@ -254,23 +263,168 @@ class Map:
             if np.abs((p - p.mean(0)) @ turn.T - (to - to.mean(0))).max() > 0.6:
                 t = math.atan2(turn[1, 0], turn[0, 0])
                 return move(geom, t, np.median(to, axis=0) - turned(np.median(p, axis=0), t))
-        out, rest = [], geom
+        out, rest, thin = [], geom, self.between == "straight" and (solid or thin)
         for k, (area, *_) in enumerate(self.pieces):
             sh.prepare(area)
             if not area.intersects(rest):
                 continue
             whole = geom.area < 3 and area.contains(geom.centroid)      # a door or a tread is not cut in two
             part = sh.transform(rest if whole else rest.intersection(area), lambda p: self.exactly(k, p))
+            if not whole and self.pieces[k][4] is None:
+                out += self.joined(k, rest, solid, thin)
             out.append(part if self.pieces[k][4] is None else part.intersection(self.pieces[k][4]))
             # A wall between two rooms that move apart is a wall of both.
             rest = sh.Polygon() if whole else rest.difference(area.buffer(-0.45) if solid and self.apart(k) else area)
-        if not out:
+        if thin:
+            out += self.squared(rest)
+        elif not out:
             return self.bend(geom, most)
-        if not rest.is_empty:
+        elif not rest.is_empty:
             out.append(self.bend(rest, most))
         out = [g for q in out for g in sh.get_parts(q) if g.geom_type == geom.geom_type or g.geom_type == "Polygon"]
         out = sh.union_all([sh.make_valid(g) for g in out], grid_size=1e-6)
         return out if out.is_valid else sh.make_valid(out)
+
+    def corner(self, a, b, most=5.2):
+        """From where a wall was cut to where it goes on, round one square corner. a, b: the two ends of the cut."""
+        c, a, b = np.abs(np.subtract(*a)), np.mean(a, 0), np.mean(b, 0)
+        if not 0.15 < np.hypot(*(a - b)) < most:
+            return []
+        turn = sh.LineString([a, (b[0], a[1]) if c[0] < c[1] else (a[0], b[1]), b])
+        return self.clear([turn.buffer(np.clip(c.max() / 2, 0.05, 0.3), cap_style="square", join_style="mitre")])
+
+    def clear(self, parts):
+        """Without what would stand across a hall that was let open."""
+        return [g for g in parts if not any(g.intersection(gap.buffer(2)).length > min(6, 0.6 * g.length) for gap, *_ in self.openings)]
+
+    def joined(self, k, geom, solid, thin=False, least=0.3, most=5.2):
+        """What fills the joint where one wall or floor crosses the edge of a piece and its two
+        halves end up apart: straight from the one to the other. Not over a hall that was let open,
+        and not for a wall that lies along the edge."""
+        area, out = self.pieces[k][0], []
+        cut = geom.intersection(area.boundary)
+        for line in sh.get_parts(sh.line_merge(cut) if cut.geom_type == "MultiLineString" else cut):
+            if line.geom_type != "LineString" or line.length < 0.05 or solid and line.length > 1:
+                continue
+            p = np.asarray(sh.segmentize(line, 0.5).coords)
+            way = (p[-1] - p[0]) / max(np.hypot(*(p[-1] - p[0])), 1e-9) * 0.03
+            mid = np.array(line.interpolate(0.5, normalized=True).coords[0])
+            side = next((n for n in (np.array([way[1], -way[0]]), np.array([-way[1], way[0]])) if not area.contains(sh.Point(mid + n))), None)
+            if side is None:
+                continue
+            other = next((j for j, q in enumerate(self.pieces) if j != k and q[0].contains(sh.Point(mid + side))), None)
+            if other is not None and self.pieces[other][4] is not None:
+                continue
+            a = self.exactly(k, p)
+            b = self.exactly(other, p) if other is not None else Map.forward(self.plain(), p + side)
+            if thin:                                        # straight; beside no piece it is for squared()
+                out += self.corner(a[[0, -1]], b[[0, -1]]) if other is not None and line.length < 1 else []
+                continue
+            far = np.hypot(*(a - b).T)
+            for i in range(len(p) - 1):
+                if least < far[i:i + 2].max() < most:
+                    fill = sh.convex_hull(sh.MultiPoint([*a[i:i + 2], *b[i:i + 2]]))
+                    if solid:                               # halves that slid past each other leave no width
+                        fill = fill.buffer(0.1, join_style="mitre")
+                    if fill.area > 0.02 and not any(fill.intersection(gap).area > 0.3 * fill.area for gap, *_ in self.openings):
+                        out.append(fill)
+        return out
+
+    def squared(self, geom, thick=1.2):
+        """A wall between the pieces, straight. Each edge lies along the axis it is nearest to; the lattice
+        says only where, and the two faces of a wall stay as far apart as they were. A wall that comes
+        out of a piece goes on in line with it, and where the ends of one wall do not line up it goes
+        round a square corner. What is round goes as it is."""
+        out = []
+        for poly in (g for g in sh.get_parts(geom) if g.geom_type == "Polygon" and g.area > 1e-3):
+            near = [k for k, q in enumerate(self.pieces) if q[0].distance(poly) < 0.05]
+            near = [k for k in near if not self.apart(k)] or near
+            home = [(-self.pieces[k][0].buffer(0.05).intersection(poly.boundary).length, k) for k in near if self.pieces[k][0].buffer(0.8).covers(poly)]
+            home = min(home)[1] if home and (len(near) == 1 or poly.length > 2.5) else None
+            if home is not None:                            # a sliver along the edge of a piece
+                out.append(sh.transform(poly, lambda p: self.exactly(home, p)))
+                continue
+            poly = poly.simplify(0.06)
+            rings = [np.asarray(q.coords)[:-1] for q in (poly.exterior, *poly.interiors)]
+            p, first = np.concatenate(rings), np.cumsum([0] + [len(q) for q in rings])
+            ends = np.concatenate([np.r_[a + 1:b, a] for a, b in zip(first[:-1], first[1:])])      # edge i: from i to ends[i]
+            at, pin = Map.forward(self.plain(), p), np.full(len(p), -1)
+            for k in near:
+                on = (pin < 0) & (sh.distance(self.pieces[k][0], sh.points(p)) < 0.05)
+                if on.any():
+                    pin[on], at[on] = k, self.exactly(k, p[on])
+            along, mid = p[ends] - p, (p + p[ends]) / 2
+            size, way = np.maximum(np.hypot(*along.T), 1e-9), np.arctan2(along[:, 1], along[:, 0])
+            step = along * (np.clip(size, .5, 3) / size / 2)[:, None]
+            image = Map.forward(self.plain(), mid + step) - Map.forward(self.plain(), mid - step)
+            to = np.arctan2(image[:, 1], image[:, 0])
+            held = np.flatnonzero(pin >= 0)
+            if len(held):                                   # beside a piece it turns as the piece does
+                far = np.hypot(*(mid[:, None] - p[held][None]).transpose(2, 0, 1))
+                to = np.where(far.min(1) < 4, way + np.array([self.pieces[k][1] for k in pin[held]])[far.argmin(1)], to)
+            back = np.empty_like(ends)
+            back[ends] = np.arange(len(ends))
+            bow = np.abs(np.degrees(np.angle(np.exp(1j * (way - way[back])))))
+            cut = (pin >= 0) & (pin == pin[ends]) & (size < 1)          # not a face: where the piece's edge cuts it
+            soft = (bow > 3) & (bow < 35) & ~cut & ~cut[back]
+            bent = (size < 2) & (soft | soft[ends]) & (soft.sum() > 5)          # one kink is no curve
+            if size[bent].sum() > 0.4 * size.sum():         # a round wall: with its piece, or else as its stair goes
+                out.append(sh.transform(poly, lambda q: self.exactly(pin[held[0]], q)) if len(held) else self.bend(poly))
+                continue
+            level, goal = np.abs(np.cos(to)) > 0.7, at.copy()
+            face = (np.abs(fold(np.degrees(to))) < 12) & ~bent & ~cut
+            unit = along / size[:, None]
+            joins = nx.Graph()                              # points on one line, with how far across it they are
+            for axis in (0, 1):                             # an edge along z has one x, one along x has one z
+                joins.clear()
+                joins.add_nodes_from(range(len(p)))
+                mine = np.flatnonzero(face & (level == (axis == 1)))
+                joins.add_edges_from((int(i), int(ends[i]), dict(by=(int(i), 0.0))) for i in mine)
+                for i in mine:
+                    normal = np.array([-unit[i][1], unit[i][0]])
+                    for j in mine:
+                        if j <= i or abs(unit[i] @ unit[j]) < 0.998:
+                            continue
+                        gap = (mid[j] - p[i]) @ normal
+                        s = np.sort([(p[j] - p[i]) @ unit[i], (p[ends[j]] - p[i]) @ unit[i]])
+                        both = s.clip(0, size[i])
+                        other = 0.03 < abs(gap) < thick and np.ptp(both) > 0.2 and \
+                            poly.contains(sh.Point(p[i] + unit[i] * both.mean() + normal * gap / 2))
+                        if other or abs(gap) < 0.1 and max(s[0] - size[i], -s[1]) < 1:       # its other face, or more of the same
+                            side = np.array([-math.sin(to[i]), math.cos(to[i])])[axis]
+                            joins.add_edge(int(i), int(j), by=(int(i), gap * np.sign(side)))
+                weight = np.bincount(np.r_[mine, ends[mine]], np.r_[size[mine], size[mine]], len(p)) + 1e-3
+                for body in nx.connected_components(joins):
+                    if len(body) < 2:
+                        continue
+                    root = min(body)
+                    off = {root: 0.0}
+                    for a, b in nx.bfs_edges(joins, root):
+                        i, gap = joins[a][b]["by"]
+                        off[b] = off[a] + (gap if a == i else -gap)
+                    body = np.array(sorted(body))
+                    gaps = np.array([off[i] for i in body])
+                    some = pin[body] >= 0
+                    if some.any():                          # the piece it comes out of says where
+                        some = pin[body] == pin[body][some].min()
+                    else:
+                        some = slice(None)
+                    goal[body, axis] = np.average((at[body, axis] - gaps)[some], weights=weight[body][some]) + gaps
+            loops = [goal[a:b] for a, b in zip(first[:-1], first[1:])]
+            new = sh.make_valid(sh.Polygon(loops[0], loops[1:]))
+            wide = lambda g: g.length / 4 - math.sqrt(max(g.length ** 2 / 16 - g.area, 0))        # noqa: E731, of a strip
+            if wide(new) > 1.6 * max(wide(poly), *size[cut], 0):         # its faces went apart
+                gone = {}
+                for i in np.flatnonzero(cut):
+                    gone.setdefault(pin[i], at[[i, ends[i]]])
+                gone = list(gone.values())
+                out += self.corner(*gone[:2], 15) if len(gone) > 1 else \
+                    [sh.transform(poly, lambda q: self.exactly(near[0], q))] if near else [self.bend(poly)]
+                continue
+            out += self.clear(g for g in sh.get_parts(sh.get_parts(new)) if g.geom_type == "Polygon")
+            for i in np.flatnonzero(cut):                   # where it leaves a piece
+                out += self.corner(at[[i, ends[i]]], goal[[i, ends[i]]])
+        return out
 
     def inverse_grid(self, w, h):
         """Source x, z for the centre of every block column (nan outside)."""
@@ -298,6 +452,8 @@ def straighten(plan, scale=1.0, reach=5.0, weights=(1.0, 0.03, 0.002), passes=14
     seg = wall_segments(plan)
     if rules is None:                      # they name places of the main campus
         rules = [] if "table" in plan else read_rules()
+    between = read_between() if rules else ""
+    text = json.dumps([rules, between] if between else rules, sort_keys=True)
     families = axis_families(seg)
     base = float(fold(families[0][0]))     # the smallest turn, so north stays up
     footprint = sh.union_all([p for s in plan["storeys"].values()
@@ -309,7 +465,7 @@ def straighten(plan, scale=1.0, reach=5.0, weights=(1.0, 0.03, 0.002), passes=14
     gx, gz = x0 + np.arange(nx_) * STEP, z0 + np.arange(nz) * STEP
     cx, cz = np.meshgrid(gx[:-1] + STEP / 2, gz[:-1] + STEP / 2)
     inside = sh.contains_xy(footprint, cx, cz)
-    if before is not None and not before.fits(scale, rules):
+    if before is not None and not before.fits(scale, text):
         before = None
     if before is not None:
         m = before.map
@@ -319,7 +475,7 @@ def straighten(plan, scale=1.0, reach=5.0, weights=(1.0, 0.03, 0.002), passes=14
         stood = np.zeros_like(inside)
         stood[on] = m.inside[i[on], j[on]]
         if (inside & ~stood).sum() * STEP ** 2 < 150 and on[inside].all():
-            m.kept = "all"
+            m.kept, m.between = "all", between
             return m
 
     # Which axis system is each place on? Votes of nearby walls, by length.
@@ -428,10 +584,13 @@ def straighten(plan, scale=1.0, reach=5.0, weights=(1.0, 0.03, 0.002), passes=14
     X, Z = grain(X), grain(Z)
     m = Map(x0, z0, STEP, X, Z, angle, inside)
     m.families, m.turn, m.label, m.seam, m.scale = families, turn, label, seam, scale
-    m.rules, m.held = json.dumps(rules, sort_keys=True), held
+    m.rules, m.held = text, held
+    m.between = between
     part(m, rules, kept, base)
     if kept:
         square_rooms(m, plan, kept, base)
+        if between:
+            whole_stairs(m, plan)
     m.kept = "none" if before is None else "old ground"
     return m
 
@@ -517,6 +676,29 @@ def square_rooms(m, plan, kept, base, most=0.25):
             fixed[k] = fixed[k].union(move(g, t, to))
     for v in m.own.values():
         v.sort(key=lambda p: p[0].area)                         # a room in a room before the one around it
+
+
+def whole_stairs(m, plan, most=0.25):
+    """A stair that would bend is a piece too, the same one on every storey: it goes with the room
+    or the piece that holds most of it, or else as the ground does, a straight one square to the grid."""
+    kept = list(m.pieces)
+    wells = sh.union_all([sh.make_valid(t[1]).buffer(0.3) for s in plan["storeys"].values() for t in s["treads"]])
+    for p in sh.get_parts(wells):
+        q = sh.get_coordinates(sh.segmentize(p.boundary, 1.0))
+        to = m.forward(q)
+        a, b = q - q.mean(0), to - to.mean(0)
+        u, _, v = np.linalg.svd(a.T @ b)
+        turn = (u @ np.diag([1, np.sign(np.linalg.det(u @ v))]) @ v).T
+        if np.abs(a @ turn.T - b).max() <= most:
+            continue
+        t = math.atan2(turn[1, 0], turn[0, 0])
+        room = next((o for o in [o for v in m.own.values() for o in v] + kept if o[0].intersection(p).area > 0.5 * p.area), None)
+        box = p.minimum_rotated_rectangle
+        if p.area > 0.8 * box.area:
+            side = np.diff(box.exterior.coords[:2], axis=0)[0]
+            t -= math.radians(float(fold(math.degrees(math.atan2(side[1], side[0]) + t))))
+        x, z = grain(to.mean(0) - turned(q, t).mean(0))
+        m.pieces.insert(0, (p.buffer(0.3), *(room[1:4] if room else (t, float(x), float(z))), None))
 
 
 def turned(p, t):

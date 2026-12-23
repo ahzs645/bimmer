@@ -16,7 +16,6 @@ from __future__ import annotations
 
 import collections
 import csv
-import json
 from pathlib import Path
 
 import numpy as np
@@ -38,7 +37,7 @@ class Layout:
 
     def fits(self, scale, rules):
         """Was it solved for this scale and these rules (campus/straight.json)? Else it starts anew."""
-        return self.map.scale == scale and self.map.rules == json.dumps(rules, sort_keys=True)
+        return self.map.scale == scale and self.map.rules == rules
 
     @classmethod
     def of(cls, m, layers):

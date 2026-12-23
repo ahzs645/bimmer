@@ -232,3 +232,15 @@ stair and room can be reached.
 
 So the outside stairs and the check for holes in CAMPUS.md are our own. The page of tips of
 BuildTheEarth and the article on MIT could not be read this time.
+
+## Addendum: how others test, and what we took (researched 2026-12)
+
+| Tool | What it is | Use here |
+|---|---|---|
+| [ghast-physics](https://docs.rs/ghast-physics) ([source](https://github.com/Crefax/Ghast)) | Minecraft's player movement in Rust, for 1.8.9 to 26.4, compared by its authors with recordings of the real game; MIT or Apache-2.0; young | **taken**: `walker/second` |
+| [mineflayer-pathfinder](https://github.com/PrismarineJS/mineflayer-pathfinder) | a bot that finds its way to a goal on a real server; MIT | no: needs a server, and by default digs, jumps and builds |
+| [azalea](https://github.com/azalea-rs/azalea) | bots in Rust with their own physics; MIT; unfinished by its own account | no: needs a server |
+| [HeadlessMC](https://github.com/headlesshq/headlessmc) | starts the real game without a screen; MIT | would be the last word, but needs Mojang's files and a yes to its licence |
+| [Microsoft's GameTest samples](https://github.com/microsoft/minecraft-scripting-samples) | tests that run inside Bedrock Edition | no: another edition |
+
+We found nobody who checks the stairs and rooms of a built map this way.

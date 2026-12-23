@@ -30,7 +30,7 @@ corrected first, and the blocks are laid out from the corrected plan.
 | 2 | `correct.py`, `campus/straight.json` | **Straightens by rules** ([below](#straight-by-rules-not-by-warping)). Every named part of the campus is a solid piece: it turns square and moves, and never bends. Only the hallway ground between two pieces gives. |
 | 3 | `snap.py` | **Puts walls on whole blocks.** Each wall run gets one integer. All storeys are solved together, so walls stay stacked, and no room or corridor may close. |
 | 4 | `stairs.py` | **Re-plans every stair** (below). |
-| 5 | `build.py`, `garden.py` | Floors, walls, doors, stairs, lifts, rails, windows, seating, lamps, ground. Writes `blocks.csv` like the rest of this repo. |
+| 5 | `build.py`, `square.py`, `fronts.py`, `garden.py` | Squares what is still slanted ([below](#no-warp-snap-to-straight)), then floors, walls, doors, stairs, lifts, rails, windows, seating, lamps, ground. Writes `blocks.csv` like the rest of this repo. |
 | 6 | `grounds.py`, `trees.py` | **Lays the whole site** on the LiDAR ground ([below](#the-ground-the-slopes-and-everything-between-the-buildings)). |
 | 7 | `audit.py`, `walker/` | Proves you can walk it (below). |
 
@@ -82,10 +82,40 @@ What happens with them, in `settle()` and `square_rooms()`:
 3. No two may stand on the same ground. A pair that does parts by the least it takes.
 4. A room is never in two pieces. One that lies between pieces becomes a piece of its
    own: it turns square, moves up to 3 blocks to stand clear, and is trimmed where it still overlaps.
-5. The hallway ground between them is stretched to connect. Nothing else is.
+5. The hallway *ground* between them is stretched to connect. With `"between": "straight"` in
+   `campus/straight.json`, as it is now, no wall there is bent: see
+   [below](#no-warp-snap-to-straight). Without that line the walls stretch with the ground.
+6. A wall or floor that is one in the plan and lies across a joint is joined again straight
+   across it (`joined()`), up to five blocks. Without that the front of the bookstore had two holes.
 
-Of 1,207 rooms, 6 are still bent by more than 25 cm: the bookstore, three outlines of one
-L-shaped room round its corner, a hall in 04 and the outdoor theatre.
+The round stair of the Agora is part of the bookstore's piece as a whole, with both walls it
+passes between. Before, only its lower half was, and the upper half was pulled askew.
+
+The floors of 21 rooms of the main campus are still bent by more than 25 cm, because they lie across
+a joint. Their walls are not.
+
+#### No warp, snap to straight
+
+The stretched ground between the pieces decides only *where* a wall goes, never what shape it has:
+
+* **A wall runs along the axis it is nearest to**, both its faces as far apart as drawn. Where
+  it comes out of a piece it goes on in line with that piece, and where its two ends do not
+  line up it turns one square corner (`squared()` in `correct.py`).
+* **A stair is never bent.** One that would be is a small piece of its own, the same on every
+  storey (`whole_stairs()`). Before, 261 treads were bent by more than 10 cm, now 8 are.
+* **What is still slanted on the grid is squared there** (`square.py`), after the floors are laid
+  and before anything is built. A slanted stretch is taken out and its ends are joined by an L,
+  or by a Z with one step. A line counts only if every room keeps its neighbours, two
+  clear blocks and at least three quarters of its floor, if stairs and the walking network stay
+  on their side, and if every door on it finds a new place between the same two rooms. If
+  none does, the wall stays slanted.
+
+Measured on the walls of the main campus: 346 blocks in 43 places stood in slanted or jagged stretches,
+now 189 in 23. Of the 14 that `square.py` found and left, 11 are round and three are kept slanted because
+every square line would cost a room or a door: beside 04 on the third floor, and two on the first
+floor, by the Agora and south of the bookstore.
+
+What is drawn round stays round: the theatre in 06, the stair towers, the Agora stairs.
 
 To keep another hallway straight, draw round it on PGMaps' map, add its corners as an
 `area`, and run `make campus`. The layout is solved anew when the rules change.
@@ -142,11 +172,11 @@ to give it (`flanks` in `snap.py`). The first option that works is kept:
 | Option | What it may do | Main | 14 | 11 |
 |---|---|---|---|---|
 | `as drawn` | outdoors: every tread at its own height, over its full width | 4 | | |
-| `wide` | two blocks wide, inside the well, near the drawn heights | 48 | 4 | 1 |
-| `wide, moved` | heights free, up to a block of floor beside the well | 10 | 5 | |
-| `wide, cut in` | also cut partitions beside the well | 19 | | |
-| `faithful`, `adapted` | one block wide, inside the well | 2 | | |
-| `opened`, `widened`, `carved` | one block wide, cutting or using floor beside the well | | | |
+| `wide` | two blocks wide, inside the well, near the drawn heights | 43 | 4 | 1 |
+| `wide, moved` | heights free, up to a block of floor beside the well | 12 | 5 | |
+| `wide, cut in` | also cut partitions beside the well | 22 | | |
+| `faithful`, `adapted` | one block wide, inside the well | 1 | | |
+| `opened`, `widened`, `carved` | one block wide, cutting or using floor beside the well | 1 | | |
 | `ladder` | a ladder shaft | | | |
 The one-block options are what is left for wells that hold no more. There,
 turning on a step costs as much as four more steps. Two flights are
@@ -154,6 +184,7 @@ still one block wide: the spiral on top of 07-S204, and a short one by the 07 at
 
 Stairs whose drawing stops at the cutting plane are continued up their own well.
 One, 07-S204, passes its last floor and climbs on to the top of a tower.
+Its well gets a block more each way, because it turns more often than the others.
 A stair whose own steps would shut its landing in is planned again.
 Each end of a flight aims for the side of the well where the drawn flight comes in or out.
 Flights over each other are solved as one well, from the bottom, from the top and from
@@ -179,9 +210,8 @@ because two rails that touch only at their tips let a player through. A rail tha
 would block a door or part one place from another is taken away again.
 A landing one block up from the floor gets one too: step off it, and the only way
 back is a jump.
-The campus has 2,757 blocks of rail, 313 of them corner posts. In 11 places no rail
-fits: ten are a drop of two blocks onto the steps of the stair itself, where a rail would be
-in its headroom, and one is a drop of a single block. Minecraft takes no health for a fall of three.
+The campus has 2,656 blocks of rail, 292 of them corner posts. In 12 places no rail
+fits: it would stand in the headroom of a stair or in the way. Minecraft takes no health for a fall of three.
 
 Slots between a landing and a wall are floored over, and holes beside a flight
 that one could step into and not leave are filled.
@@ -207,6 +237,23 @@ is open to the air. In the version before this, it was 184 rooms.
 
 Windows are read from the panes of the shell, in both shades of glass it uses, and stand at
 their real height, on the courtyard side as well.
+
+### Rooms that can be shut
+
+The drawings also leave openings *inside*: a doorway whose door is not drawn, or the folding
+gate of the bookstore. `fronts.py` closes them once everything else stands:
+
+* A doorway of one or two blocks gets a door, or a pair. So do those of rooms the plan gives no
+  number.
+* A wider mouth, up to 9 blocks, of a room that has walls on at least 80 % of its edge gets a
+  glass front with a double door. The bookstore has one.
+* Where the plan has a wall and the blocks do not, it is wall again.
+* Halls, stairwells, the cafeteria, the round theatre, the open floors of building 14 and
+  niches beside a hallway stay as open as they are drawn.
+
+`audit.py` counts what is left on the line `closed`. On the campus 1,330
+rooms have walls and doors all round (1,230 before, on the older map). In 33 a doorway is left where no
+door fits, and 30 are open to the hall, as drawn.
 
 ### Glass roofs
 
@@ -385,13 +432,21 @@ the middle. It may not jump.
 | Routes from the lawn, both ways | 461 of 461 |
 | Paths joined to each other and walkable | 57 of 57 |
 | Room stops of the source reached | 1020 of 1020 |
-| Rooms entered, those without a number included | 1538 of 1544 |
+| Rooms entered, those without a number included | 1538 of 1545 |
 | Doorways with a wall, earth or a drop on one side | none |
-| Junctions of the walking network | 4798 of 4801 |
-| Steps of that network that go as straight here as in the source | 3631 of 3631 |
+| Junctions of the walking network | 4800 of 4801 |
+| Steps of that network that go as straight here as in the source | 3634 of 3634 |
 
 Every stair PGMaps names (87 stops in the three buildings) has a built flight.
 Another `SCALE` is built and walked by the same command, and stops if it fails.
+
+**A second opinion.** `make campus-second` walks all of it again with `walker/second`, a small Rust
+program on [ghast-physics](https://github.com/Crefax/Ghast). That is other code than
+prismarine's, for the newest version of the game (26.4 instead of 1.20.4), and its authors compare
+it with recordings of the real game. In it every door starts shut, and the visitor clicks the one
+in the way. Result: all 93 stairs, 29 ladders and 461 routes, both ways, and all 2,184 careless walks.
+With a block put across 12 stairs picked at random, it names those 12 and no other. It needs
+`cargo` and is not part of `make campus`.
 
 `selftest.py` runs it all on a made-up building with a wing at 30 degrees. It
 also takes a step out of each stair and a block out of an outside wall and checks that
@@ -507,7 +562,7 @@ follow their rooms even then.
   picked at random were opened by hand and walked through, four of them at the
   second try. In the game,
   placing or breaking a block beside a stair can bend it into a corner.
-* In 11 places an edge has no rail (see [above](#rails-guards-and-pits)). One careless walk of 2,184
+* In 12 places an edge has no rail (see [above](#rails-guards-and-pits)). One careless walk of 2,184
   went over such an edge, and came down on the stair below it.
 * The sports hall has no windows: the source draws none. Both detached buildings stand
   about 15 degrees off their true angle, so that their walls are straight.

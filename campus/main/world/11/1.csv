@@ -516,6 +516,7 @@ y,z,x,n,block
 3,14,18,3,white_concrete
 3,14,31,1,white_concrete
 3,14,36,1,white_concrete
+3,14,39,1,"oak_door[facing=east,half=lower,hinge=left,open=false,powered=false]"
 3,14,43,1,light_gray_concrete
 3,15,8,1,white_concrete
 3,15,11,1,white_concrete
@@ -703,6 +704,7 @@ y,z,x,n,block
 4,14,18,3,white_concrete
 4,14,31,1,white_concrete
 4,14,36,1,white_concrete
+4,14,39,1,"oak_door[facing=east,half=upper,hinge=left,open=false,powered=false]"
 4,14,43,1,light_gray_concrete
 4,15,8,1,white_concrete
 4,15,11,1,white_concrete
@@ -868,6 +870,7 @@ y,z,x,n,block
 5,14,17,4,white_concrete
 5,14,31,1,white_concrete
 5,14,36,1,white_concrete
+5,14,39,1,white_concrete
 5,14,43,1,light_gray_concrete
 5,15,5,1,"stone_brick_stairs[facing=north,half=bottom,shape=straight,waterlogged=false]"
 5,15,8,1,white_concrete

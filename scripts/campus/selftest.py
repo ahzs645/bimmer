@@ -11,6 +11,7 @@ import json
 import subprocess
 import sys
 import tempfile
+import types
 from pathlib import Path
 
 import numpy as np
@@ -23,6 +24,8 @@ import audit as checks  # noqa: E402
 import build
 import correct  # noqa: E402
 import edits  # noqa: E402
+import fronts  # noqa: E402
+import square  # noqa: E402
 import layout  # noqa: E402
 import grounds  # noqa: E402
 import pieces  # noqa: E402
@@ -257,6 +260,70 @@ def detours_seen():
     return good
 
 
+def joints_close():
+    """A wall and a floor that lie across the joint of two pieces are still one when the pieces part."""
+    m = correct.Map(0, 0, 1.0, *np.meshgrid(np.arange(41.), np.arange(21.)), np.zeros((21, 41)), np.ones((21, 41), bool))
+    m.X[:, 20:] += 4
+    m.pieces = [(sh.box(-1, -1, 19.8, 21), 0, 0, 0, None), (sh.box(20.2, -1, 41, 21), 0, 4, 1, None)]
+    wall, floor = m.shape(sh.box(5, 5, 35, 5.2), solid=True), m.shape(sh.box(5, 5, 35, 15))
+    good = check(wall.geom_type == "Polygon" and floor.geom_type == "Polygon" and floor.area > 335, "joints: a wall and a floor across one stay whole")
+    m.openings = [(sh.box(19, -1, 25, 21), None, None)]
+    return good & check(m.shape(sh.box(5, 5, 35, 5.2), solid=True).geom_type == "MultiPolygon", "joints: but no wall crosses a hall let open")
+
+
+def walls_square():
+    """A slanted wall with a door between two rooms: straight arms, the same two rooms, and the door still between them."""
+    H, W = 24, 30
+    walls = np.zeros((H, W), bool)
+    walls[[2, 21]] = walls[:, [2, 27]] = True
+    walls[:2] = walls[22:] = walls[:, :2] = walls[:, 28:] = False
+    for r in range(3, 21):                                   # one block over for every two down
+        walls[r, 11 + min(max((r - 6) // 2, 0), 5)] = True
+    inside = np.zeros((H, W), bool)
+    inside[3:21, 3:27] = True
+    floor = inside & ~walls
+    layer = types.SimpleNamespace(walls=walls, mass=np.zeros((H, W), bool), names=["deck", "other"], use=np.ones((H, W), int), level=np.where(floor, 0, -99),
+                                  near=np.zeros((H, W), int), wall={(int(r), int(c)): False for r, c in np.argwhere(walls)}, seats={}, swaps=[])
+    none, cross = np.zeros((H, W), bool), next(q for q in np.argwhere(walls) if q[0] == 11 and 2 < q[1] < 27)
+    doors = [(0, cross[0] + .5, cross[1] + .5, 1, (0.0, 1.0))]
+    slanted = square.crooked(walls)
+    what = [square.one(layer, m, none, none, none, doors, np.zeros((H, W), bool), none, 4) for m, _ in slanted]
+    two, n = square.ndimage.label(~layer.walls & inside)
+    good = check(what == ["done"] and not square.crooked(layer.walls) and n == 2 and min(np.bincount(two.ravel())[1:]) > 100,
+                 "walls: a slanted one between two rooms gets square corners")
+    axis, cells = layer.seats.get(0, (0, []))
+    r, c = cells[0] if cells else (0, 0)
+    sides = {int(two[r, c - 1]), int(two[r, c + 1])} if axis == 0 else {int(two[r - 1, c]), int(two[r + 1, c])}
+    return check(layer.walls[r, c] and sides == {1, 2}, "walls: and its door still joins the two") and good
+
+
+def rooms_shut():
+    """A doorway without a door gets one, a wide mouth a glass front, a lost wall is wall again, a big opening stays."""
+    H, W = 24, 60
+    w = build.World((H, W), -2, 8)
+    walls = np.zeros((H, W), bool)
+    walls[[2, 12, 20]] = walls[:, [2, 15, 30, 44, 57]] = True
+    walls[13:20] = False
+    walls[13:20, [2, 57]] = True
+    walls[12, 8], walls[12, 20:24], walls[12, 34:38], walls[12, 46:56] = False, False, False, False
+    for r, c in np.argwhere(np.ones((H, W), bool)):
+        w.put(r, c, -1, "minecraft:stone", "floor")
+        for y in range(3 * walls[r, c]):
+            w.put(r, c, y, "minecraft:stone", "wall")
+    rooms = {n: (0, sh.box(a, 3, b, 12)) for n, a, b in (("one", 3, 15), ("shop", 16, 30), ("lost", 31, 44), ("cafe", 45, 57))}
+    drawn = [sh.box(2, 12, 8, 13), sh.box(9, 12, 20, 13), sh.box(24, 12, 46, 13), sh.box(2, 2, 58, 3), *(sh.box(c, 2, c + 1, 13) for c in (2, 15, 30, 44, 57))]
+    layer = types.SimpleNamespace(walls=walls, names=["floor", "other"], use=np.ones((H, W), int), ceiling=np.full((H, W), 3), swaps=[])
+    same = types.SimpleNamespace(shape=lambda g: g)
+    b = types.SimpleNamespace(world=w, shape=(H, W), table={0: 0}, layer_at=lambda h: layer, map=types.SimpleNamespace(on=lambda s: same), door_cells=[], hung=set(),
+                              report={}, plan=dict(storeys={"1": dict(storey="1", rooms=rooms, slabs=[], walls=[(0, g) for g in drawn], doors=[], glass=[])}))
+    b.hang = lambda cells, y, axis: [w.put(*q, y + k, "minecraft:oak_door[facing=south]", "door") for q in cells for k in (0, 1)]
+    fronts.close(b, build.cover, lambda layer, g: g, build.WALL_IN)
+    row = "".join({"air": ".", "wall": "#", "door": "D", "glass": "G"}[w.KINDS[k]] for k in w.use[2, 12])
+    want = "#" * 8 + "D" + "#" * 11 + "GDDG" + "#" * 10
+    good = check(row[:34] == want and row[46:56] == "." * 10, "rooms shut: a door, a shop front, and the cafe stays open")
+    return good & check("." not in row[34:38] and "G" not in row[34:38], f"rooms shut: a lost wall is wall again {row[34:38]}")
+
+
 def grounds_hold():
     """The slope rule, a tree stored as one line, and a thing outdoors that goes with the slope."""
     rng = np.random.default_rng(1)
@@ -338,7 +405,7 @@ def ladder_works():
 
 
 def main():
-    good = check(ladder_works(), "a shaft too tight for stairs gets a ladder") & grounds_hold() & rules_hold() & corner_squared() & detours_seen()
+    good = check(ladder_works(), "a shaft too tight for stairs gets a ladder") & grounds_hold() & rules_hold() & corner_squared() & detours_seen() & joints_close() & walls_square() & rooms_shut()
     with tempfile.TemporaryDirectory() as tmp:
         good &= plan_amended(Path(tmp)) & edits_survive(Path(tmp))
     with tempfile.TemporaryDirectory() as tmp:
