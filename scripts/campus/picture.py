@@ -17,7 +17,7 @@ import numpy as np
 from PIL import Image, ImageDraw
 
 COLOUR = {
-    "white_concrete": (70, 74, 80), "light_gray_concrete": (38, 41, 46), "polished_diorite": (110, 114, 120),
+    "light_gray_wool": (222, 222, 218), "white_concrete": (70, 74, 80), "light_gray_concrete": (38, 41, 46), "polished_diorite": (110, 114, 120),
     "glass": (120, 196, 232), "light_blue_stained_glass": (150, 210, 235), "oak_door": (236, 140, 30),
     "ladder": (214, 60, 190), "stone_brick_stairs": (214, 48, 48), "stone_bricks": (236, 170, 160),
     "smooth_stone": (226, 226, 222), "polished_andesite": (214, 224, 230), "birch_planks": (232, 218, 176),
@@ -33,6 +33,11 @@ COLOUR = {
     "sea_lantern": (250, 240, 170), "campfire": (240, 120, 40), "smooth_stone_slab": (190, 190, 186),
 }
 
+
+# A room's colour says what it is for, as on PGMaps' own map. In the world floors are floors.
+TINT = {"staff": (226, 190, 194), "teaching": (246, 214, 140), "lab": (200, 186, 226), "study": (180, 220, 190),
+        "meeting": (248, 222, 170), "office": (232, 218, 176), "retail": (228, 184, 214), "dining": (232, 178, 140),
+        "suite": (214, 206, 200), "other": (236, 228, 220), "washroom": (176, 206, 226)}
 
 # From outside, walls in their own colours; on a plan they are ink.
 OUTSIDE = {"white_concrete": (222, 226, 226), "light_gray_concrete": (158, 158, 150), "polished_diorite": (192, 193, 194),
@@ -57,7 +62,7 @@ def grid(path):
     return g, names, colour
 
 
-def plan(g, names, colour, y, storey=4):
+def plan(g, names, colour, y, storey=4, rooms=(), corner=(0, 0)):
     """The floor at feet height y: what stands on it, else the floor itself."""
     out = np.full((g.shape[0], g.shape[2], 3), 255, np.uint8)
     skip = [names.index(n) for n in ("lantern",) if n in names]
@@ -67,6 +72,13 @@ def plan(g, names, colour, y, storey=4):
         if k == y + 1:             # only walls rise this high; keep doors and steps on show
             layer[(g[:, y] != 0)] = 0
         out[layer > 0] = colour[layer[layer > 0]]
+        if k == y - 1:
+            for r in rooms:
+                if r.get("use") in TINT:
+                    for x, h, z in r["cells"]:
+                        x, z = x - corner[0], z - corner[1]
+                        if h == y and 0 <= x < out.shape[0] and 0 <= z < out.shape[1] and layer[x, z]:
+                            out[x, z] = TINT[r["use"]]
     stair = names.index("stone_brick_stairs") if "stone_brick_stairs" in names else -1
     for k in range(y, min(y + storey, g.shape[1])):
         hit = g[:, k] == stair
@@ -122,9 +134,11 @@ def main():
     a = ap.parse_args()
     g, names, colour = grid(a.build / "blocks.csv")
     report = json.loads((a.build / "report.json").read_text())
+    places = a.build / "places.json"
+    rooms = json.loads(places.read_text()).get("inside", []) if places.exists() else []
     whole = [0, 0, g.shape[0] - 1, g.shape[2] - 1]
     for name, (y, x0, z0, x1, z1) in (report.get("views") or {k: [y, *whole] for k, y in report["feet"].items()}).items():
-        part = plan(g[x0:x1 + 1, :, z0:z1 + 1], names, colour, y)
+        part = plan(g[x0:x1 + 1, :, z0:z1 + 1], names, colour, y, rooms=rooms, corner=(x0, z0))
         img = Image.fromarray(part).resize((part.shape[1] * a.scale, part.shape[0] * a.scale), Image.NEAREST)
         ImageDraw.Draw(img).text((8, 8), f"{name}  (feet at y={y})", fill=(0, 0, 0))
         img.save(a.build / f"plan_{name}.png")

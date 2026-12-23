@@ -34,6 +34,10 @@ PX = 8          # raster pixels per block
 THICK = 1.3     # blocks; more than this both ways is mass, not a wall
 LEAN = 1.0      # a run whose middle drifts more than this is a diagonal
 PASSABLE = 0.55 # metres of clear width a person can use
+STALL = 1.8     # metres; partitions nearer than this to the next wall are left out
+HALL = 1.45     # metres; a hallway of this width or more gets two blocks
+# What a gap is worth: open at all, two clear blocks in a hallway, and in rooms the width they have.
+PRICE = dict(open=200.0, hall=70.0, room=12.0)
 
 
 @dataclass
@@ -58,6 +62,7 @@ class Layer:
     mass: np.ndarray | None = None
     lean: list = field(default_factory=list)   # diagonal/curved wall cells
     index: list = field(default_factory=list)  # per axis, run id under each pixel
+    stalls: int = 0                            # partitions left out
     shift: object = None
 
     def settle(self, pts):
@@ -153,6 +158,35 @@ def find_runs(layer, number, shape):
             where[r, c] = len(layer.runs)
             layer.runs.append(run)
         layer.index.append(where)
+    return thin_stalls(layer, mask)
+
+
+def thin_stalls(layer, mask):
+    """Leave out washroom and shower partitions that stand closer than a block of wall and a
+    block of room allow. One stall a metre wide would push the whole wing along by another."""
+    def ends_free(r):
+        n = 0
+        for t in (r.a - 0.3, r.b + 0.3):
+            z, x = (t, r.centre) if r.axis == 0 else (r.centre, t)
+            z, x = int(z * PX), int(x * PX)
+            n += not mask[max(z - 1, 0):z + 2, max(x - 1, 0):x + 2].any()
+        return n
+    gone = set()
+    for axis in (0, 1):
+        runs = sorted((r.centre, i) for i, r in enumerate(layer.runs) if r.axis == axis)
+        stall = {i for _, i in runs if layer.runs[i].b - layer.runs[i].a < 2.6 and layer.runs[i].thick < 0.3 and ends_free(layer.runs[i])}
+        for k, (at, i) in enumerate(runs):
+            r = layer.runs[i]
+            if i in stall and any(
+                    j not in gone and (j not in stall or c < at) and 0.45 < abs(c - at) < STALL
+                    and min(r.b, layer.runs[j].b) - max(r.a, layer.runs[j].a) > 0.5 * (r.b - r.a) for c, j in runs if j != i):
+                gone.add(i)
+    keep = [i for i in range(len(layer.runs)) if i not in gone]
+    new = np.full(len(layer.runs) + 1, -1, np.int32)
+    new[keep] = np.arange(len(keep))
+    layer.runs = [layer.runs[i] for i in keep]
+    layer.index = [np.where(w >= 0, new[np.maximum(w, 0)], w) for w in layer.index]
+    layer.stalls = len(gone)
     return layer
 
 
@@ -162,7 +196,7 @@ def flanks(runs, axis, wells):
         lo, hi, a, b = box[axis], box[axis + 2], box[1 - axis], box[3 - axis]
         side = [[], []]
         for i, r in enumerate(runs):
-            if r.layer == layer and min(b, r.b) - max(a, r.a) > 0.4 * (b - a):
+            if r.layer == layer and min(b, r.b) - max(a, r.a) > min(1.0, 0.4 * (b - a)):
                 if lo - 1.2 < r.centre < lo + 0.5:
                     side[0].append((-r.centre, i))
                 elif hi - 0.5 < r.centre < hi + 1.2:
@@ -171,7 +205,7 @@ def flanks(runs, axis, wells):
             yield min(side[0])[1], min(side[1])[1], want[axis] + 1, 1.0
 
 
-def solve_axis(runs, scale, before=None, wells=()):
+def solve_axis(runs, scale, before=None, wells=(), halls=()):
     """Place all runs of one axis. Returns their lines and how many gaps gave way.
 
     `before` gives the line a run had in the last build (NaN: a new run). Such a
@@ -185,7 +219,9 @@ def solve_axis(runs, scale, before=None, wells=()):
     thick = np.array([r.thick for r in runs])
     size = b - a
     order = np.argsort(c)
-    gap, same = [], []
+    gap, same, wide = [], [], []
+    along = lambda i, j, k: sh.points(*(np.full(5, k), t)[::1 if runs[0].axis == 0 else -1]) if len(  # noqa: E731
+        t := np.linspace(max(a[i], a[j]), min(b[i], b[j]), 7)[1:-1]) else None
     for ii, i in enumerate(order):
         open_ = np.ones(int(np.ceil(size[i] * 2)) + 1, bool)
         for j in order[ii + 1:]:
@@ -204,11 +240,21 @@ def solve_axis(runs, scale, before=None, wells=()):
                         same.append((i, j, 3 * lap))
                     else:
                         gap.append((i, j, 2 if clear > PASSABLE * scale else 1, lap))
+                        middle = along(i, j, (c[i] + c[j]) / 2 + 0.5)
+                        if len(halls) and clear > HALL * scale and sh.contains(halls[layer[i]], middle).mean() > 0.5:
+                            wide.append((i, j, 3, PRICE["hall"]))
+                        elif clear > 2.3 * scale:
+                            wide.append((i, j, 3, PRICE["room"]))
+                elif d < 0.5 and lap > -1.5:                  # one wall, interrupted by a door or a column
+                    same.append((i, j, 5.0 * min(size[i], size[j], 6)))
                 elif d < 0.35 and lap > -8:
                     same.append((i, j, 1.5 * min(size[i], size[j], 6)))
             elif d < 0.45 and lap > 0.5:
                 same.append((i, j, 1.0 * min(lap, 10)))
     gap += flanks(runs, runs[0].axis, wells) if n else []
+    dear = np.r_[np.full(len(gap), PRICE["open"]), [v[3] for v in wide]]
+    first = len(gap)
+    gap += wide
     # x = floor + p + u - v: convex, with breakpoints only at whole numbers.
     aim, w = c.copy(), np.sqrt(size + 0.5)
     known = np.zeros(n, bool) if before is None else ~np.isnan(before)
@@ -221,7 +267,7 @@ def solve_axis(runs, scale, before=None, wells=()):
     gi, gj, gk, gl = (np.array(v) for v in zip(*gap))
     si, sj, sw = (np.array(v) for v in zip(*same))
     N = 3 * n + ng + 2 * ns
-    cost = np.r_[w * s, w * 1.0 + 0.2, w * 1.0 + 0.2, np.full(ng, 200.0), sw, sw]
+    cost = np.r_[w * s, w * 1.0 + 0.2, w * 1.0 + 0.2, dear, sw, sw]
     def pos(i, rows, sign, m):
         r = np.tile(rows, 3)
         return sp.csr_matrix((np.r_[np.full(len(i), sign), np.full(len(i), sign), np.full(len(i), -sign)],
@@ -243,8 +289,9 @@ def solve_axis(runs, scale, before=None, wells=()):
     line = np.rint(x).astype(int)
     if np.abs(x - line).max() > 1e-4:
         raise RuntimeError("wall lines did not come out whole")
-    broke = line[gj] - line[gi] < gk
-    return line, dict(walls=n, new_walls=int((~known).sum()), rerouted=int((line != aim)[known].sum()), gaps=ng, aligned=ns, squeezed=int(broke.sum()),
+    broke = (line[gj] - line[gi] < gk)[:first]
+    thin = (line[gj] - line[gi] < gk)[first:] & (dear[first:] == PRICE["hall"])
+    return line, dict(walls=n, new_walls=int((~known).sum()), rerouted=int((line != aim)[known].sum()), gaps=ng, aligned=ns, squeezed=int(broke.sum()), halls=int((dear == PRICE["hall"]).sum()), halls_one_wide=int(thin.sum()),
                       moved=np.abs(line - c), max_moved=float(np.abs(line - c).max()))
 
 
@@ -294,10 +341,13 @@ def snap(layers, shape, scale=1.0, before=None, wells=()):
     with ProcessPoolExecutor() as pool:
         layers[:] = pool.map(find_runs, layers, range(len(layers)), [shape] * len(layers))
     report = {}
+    halls = [sh.union_all([sh.make_valid(p) for _, kind, p in getattr(l, "slabs", ()) if kind == "walkway"]) for l in layers]
+    for h in halls:
+        sh.prepare(h)
     for axis, name in enumerate("xz"):
         runs = [r for layer in layers for r in layer.runs if r.axis == axis]
         old = None if before is None else before.lines(runs, ["-".join(l.key) for l in layers])
-        line, report[name] = solve_axis(runs, scale, old, wells)
+        line, report[name] = solve_axis(runs, scale, old, wells, halls)
         for r, v in zip(runs, line):
             r.line = int(v)
     for layer in layers:

@@ -27,7 +27,7 @@ corrected first, and the blocks are laid out from the corrected plan.
 | | File | What it does |
 |---|---|---|
 | 1 | `source.py`, `facility.py` | Reads the plans. Colours are semantic in PGMaps, so use, walls, treads and seats separate exactly. Outdoor stairs, decks, windows and the LiDAR ground come from the shell. |
-| 2 | `correct.py` | **Flattens and straightens.** Finds the axis systems, gives every place the turn that squares it, and solves one continuous map for all storeys. Rooms stay rigid; corridors and outdoors take up the strain. |
+| 2 | `correct.py`, `campus/straight.json` | **Straightens by rules** ([below](#straight-by-rules-not-by-warping)). Every named part of the campus is a solid piece: it turns square and moves, and never bends. Only the hallway ground between two pieces gives. |
 | 3 | `snap.py` | **Puts walls on whole blocks.** Each wall run gets one integer. All storeys are solved together, so walls stay stacked, and no room or corridor may close. |
 | 4 | `stairs.py` | **Re-plans every stair** (below). |
 | 5 | `build.py` | Floors, walls, doors, stairs, lifts, rails, windows, seating, lamps, ground. Writes `blocks.csv` like the rest of this repo. |
@@ -36,6 +36,67 @@ corrected first, and the blocks are laid out from the corrected plan.
 
 A storey is 4 blocks: 1 of slab, 3 of air. Real storeys here are 3 m, but three
 blocks cannot work: a stair block needs 3 clear blocks above the step before it.
+
+### Straight by rules, not by warping
+
+`campus/straight.json` names the parts that stay straight. Each is one solid piece.
+
+```json
+{"name": "Street by 07-172", "area": [[-24, -54], [-2, -60], ...]}
+{"name": "10 east", "area": [...], "parallel_to": "Street by 07-172"}
+{"name": "Skywalk 04-08", "line": [[-34, -69], [-6, -77]], "wide": 6, "parallel_to": "Street by 07-172"}
+{"name": "06 east", "area": [...], "quarter": 1}
+```
+
+| Field | Meaning |
+|---|---|
+| `area`, or `line` and `wide` | the part, in PGMaps metres (x, z) |
+| `parallel_to` | parallel to the part of that name, which stands above it in the file. Every part ends up square to the grid; this settles by whose walls, when its own are drawn a little off or do not agree |
+| `quarter` | that many quarter turns more. This makes 06 a square corner in place of a curve |
+| `move` | blocks to shift it by, `[x, z]`, where the best fit is not what you want |
+
+Things under `open` let the plan part between two pieces, along a `line` whose first
+point is the hinge. The wedge that opens becomes hallway. In an area under `clear`, walls,
+glass and doors are left out: the glass front folds up there when the bridge beside it turns
+square, and shut the south bridge of 10 at one end.
+
+What happens with them, in `settle()` and `square_rooms()`:
+
+1. Each piece is taken **from the plan as drawn** and turned square.
+2. The pieces are placed so that the points where they meet stay together as well as
+   they can. Pieces that touch and face the same way move as one.
+3. No two may stand on the same ground. A pair that does parts by the least it takes.
+4. A room is never in two pieces. One that lies between pieces becomes a piece of its
+   own: it turns square, moves up to 3 blocks to stand clear, and is trimmed where it still overlaps.
+5. The hallway ground between them is stretched to connect. Nothing else is.
+
+Of 1,207 rooms, 6 are still bent by more than 25 cm: the bookstore, three outlines of one
+L-shaped room round its corner, a hall in 04 and the outdoor theatre.
+Turning 05 square leaves a wedge between it and the offices by the street, which is
+now one large hall that is not on the plan.
+
+To keep another hallway straight, draw round it on PGMaps' map, add its corners as an
+`area`, and run `make campus`. The layout is solved anew when the rules change.
+Kept edits are stored by room, so they move along.
+
+Three things keep people moving once walls sit on whole blocks (`snap.py`):
+
+* **A hallway that is 1.45 m or wider gets two clear blocks.** None of them is one wide.
+* A wall that a door or a column interrupts stays in one line.
+* **Washroom stalls are left out** where they stand closer than 1.8 m. Each needs a block
+  of wall and a block of room, and together they pushed the east side of 10 three blocks
+  along, away from the bridge that ends there.
+
+### Open spaces and floors
+
+* A roof deck of the shell is not laid through a hall that has a higher roof and no
+  floor there: the 07 atrium is open from the ground to its glass (`open_decks`).
+* A lecture theatre is drawn on both its storeys. The upper one gets a floor only behind
+  the last row (`under_rakes`).
+* A wall ends under the next floor, or goes on as wall only where that floor has one too.
+  A small room in a tall hall gets a lid of its own.
+* The colours PGMaps gives rooms are for maps. In the world, offices and classrooms have
+  grey carpet and everything else stone. The plan pictures and the web page keep the colours.
 
 ### Stairs: a solution for every case
 
@@ -61,19 +122,23 @@ to give it (`flanks` in `snap.py`). The first option that works is kept:
 
 | Option | What it may do | Main | 14 | 11 |
 |---|---|---|---|---|
-| `wide` | two blocks wide, inside the well, near the drawn heights | 37 | 2 | |
-| `wide, moved` | heights free, up to a block of floor beside the well | 18 | 7 | |
-| `wide, cut in` | also cut partitions beside the well | 25 | | 1 |
-| `faithful`, `adapted` | one block wide, inside the well | | | |
-| `opened`, `widened`, `carved` | one block wide, cutting or using floor beside the well | 3 | | |
+| `wide` | two blocks wide, inside the well, near the drawn heights | 56 | 4 | 1 |
+| `wide, moved` | heights free, up to a block of floor beside the well | 8 | 5 | |
+| `wide, cut in` | also cut partitions beside the well | 16 | | |
+| `faithful`, `adapted` | one block wide, inside the well | 1 | | |
+| `opened`, `widened`, `carved` | one block wide, cutting or using floor beside the well | 2 | | |
 | `ladder` | a ladder shaft | | | |
 The one-block options are what is left for wells that hold no more. There,
 turning on a step costs as much as four more steps. Three flights are
-still one block wide: both of 10-S002, and the spiral on top of 07-S204.
+still one block wide: the spiral on top of 07-S204, and two short ones by the 07 atrium.
 
 Stairs whose drawing stops at the cutting plane are continued up their own well.
 One, 07-S204, passes its last floor and climbs on to the top of a tower.
 A stair whose own steps would shut its landing in is planned again.
+Each end of a flight aims for the side of the well where the drawn flight comes in or out.
+Flights over each other are solved as one well, from the bottom, from the top and from
+the floors between, until each starts where the last one ends. `audit.py` fails if one
+does not. Hallway floor beside a well is the last thing a stair may use.
 Flights that cut off each other's landings are re-ordered and solved again.
 Level changes of one block inside a floor get a stair block. All ten lifts
 become ladder shafts, placed where they do not block a passage.
@@ -92,7 +157,7 @@ flights. The rail stands on the last block of floor if two clear blocks are left
 to walk on, else on a block of its own over the drop. Outside corners get a post,
 because two rails that touch only at their tips let a player through. A rail that
 would block a door or part one place from another is taken away again.
-The campus has 3,215 blocks of rail, 384 of them corner posts. In 74 places, most of
+The campus has 2,975 blocks of rail, 329 of them corner posts. In 42 places, most of
 them in tight stairwells, a rail would have stood in the way and was left out.
 
 Slots between a landing and a wall are floored over, and holes beside a flight
@@ -112,6 +177,11 @@ Some rooms and stairwells are drawn with no door. PGMaps' walking network says
 where people do walk, so it is used as a witness: where it passes and the blocks
 do not, the wall is opened at the cheapest place. This runs before the lifts
 exist, so stairs alone have to reach everything.
+
+Being reached is not enough. The bridge of 10 was reached from one side, and to get
+across one walked down to the ground floor and up again. So each step of the source's network
+is also measured here (`detours` in `audit.py`). One that takes more than one and a half
+times its length and 14 steps is opened as well, and the audit lists what is left.
 
 ## The ground, the slopes and everything between the buildings
 
@@ -257,7 +327,8 @@ That walker steers perfectly, which is how the narrow stairs of the first versio
 passed. So each wide stair is also climbed 24 more times by one who does not
 (`stroll` in `walker/walk.mjs`): walk key held, aim up to 12 degrees out and
 corrected twice a second, along either side or the middle, walking and running,
-up and down. It may bump into a corner and step back. It may not jump.
+up and down. It may bump into a corner and step back, and then keeps a little nearer to
+the middle. It may not jump.
 
 | | Whole site |
 |---|---|
@@ -268,9 +339,10 @@ up and down. It may bump into a corner and step back. It may not jump.
 | Routes from the lawn, both ways | 460 of 460 |
 | Paths joined to each other and walkable | 57 of 57 |
 | Room stops of the source reached | 1020 of 1020 |
-| Rooms entered | 1276 of 1289 |
+| Rooms entered, those without a number included | 1520 of 1536 |
 | Doorways with a wall, earth or a drop on one side | none |
 | Junctions of the walking network | 4799 of 4801 |
+| Steps of that network that go as straight here as in the source | 3627 of 3628 |
 
 Every stair PGMaps names (87 stops in the three buildings) has a built flight.
 Another `SCALE` is built and walked by the same command, and stops if it fails.
@@ -286,9 +358,7 @@ Once walls sit on whole blocks, a door can end up facing the side of another
 wall. So when all else is built, every doorway is checked again. A door with a
 wall or a drop on one side slides along its own wall to where both sides are
 open. If there is no such place, the wall behind it is opened. If that leads
-nowhere either, the doorway is walled up, since no one could use it. In the main
-campus 43 slid, 70 walls were opened and 52 doorways were walled up, out
-of some 1,900. The build fails if one such door is left.
+nowhere either, the doorway is walled up, since no one could use it. The build fails if one such door is left.
 
 ## Updating the map without losing your work
 
@@ -371,14 +441,15 @@ follow their rooms even then.
   1 block per metre a room keeps a median of 0.56 blocks of floor per square
   metre. Relative sizes hold (correlation 0.995). `SCALE=1.25` helps,
   but has not been built since the stairs were made wide.
-* **Distances shift a little.** The middle 90% of the plan is stretched by 0.86
-  to 1.14. Outdoor space between the wings takes most of it.
-* **Curves stay curved, in steps.** The 04 rotunda, 06 and the Agora arc have no
-  axis to be squared to.
+* **Distances between buildings shift.** Rooms are not stretched. The hallway ground
+  and the lawns between the pieces take all of it.
+* **Curves stay curved, in steps,** where no rule makes a corner of them: the 04 rotunda,
+  the round theatre of 06 and the Agora arc.
 * **Stairs are shorter than life**, since they climb at 45 degrees. The rest of
   the well becomes landing.
-* Thirteen of the 1,289 rooms cannot be entered on foot. Eleven keep no floor of
-  their own: too small, or all stairwell or lift shaft. 10-1526 and the closet 05-S304 are shut.
+* Sixteen of the 1,536 rooms cannot be entered on foot. Ten keep no floor of
+  their own: too small, or all stairwell or lift shaft. Six are closets of a block or
+  four on the ground floor, 07-714, 03-012 and 07-106 among them.
 * The physics are prismarine's copy of the game's, not the game itself. Nobody
   has yet walked this world in Minecraft itself. In the browser game of the web
   page, all 93 stairs were climbed and come down again in first person, with the
@@ -386,8 +457,8 @@ follow their rooms even then.
   picked at random were opened by hand and walked through, four of them at the
   second try. In the game,
   placing or breaking a block beside a stair can bend it into a corner.
-* About a hundred blocks of edge, in some 60 short pieces, have no rail: where
-  one would block a stair or a door, and on corners of roofs.
+* In 42 places an edge has no rail: where one would block a stair or a door, and on
+  corners of roofs.
 * The two detached buildings have no windows: the source draws none. They stand
   about 15 degrees off their true angle, so that their walls are straight.
 * Outdoor distances are stretched like the rest of the plan, and near a building

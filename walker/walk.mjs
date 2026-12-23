@@ -295,7 +295,7 @@ function openHatches (world, path) {
  * landing, and never quite straight. `middle` is the line up its middle, as
  * points. `side` keeps the player that far off it; the aim is up to 12 degrees
  * out and only corrected every 8 ticks (0.4 s). Caught on a corner, they step
- * back to the middle and go on, as anyone would. No jumping.
+ * back to the middle and go on, as anyone would, a little nearer to it. No jumping.
  */
 export function stroll (world, middle, { side = 0, sprint = false, phase = 0 } = {}) {
   const turn = i => i === 0 || i === middle.length - 1 ||
@@ -321,7 +321,7 @@ export function stroll (world, middle, { side = 0, sprint = false, phase = 0 } =
     if (++slips > 2) return false
     p.pos.x = middle[0][0]; p.pos.y = middle[0][1] + 0.01; p.pos.z = middle[0][2]
     p.vel.x = p.vel.y = p.vel.z = 0
-    i = 1; aside = null; best = Infinity; since = 0; phase += 1
+    i = 1; aside = null; best = Infinity; since = 0; phase += 1; side /= 2
     return true
   }
   while (i < marks.length) {
@@ -349,6 +349,7 @@ export function stroll (world, middle, { side = 0, sprint = false, phase = 0 } =
         continue
       }
       aside = middle[k]
+      side *= 0.7
       i = Math.max(1, marks.findIndex(m => middle.indexOf(m) > k))
       if (k === middle.length - 1) i = marks.length - 1
       best = Infinity; since = 0

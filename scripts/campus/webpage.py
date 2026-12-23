@@ -68,7 +68,7 @@ def floor_picture(g, names, colour, rooms):
     outside = [i for i, n in enumerate(names) if n in OUTDOORS]
     for y in np.unique(want[want > 0]):
         here = (want == y).T
-        out[here, :3] = picture.plan(g, names, colour, int(y))[here]
+        out[here, :3] = picture.plan(g, names, colour, int(y), rooms=rooms)[here]
         solid = np.isin(g[:, y - 1:y + 2], [0, *outside], invert=True).any(1).T
         out[here, 3] = 255 * solid[here]
     return Image.fromarray(out)

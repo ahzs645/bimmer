@@ -19,7 +19,9 @@ from shapely import affinity
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
-import build  # noqa: E402
+import audit as checks  # noqa: E402
+import build
+import correct  # noqa: E402
 import edits  # noqa: E402
 import layout  # noqa: E402
 import grounds  # noqa: E402
@@ -173,6 +175,54 @@ def edits_survive(tmp):
     return good & check(code == 0, "every stair and room is still reached with the edits in")
 
 
+def rules_hold():
+    """campus/straight.json: what is named there turns square as one solid piece."""
+    plan = make_plan()
+    hall, wing = sh.box(-.5, -.5, 26.5, 12.5), turned(sh.box(-.5, -.5, 20.5, 10.5)).difference(sh.box(-1, -1, 26.5, 13))
+    area = [[float(v) for v in p] for p in wing.exterior.coords]
+    good = True
+    for quarter in (0, 1):
+        rules = [dict(name="hall", area=[list(p) for p in hall.exterior.coords]),
+                 dict(name="wing", area=area, parallel_to="hall", quarter=quarter)]
+        m = correct.straighten(plan, rules=rules)
+        bent, tilt, gone = [], [], []
+        for s in plan["storeys"].values():
+            on, rooms = m.on(s["storey"]), []
+            for name, (_, p) in s["rooms"].items():
+                q = on.shape(p)
+                box = q.minimum_rotated_rectangle
+                bent.append(abs(q.area - p.area) / p.area + 1 - q.area / box.area)
+                (ax, ay), (bx, by) = box.exterior.coords[:2]
+                tilt.append(abs((np.degrees(np.arctan2(by - ay, bx - ax)) + 45) % 90 - 45))
+                rooms.append(q.buffer(-.05))
+            gone += [a.intersection(b).area for i, a in enumerate(rooms) for b in rooms[:i]]
+        good &= check(max(bent) < .06 and max(tilt) < 3, f"rules: no room bends by a quarter block, all stand square (quarter {quarter})")
+        good &= check(max(gone) < .05, "rules: and none on top of another")
+        # The plan's wing leaves the hall eastward; a quarter more and it goes north or south.
+        a, b = m.on("1").forward(np.array([[*turned(sh.Point(1, 5)).coords[0]], [*turned(sh.Point(19, 5)).coords[0]]]))
+        good &= check((abs(b[0] - a[0]) > abs(b[1] - a[1])) == (quarter == 0), f"rules: the wing goes {'round a corner' if quarter else 'straight on'}")
+    try:
+        correct.straighten(plan, rules=[dict(name="wing", area=area, parallel_to="nothing")])
+        return check(False, "rules: a wrong name is told")
+    except SystemExit:
+        return good
+
+
+def detours_seen():
+    """A door that leads nowhere is noticed, though everything is still reached the long way."""
+    good = True
+    for gap, name in ((3, "open"), (38, "shut")):
+        K = np.zeros((9, 5, 40), np.uint8)
+        K[:, 0] = checks.SOLID
+        K[4, :4] = checks.SOLID
+        K[4, 1:4, gap] = checks.AIR
+        label, links, number = checks.flood(K, np.zeros_like(K), graph=True)
+        around, legs = checks.detours(dict(nodes=[[2, 1, 3], [6, 1, 3]], edges=[[0, 1, 0, 4000]]), number, links)
+        good &= check(label.max() == 0 or (label == label[2, 1, 3]).sum() > 600, f"detours: all of it is joined, {name}")
+        good &= check(legs == 1 and len(around) == (name == "shut"), f"detours: the way is {name}")
+    return good
+
+
 def grounds_hold():
     """The slope rule, a tree stored as one line, and a thing outdoors that goes with the slope."""
     rng = np.random.default_rng(1)
@@ -238,7 +288,7 @@ def ladder_works():
 
 
 def main():
-    good = check(ladder_works(), "a shaft too tight for stairs gets a ladder") & grounds_hold()
+    good = check(ladder_works(), "a shaft too tight for stairs gets a ladder") & grounds_hold() & rules_hold() & detours_seen()
     with tempfile.TemporaryDirectory() as tmp:
         good &= edits_survive(Path(tmp))
     with tempfile.TemporaryDirectory() as tmp:

@@ -20,7 +20,7 @@ from pathlib import Path
 
 import numpy as np
 from scipy.sparse import coo_matrix
-from scipy.sparse.csgraph import breadth_first_order, connected_components
+from scipy.sparse.csgraph import breadth_first_order, connected_components, dijkstra
 
 DIRS = {"north": (0, -1), "south": (0, 1), "east": (1, 0), "west": (-1, 0)}
 AIR, SOLID, SLAB, DOOR, LADDER, STAIR, RAIL = 0, 1, 2, 3, 4, 5, 6
@@ -117,11 +117,11 @@ def flood(K, F, graph=False):
     return (label, links.tocsr(), ids) if graph else label
 
 
-def traps(K, label, small=25, deep=8, least=1):
+def traps(K, label, small=25, deep=8, least=1, main=None):
     """Holes: places one can fall into from the main piece, `least` blocks or more,
     and never walk out of again. (x, y, z, how deep) of each, in pieces of at most `small` cells."""
     size = np.bincount(label[label >= 0])
-    main = size.argmax()
+    main = size.argmax() if main is None else main
     pit = np.argwhere((label >= 0) & (label != main) & (size[np.maximum(label, 0)] <= small))
     out = []
     for x, y, z in pit.tolist():
@@ -165,12 +165,36 @@ def find(label, main, p, reach=1):
     return main if main in got else max(got, default=-1)
 
 
+def detours(places, number, links, slack=14):
+    """Steps of the source's own walking network that take a walk round the building here: a
+    bridge or a doorway that leads nowhere. Everything is still reached, so nothing else sees it."""
+    def spot(p):
+        if p is None:
+            return -1, None
+        x, y, z = p
+        near = [(abs(i) + abs(j) + 2 * abs(k), int(number[x + i, y + k, z + j]), (x + i, y + k, z + j)) for i in (0, -1, 1) for j in (0, -1, 1) for k in (0, 1, -1)
+                if 0 <= x + i < number.shape[0] and 0 <= z + j < number.shape[2] and 0 <= y + k < number.shape[1] and number[x + i, y + k, z + j] >= 0]
+        return min(near, default=(0, -1, None))[1:]
+    at, where = zip(*[spot(p) for p in places["nodes"]])
+    both = links + links.T
+    legs = collections.defaultdict(list)
+    for a, b, kind, mm in places["edges"]:
+        if kind == 0 and at[a] >= 0 and at[b] >= 0 and at[a] != at[b] and abs(where[a][1] - where[b][1]) < 2:
+            straight = max(mm / 1000, abs(where[a][0] - where[b][0]) + abs(where[a][2] - where[b][2]))
+            legs[at[a]].append((a, b, 1.5 * straight + slack))
+    out = []
+    for i, ends in legs.items():
+        far = dijkstra(both, unweighted=True, indices=i, limit=max(e[2] for e in ends))
+        out += [(where[a], where[b], round(most)) for a, b, most in ends if far[at[b]] > most]
+    return sorted(out, key=lambda t: (t[0][1], t[0])), sum(map(len, legs.values()))
+
+
 def main():
     out = Path(sys.argv[1])
     K, F, grass = load(out / "blocks.csv")
     lifts = "--lifts" in sys.argv
+    shafts = K == LADDER
     if not lifts:                       # stairs alone must do: ladders count as empty air
-        shafts = K == LADDER
         K[shafts] = AIR
     label, links, number = flood(K, F, graph=True)
     places = json.loads((out / "places.json").read_text())
@@ -185,7 +209,17 @@ def main():
     n = [s for s in stairs["stairs"] if s["option"] != "lift"]
     ids = {s["id"]: [int(number[tuple(p)]) for p in s["path"]] for s in n}
     broken = [k for k, way in ids.items() if not all(a >= 0 and b >= 0 and (links[a, b] or links[b, a]) for a, b in zip(way, way[1:]))]
-    result["stairs"] = dict(total=len(n) + len(stairs["unsolved"]), unsolved=[s["id"] for s in stairs["unsolved"]],
+    # A flight that carries on from the one under it starts where that one ends, not round the building.
+    apart, by = [], {s["id"]: s for s in n}
+    for s in n:
+        for k in s.get("follows", []):
+            if k in by:
+                a, b = tuple(by[k]["path"][-1]), tuple(s["path"][0])
+                near = abs(a[0] - b[0]) + abs(a[2] - b[2]) + 14
+                if number[a] < 0 or number[b] < 0 or dijkstra(
+                        links, directed=False, unweighted=True, indices=int(number[a]), limit=near)[int(number[b])] > near:
+                    apart.append(f"{k} -> {s['id']}")
+    result["stairs"] = dict(apart=apart, total=len(n) + len(stairs["unsolved"]), unsolved=[s["id"] for s in stairs["unsolved"]],
                             cut_off=sorted(set(bad)), broken=broken)
     rooms, lost = collections.Counter(), []
     for r in places["rooms"]:
@@ -197,13 +231,14 @@ def main():
             lost.append((r["number"], r["storey"], places["nodes"][r["entries"][0]]))
     result["rooms"] = dict(reached=rooms[True], lost=lost)
     # Inside each drawn room, not just at its door.
+    # A lift's own shaft is entered by the lift, which is not counted as a way here.
     shut, open_, gone = [], 0, []
-    for r in places.get("inside", []):
+    for r in places.get("inside", []) + places.get("spaces", []):
         here = [label[x, y + d, z] for x, y, z in r["cells"] for d in (0, 1)]
         here = [v for v in here if v >= 0]
         if not here:
             gone.append((r["number"], r["storey"], len(r["cells"])))
-        elif main_piece in here:
+        elif here.count(main_piece) > 0.5 * len(here) or any(shafts[max(0, x - 1):x + 2, y, max(0, z - 1):z + 2].any() for x, y, z in r["cells"]):
             open_ += 1
         else:
             shut.append((r["number"], r["storey"], r["cells"][len(r["cells"]) // 2]))
@@ -221,6 +256,8 @@ def main():
     result["doors"] = dict(reached=sum(doors), total=len(doors), blind=blind)
     # Nowhere to fall in and be stuck: two blocks deep, out of a jump's reach.
     result["traps"] = [p[:3] for p in traps(K, label, least=2) if lifts or not shafts[p[:3]]]
+    around, legs = detours(places, number, links)
+    result["detours"] = dict(total=legs, around=around)
     # The paths outside: every cell of each on the same piece as the buildings.
     paths = places.get("paths", [])
     torn = [(p["id"], p["name"], int(sum(label[tuple(c)] != main_piece for c in p["cells"])), len(p["cells"])) for p in paths
@@ -247,13 +284,14 @@ def main():
         (out / "tours.json").write_text(json.dumps(dict(tours=walks)))
     (out / "audit.json").write_text(json.dumps(result, indent=1))
     print(f"stairs    {result['stairs']['total']}: unsolved {result['stairs']['unsolved']}, "
-          f"broken {broken}, cut off from the rest {result['stairs']['cut_off']}")
+          f"broken {broken}, cut off from the rest {result['stairs']['cut_off']}, not joined to the next flight {apart}")
     print(f"rooms     {rooms[True]} of {sum(rooms.values())} reached without a jump")
-    print(f"inside    {open_} rooms entered, {len(shut)} shut, {len(gone)} with no floor of their own")
+    print(f"inside    {open_} rooms entered, {len(shut)} less than half open, {len(gone)} with no floor of their own")
     print(f"junctions {result['junctions']['reached']} of {result['junctions']['total']}")
     print(f"grass     {result['grass_cells_joined']} cells joined to the building")
     print(f"doors     {sum(doors)} of {len(doors)}, {len(blind)} open onto a wall or a drop")
     print(f"traps     {len(result['traps'])} holes one can fall into and not climb out of")
+    print(f"detours   {len(around)} of {legs} legs of the source's walking network lead round the building instead")
     if paths:
         print(f"paths     {len(paths) - len(torn)} of {len(paths)} joined to the buildings without a jump")
     if "-v" in sys.argv:
@@ -272,7 +310,9 @@ def main():
                 print("  junction", *places["nodes"][i])
         for r in gone:
             print("  no floor", *r)
-    return bool(result["stairs"]["unsolved"] or result["stairs"]["cut_off"] or broken or lost or torn or blind or result["traps"] or not len(outside))
+        for a, b, _ in around:
+            print("  detour", a, b)
+    return bool(result["stairs"]["unsolved"] or result["stairs"]["cut_off"] or apart or broken or lost or torn or blind or result["traps"] or not len(outside))
 
 
 if __name__ == "__main__":

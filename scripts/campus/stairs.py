@@ -49,9 +49,9 @@ OPTIONS = {
     "carved": (2.0, 0.1, 8.0, 5),
 }
 WIDE = {            # two blocks wide. The same columns.
-    "wide": (None, 0.3, "treads", 2),
-    "wide, moved": (0.8, 0.1, None, 4),
-    "wide, cut in": (1.5, 0.1, 5.0, 5),
+    "wide": (None, 0.6, "treads", 2),
+    "wide, moved": (1.2, 0.1, None, 4),
+    "wide, cut in": (2.0, 0.1, 5.0, 5),
 }
 
 
@@ -154,7 +154,7 @@ def plan_path(world, f, y0, y1, starts, ends, option):
         if h is None:
             if (r, c, y) in ends or (r, c, y) in starts:
                 cost += 0.5
-            elif outside is None:
+            elif outside is None or world.yard is not None and world.yard[r, c]:
                 return None
             else:
                 cost += outside
@@ -163,7 +163,7 @@ def plan_path(world, f, y0, y1, starts, ends, option):
         for k in range(3 if rising else 2):
             kind = world.kind(r, c, y + k)
             if kind == "wall":
-                if carve is None or carve == "treads" and h is None:
+                if carve is None or carve == "treads" and h is None or (r, c, y + k) in world.outer:
                     return None
                 cost += 1.0 if carve == "treads" else carve
             elif kind == "floor" and h is None:
@@ -240,7 +240,8 @@ def walled_in(world, q, built, enough=25):
                     seen.add(n)
                     queue.append(n)
         return len(seen)
-    return spread(built) < enough <= spread(())
+    # Only steps at this height are in the way: one that passes overhead is not.
+    return spread({b[:2] for b in built if b[2] != q[2] and -3 <= b[2] - q[2] <= 2}) < enough <= spread(())
 
 
 def self_clear(path):
@@ -277,20 +278,22 @@ def plan_wide(world, f, y0, y1, starts, ends, rule):
         if h is None:
             if (*q, y) in ends or (*q, y) in starts:
                 cost += 0.3
-            elif outside is None:
+            elif outside is None or world.yard is not None and world.yard[q]:
                 return None
             else:
-                cost += outside
+                cost += outside + (3.0 if (*q, y0) in world.hall or (*q, y1) in world.hall else 0.0)
         else:
             cost += off * abs(y - h) if h == h else 0.1
+        if y0 < y < y0 + 3 and any(world.door(q[0] + a, q[1] + b, y0) for a in (-1, 0, 1) for b in (-1, 0, 1)):
+            cost += 6.0                    # a door would open against its side
         for k in range(3 if up else 2):
             kind = world.kind(*q, y + k)
             if kind == "wall":
-                if carve is None or carve == "treads" and h is None:
+                if carve is None or carve == "treads" and h is None or (*q, y + k) in world.outer:
                     return None
                 cost += 1.0 if carve == "treads" else carve
             elif kind == "floor" and h is None:
-                cost += 1.0
+                cost += 8.0                # a hole in somebody's hallway
             elif kind in ("keep", "landing"):
                 return None
         under = world.kind(*q, y - 1)
@@ -389,6 +392,24 @@ def spread_out(world, f, rows, most=12):
                 taken.add(n)
 
 
+def aim(f, end, sign):
+    """Where the drawn flight comes in (sign -1) or out (1): beyond its last tread, the way it climbs there."""
+    level = np.mean([f.cells[q] for q in end])
+    near = [(*q, h) for q, h in f.cells.items() if h == h and abs(h - level) < 1.3
+            and min(abs(q[0] - a) + abs(q[1] - b) for a, b in end) < 4]
+    if len(near) < 4:
+        return None
+    p = np.array(near, float)
+    way = np.linalg.lstsq(np.c_[p[:, :2] - p[:, :2].mean(0), np.ones(len(p))], p[:, 2], rcond=None)[0][:2]
+    if np.hypot(*way) < 0.15:
+        return None
+    way /= np.hypot(*way)
+    e = np.array(end, float)
+    out = (e @ way * sign).max() * sign                # the edge of the treads, that way
+    mid = e.mean(0)
+    return tuple(mid + way * (out - mid @ way + sign)), 1.5
+
+
 def solve(world, f, y0, y1, near):
     """Fill in a flight's path and blocks. `near(cells, y, reach)` -> floor cells."""
     known = [h for h in f.cells.values() if h == h]
@@ -397,10 +418,14 @@ def solve(world, f, y0, y1, near):
     if f.open_head:
         head = list(f.cells)
     f.second, f.middle, f.width = [], [], 1
+    world.aim = {} if f.open_head else {y: a for y, a in ((y0, aim(f, foot, -1)), (y1, aim(f, head, 1))) if a}
 
     def search(plan, option, reach, ends_of, all_of):
+        """The first climb that works, best with its ends near the flights above and below it."""
+        spare = None
+        through = isinstance({**OPTIONS, **WIDE}[option][2], float)        # may cut walls, so may arrive behind one
         for r in range(1, reach + 1):
-            starts, ends = near(foot, y0, r), near(head, y1, r)
+            starts, ends = near(foot, y0, r, through), near(head, y1, r, through)
             if not starts or not ends:
                 continue
             starts, ends = list(starts), set(ends)
@@ -408,7 +433,7 @@ def solve(world, f, y0, y1, near):
                 found = plan(world, f, y0, y1, starts, ends, option)
                 if not found:
                     break
-                built = {q[:2] for q in all_of(found[0])}
+                built = all_of(found[0])
                 first, last = ends_of(found[0])
                 shut_in = [walled_in(world, q[0], built) for q in (first, last)]
                 if shut_in[0]:
@@ -419,24 +444,37 @@ def solve(world, f, y0, y1, near):
                     break
                 found = None
             if found and self_clear(all_of(found[0])):
-                return found[0]
-        return None
+                price = found[1]
+                parted = sum(e[0][2] in world.meet and not any(tuple(q) in world.meet[e[0][2]] for q in e) for e in ends_of(found[0]))
+                if spare is None or (parted, price) < (spare[1], spare[2] - 1):
+                    spare = found[0], parted, price
+                if not spare[1] and max(world.astray(q[0]) for q in ends_of(spare[0])) < 1.5:
+                    break                  # it comes in and out where the drawn one does
+        return spare
 
     def cells_of(rows):
         return sorted({(*q, y) for a, b, y, *_ in rows for q in (a, b)})
+    best = None
     for option, (*_, reach) in WIDE.items():
-        rows = search(plan_wide, option, reach, lambda rows: [[(*rows[i][0], rows[i][2]), (*rows[i][1], rows[i][2])]
-                                                              for i in (0, -1)], cells_of)
-        if rows:
-            f.option, f.width = option, 2
-            f.path, f.second = lanes(rows)
-            f.middle = [(a[0] + b[0] + 1, a[1] + b[1] + 1, y) for a, b, y, *_, turn in rows if not turn]
-            f.steps = {(*q, y): DIRS[d][2] if up else None for a, b, y, d, up, turn in rows if not turn for q in (a, b)}
+        found = search(plan_wide, option, reach, lambda rows: [[(*rows[i][0], rows[i][2]), (*rows[i][1], rows[i][2])]
+                                                               for i in (0, -1)], cells_of)
+        if found and (best is None or found[1] < best[1][1]):
+            best = option, found
+        if best and not best[1][1]:
+            break
+    if best:
+        option, (rows, *_) = best
+        f.option, f.width = option, 2
+        f.path, f.second = lanes(rows)
+        f.middle = [(a[0] + b[0] + 1, a[1] + b[1] + 1, y) for a, b, y, *_, turn in rows if not turn]
+        f.steps = {(*q, y): DIRS[d][2] if up else None for a, b, y, d, up, turn in rows if not turn for q in (a, b)}
+        if not world.tight:
             spread_out(world, f, rows)
-            return True
+        return True
     for option, (*_, reach) in OPTIONS.items():
-        states = search(plan_path, option, reach, lambda p: ([p[0][:3]], [p[-1][:3]]), lambda p: [s[:3] for s in p])
-        if states:
+        found = search(plan_path, option, reach, lambda p: ([p[0][:3]], [p[-1][:3]]), lambda p: [s[:3] for s in p])
+        if found:
+            states = found[0]
             f.option = option
             f.path = [s[:3] for s in states]
             f.steps = {s[:3]: (DIRS[s[3]][2] if s[4] else None) for s in states}

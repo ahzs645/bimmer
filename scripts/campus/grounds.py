@@ -746,18 +746,51 @@ class Grounds:
         all the ground is there: filled up to where one falls from."""
         codes = [audit.kind_of(n) if i else (0, 0) for i, n in enumerate(self.names)]
         kind, face = (np.array([c[k] for c in codes], np.uint8) for k in (0, 1))
-        n, stone = 0, self.id("minecraft:smooth_stone")
-        for _ in range(3):
-            K, F = (np.ascontiguousarray(np.pad(v[self.block], ((0, 4), (0, 0), (0, 0))).transpose(2, 0, 1)) for v in (kind, face))
-            m = n
-            for x, y, z, deep in audit.traps(K, audit.flood(K, F), least=2):
+        stone = self.id("minecraft:smooth_stone")
+        lawn = [i for i, name in enumerate(self.names) if "grass_block" in name]
+
+        joined = None                 # where one gets to from the lawn, on the whole site
+
+        def fill(z0, z1, x0, x1):
+            nonlocal joined
+            block, air = self.block[:, z0:z1, x0:x1], self.air[:, z0:z1, x0:x1]
+            K, F = (np.ascontiguousarray(np.pad(v[block], ((0, 4), (0, 0), (0, 0))).transpose(2, 0, 1)) for v in (kind, face))
+            label, done = audit.flood(K, F), []
+            if joined is None:
+                main = int(np.bincount(label[label >= 0]).argmax())
+                joined = label == main
+            else:                     # cut out of the site, what is joined may be in several pieces
+                ours = np.unique(label[joined[x0:x1, :, z0:z1] & (label >= 0)])
+                main = int(ours[0]) if len(ours) else -2
+                label[np.isin(label, ours)] = main
+            # A paved nook of a block or three is filled even if it is one step deep. On a slope
+            # of grass that would only make the next block along the deep one.
+            nooks = [p for p in audit.traps(K, label, small=3, main=main) if block[p[1] - 1, p[2], p[0]] not in lawn]
+            for x, y, z, deep in sorted({*audit.traps(K, label, least=2, main=main), *nooks}):
                 up = slice(y, y + deep)
-                if self.air[up, z, x].any() or any((K[x + a, up, z + b] == audit.DOOR).any() for a, b in SIDES):
+                if air[up, z, x].any() or any((K[x + a, up, z + b] == audit.DOOR).any() for a, b in SIDES):
                     continue
-                self.block[up, z, x] = self.block[y - 1, z, x] if K[x, y - 1, z] == audit.SOLID else stone
-                n += deep
-            if n == m:
+                block[up, z, x] = block[y - 1, z, x] if K[x, y - 1, z] == audit.SOLID else stone
+                done.append((z0 + z, x0 + x))
+            return done
+        n, (_, rows, cols) = 0, self.block.shape
+        for _ in range(10):
+            joined = None
+            new = fill(0, rows, 0, cols)
+            n += len(new)
+            if not new:
                 break
+            # A filled block may leave the next one deeper. That is looked at close by only.
+            spots = np.zeros((rows // 32 + 1, cols // 32 + 1), bool)
+            for z, x in new:
+                spots[z // 32, x // 32] = True
+            for a, b in ndimage.find_objects(ndimage.label(spots, np.ones((3, 3)))[0]):
+                box = max(a.start * 32 - 32, 0), min(a.stop * 32 + 32, rows), max(b.start * 32 - 32, 0), min(b.stop * 32 + 32, cols)
+                for _ in range(24):
+                    new = fill(*box)
+                    n += len(new)
+                    if not new:
+                        break
         self.report["holes_filled"] = n
 
     def over_path(self, r, c):
@@ -800,7 +833,7 @@ class Grounds:
         for f in ("base.csv", "blocks.csv"):
             (out / f).write_text(text)
         main = self.parts["main"].places
-        places = dict(nodes=[None] * len(main["nodes"]), edges=main["edges"], rooms=[], inside=[], doors=[],
+        places = dict(nodes=[None] * len(main["nodes"]), edges=main["edges"], rooms=[], inside=[], spaces=[], doors=[],
                       origin=[int(self.origin[0]), 0, int(self.origin[1])],
                       levels={h: int(y + self.parts["main"].shift[1] - base) for h, y in main["levels"].items()})
         stairs, views = dict(stairs=[], unsolved=[]), {}
@@ -812,7 +845,8 @@ class Grounds:
                 if p:
                     places["nodes"][i] = move(p)
             places["rooms"] += part.places["rooms"]
-            places["inside"] += [{**r, "cells": move(r["cells"])} for r in part.places["inside"]]
+            for k in ("inside", "spaces"):
+                places[k] += [{**r, "cells": move(r["cells"])} for r in part.places.get(k, [])]
             places["doors"] += [move(d) for d in part.places["doors"]]
             for k in stairs:
                 stairs[k] += [{**s, "id": s["id"] if code == "main" else f"{code} {s['id']}", "path": move(s["path"]),
