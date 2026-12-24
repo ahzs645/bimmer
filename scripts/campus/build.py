@@ -357,7 +357,7 @@ class Builder:
         self.lifts(); self.free_doors(); self.reconcile(again=True); self.free_doors()
         self.reconcile(again=True); self.free_doors(); self.pair_doors(); self.tiers(); self.close_slots(); self.fill_traps()
         self.seal(last=True); self.free_doors()
-        fronts.close(self, cover, moved, WALL_IN); self.free_doors(); self.seal(last="again"); self.guards(); self.fill_traps(deep=True); tick("lifts and rails")
+        fronts.close(self, cover, moved, WALL_IN); self.free_doors(); self.seal(last="again"); self.guards(); self.fill_traps(deep=True); self.rims(); tick("lifts and rails")
         self.windows(); self.free_doors(); garden.plant(self); self.lamps(); tick("seating, windows and lamps")
         self.save(out); tick("saved")
 
@@ -1753,6 +1753,25 @@ class Builder:
             w.put(r, c, y, "minecraft:iron_bars[" + ",".join(f"{n}={str(v).lower()}" for n, v in sorted(joins))
                   + ",waterlogged=false]", "keep")
         self.report["rails"] = dict(tally)
+
+    def rims(self):
+        """The edge of a landing that a flight passes close under has no room for a rail over the drop.
+        There an iron trapdoor stands open on the landing's own rim: three sixteenths thick, waist high,
+        and no hand can shut it."""
+        w, n = self.world, 0
+        for f in self.flights:
+            for r, c, y in sorted({tuple(q) for q in (*f.path, *f.second)}) if f not in self.grand else ():
+                if w.kind(r, c, y) != "air" or w.kind(r, c, y - 1) not in ("floor", "landing", "wall") or "_stairs" in w.names[w.block[y - 1 - w.y0, r, c]]:
+                    continue
+                for i, (a, b, _) in enumerate(st.DIRS):
+                    q = r + a, c + b
+                    if w.held(*q, y) and all(w.kind(*q, y - k) == "air" for k in (0, 1)) \
+                            and any(w.kind(*q, y - k) != "air" for k in (2, 3)):
+                        w.block[y - w.y0, r, c] = w.id(f"minecraft:iron_trapdoor[facing={st.DIRS[(i + 2) % 4][2]},half=bottom,open=true,"
+                                                       "powered=false,waterlogged=false]")
+                        n += 1
+                        break
+        self.report["rims"] = n
 
     def drawn_rails(self):
         """The cells of the `rails` of straight.json, each with the height of the higher floor beside it."""

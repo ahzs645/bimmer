@@ -39,7 +39,7 @@ def kind_of(name):
     kind = (DOOR if body.endswith("_door") else LADDER if body.endswith("ladder") else
             STAIR if body.endswith("_stairs") else SLAB if "type=bottom" in name else
             RAIL if body.endswith(("_bars", "_fence", "_wall", "_pane", "fence_gate")) else
-            AIR if OPEN.search(body) else SOLID)
+            AIR if OPEN.search(body) or body.endswith("iron_trapdoor") and "open=true" in name else SOLID)
     return kind, 1 + list(DIRS).index(name.split("facing=")[1].split(",")[0].rstrip("]")) if kind == STAIR else 0
 
 

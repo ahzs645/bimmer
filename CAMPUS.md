@@ -281,6 +281,9 @@ A landing one block up from the floor gets one too: step off it, and the only wa
 back is a jump.
 The campus has 2,656 blocks of rail, 292 of them corner posts. In 12 places no rail
 fits: it would stand in the headroom of a stair or in the way. Minecraft takes no health for a fall of three.
+Where a landing has another flight close under its edge, `rims()` stands an open iron trapdoor on
+the landing's own rim: three sixteenths thick, waist high, out of the way of the heads below, and no hand can
+shut it. The search for a stairwell also prefers a layout that has no such edge (`unguarded()`).
 
 Slots between a landing and a wall are floored over, and holes beside a flight
 that one could step into and not leave are filled.
