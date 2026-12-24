@@ -412,6 +412,8 @@ y,z,x,n,block
 19,129,109,2,"birch_leaves[distance=1,persistent=true,waterlogged=false]"
 19,130,88,1,"spruce_leaves[distance=1,persistent=true,waterlogged=false]"
 19,130,109,1,"birch_leaves[distance=1,persistent=true,waterlogged=false]"
+19,131,73,2,air
+19,132,71,3,air
 20,3,4,3,"birch_leaves[distance=1,persistent=true,waterlogged=false]"
 20,3,36,1,"spruce_leaves[distance=1,persistent=true,waterlogged=false]"
 20,3,42,1,"spruce_leaves[distance=1,persistent=true,waterlogged=false]"

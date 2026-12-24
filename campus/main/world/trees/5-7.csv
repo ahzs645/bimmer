@@ -118,7 +118,7 @@ y,z,x,n,block
 5,8,70,1,air
 5,9,4,1,air
 5,9,69,3,air
-5,10,4,1,air
+5,10,3,2,air
 5,10,69,3,air
 5,11,3,1,air
 5,11,69,3,air
@@ -136,6 +136,7 @@ y,z,x,n,block
 6,2,65,5,"spruce_leaves[distance=1,persistent=true,waterlogged=false]"
 6,3,66,3,"spruce_leaves[distance=1,persistent=true,waterlogged=false]"
 6,9,69,1,air
+6,10,3,1,air
 6,10,69,2,air
 6,11,69,1,air
 6,12,68,1,air

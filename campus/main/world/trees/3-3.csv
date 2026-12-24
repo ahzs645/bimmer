@@ -1,5 +1,4 @@
 y,z,x,n,block
-2,18,72,5,tree:birch
 1,79,120,6,tree:spruce
 1,79,117,6,tree:birch
 7,87,53,10,tree:spruce
@@ -9,11 +8,9 @@ y,z,x,n,block
 1,106,109,6,tree:birch
 7,124,19,10,tree:spruce
 4,109,58,16,tree:spruce
-6,126,41,4,tree:birch
 4,118,56,20,tree:spruce
 4,125,55,19,tree:spruce
 5,79,119,1,"birch_leaves[distance=1,persistent=true,waterlogged=false]"
-6,16,72,1,air
 6,79,119,1,"birch_leaves[distance=1,persistent=true,waterlogged=false]"
 6,99,109,1,air
 6,100,109,1,air

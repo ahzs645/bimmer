@@ -132,7 +132,9 @@ y,z,x,n,block
 4,39,52,6,smooth_stone
 4,39,58,5,light_gray_concrete
 4,39,63,1,polished_andesite
-4,39,64,9,light_gray_concrete
+4,39,64,7,light_gray_concrete
+4,39,71,1,polished_andesite
+4,39,72,1,light_gray_concrete
 4,40,51,1,light_gray_concrete
 4,40,52,6,smooth_stone
 4,40,58,1,light_gray_concrete
@@ -219,9 +221,7 @@ y,z,x,n,block
 5,39,65,1,"birch_door[facing=south,half=lower,hinge=left,open=false,powered=false]"
 5,39,66,1,smooth_quartz
 5,39,67,1,"birch_door[facing=south,half=lower,hinge=left,open=false,powered=false]"
-5,39,68,2,smooth_quartz
-5,39,70,1,"birch_door[facing=south,half=lower,hinge=left,open=false,powered=false]"
-5,39,71,1,smooth_quartz
+5,39,68,3,smooth_quartz
 5,39,72,1,light_gray_concrete
 5,40,51,1,light_gray_concrete
 5,40,58,1,white_concrete
@@ -300,9 +300,7 @@ y,z,x,n,block
 6,39,65,1,"birch_door[facing=south,half=upper,hinge=left,open=false,powered=false]"
 6,39,66,1,smooth_quartz
 6,39,67,1,"birch_door[facing=south,half=upper,hinge=left,open=false,powered=false]"
-6,39,68,2,smooth_quartz
-6,39,70,1,"birch_door[facing=south,half=upper,hinge=left,open=false,powered=false]"
-6,39,71,1,smooth_quartz
+6,39,68,3,smooth_quartz
 6,39,72,1,light_gray_concrete
 6,40,51,1,light_gray_concrete
 6,40,58,1,white_concrete
@@ -434,8 +432,7 @@ y,z,x,n,block
 7,39,67,1,stripped_oak_wood
 7,39,68,1,smooth_quartz
 7,39,69,1,white_concrete
-7,39,70,1,stripped_oak_wood
-7,39,71,1,smooth_quartz
+7,39,70,1,smooth_quartz
 7,39,72,1,light_gray_concrete
 7,40,51,1,light_gray_concrete
 7,40,58,1,white_concrete
@@ -595,7 +592,7 @@ y,z,x,n,block
 8,39,64,3,smooth_stone
 8,39,67,2,smooth_quartz
 8,39,69,1,white_concrete
-8,39,70,2,smooth_quartz
+8,39,70,1,smooth_quartz
 8,39,72,1,light_gray_concrete
 8,40,0,3,dirt
 8,40,42,3,dirt
@@ -785,7 +782,7 @@ y,z,x,n,block
 9,39,59,4,smooth_quartz
 9,39,64,5,smooth_quartz
 9,39,69,1,white_concrete
-9,39,70,2,smooth_quartz
+9,39,70,1,smooth_quartz
 9,39,72,1,light_gray_concrete
 9,40,0,3,dirt
 9,40,42,3,dirt

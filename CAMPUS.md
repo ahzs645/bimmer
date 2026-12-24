@@ -279,7 +279,7 @@ because two rails that touch only at their tips let a player through. A rail tha
 would block a door or part one place from another is taken away again.
 A landing one block up from the floor gets one too: step off it, and the only way
 back is a jump.
-The campus has 2,656 blocks of rail, 292 of them corner posts. In 12 places no rail
+The campus has about 2,600 blocks of rail, 306 of them corner posts. In 13 places no rail
 fits: it would stand in the headroom of a stair or in the way. Minecraft takes no health for a fall of three.
 Where a landing has another flight close under its edge, `rims()` stands an open iron trapdoor on
 the landing's own rim: three sixteenths thick, waist high, out of the way of the heads below, and no hand can
@@ -324,9 +324,9 @@ gate of the bookstore. `fronts.py` closes them once everything else stands:
 * Halls, stairwells, the cafeteria, the round theatre, the open floors of building 14 and
   niches beside a hallway stay as open as they are drawn.
 
-`audit.py` counts what is left on the line `closed`. On the campus 1,330
-rooms have walls and doors all round (1,230 before, on the older map). In 33 a doorway is left where no
-door fits, and 30 are open to the hall, as drawn.
+`audit.py` counts what is left on the line `closed`. On the campus 1,342
+rooms have walls and doors all round. In 30 a doorway is left where no
+door fits, and 26 are open to the hall, as drawn.
 
 ### Glass roofs
 
@@ -542,22 +542,22 @@ the middle. It may not jump.
 | | Whole site |
 |---|---|
 | Stairs walked up and down | 97 of 97 |
-| The same, both lanes, steering badly | 2280 of 2280 walks, on the 95 wide ones |
+| The same, both lanes, steering badly | 2256 of 2256 walks, on the 94 wide ones |
 | Rooms the open air gets into with every door shut | none |
 | Holes to fall into and not get out of | none |
 | Ramps walked from end to end | 12 of 12 |
 | Blocks of ground to be seen inside a building | none |
 | Lift ladders climbed | 29 of 29 |
-| Routes from the lawn and ramps, both ways | 503 of 503 |
-| Paths joined to each other and walkable, 11 of them under the campus | 68 of 68 |
+| Routes from the lawn and ramps, both ways | 569 of 569 |
+| Paths joined to each other and walkable, 11 of them under the campus | 102 of 102 |
 | Places along the edge where one could get past the fence | none of 3902 |
 | Room stops of the source reached | 1020 of 1020 |
-| Doors one can get to | 2228 of 2228 |
+| Doors one can get to | 2243 of 2243 |
 | Parts of rooms, of three blocks or more, that nobody can get to | one, a strip of six blocks behind the tiers of 07-212 |
-| Rooms entered, those without a number included | 1538 of 1545 |
+| Rooms entered, those without a number included | 1544 of 1551 |
 | Doorways with a wall, earth or a drop on one side | none |
 | Junctions of the walking network | 4800 of 4801; the last is drawn on a roof of 14 |
-| Steps of that network that go as straight here as in the source | 3633 of 3633 |
+| Steps of that network that go as straight here as in the source | 3635 of 3635 |
 
 Every stair PGMaps names (87 stops in the three buildings) has a built flight.
 Another `SCALE` is built and walked by the same command, and stops if it fails.
@@ -566,7 +566,7 @@ Another `SCALE` is built and walked by the same command, and stops if it fails.
 program on [ghast-physics](https://github.com/Crefax/Ghast). That is other code than
 prismarine's, for the newest version of the game (26.4 instead of 1.20.4), and its authors compare
 it with recordings of the real game. In it every door starts shut, and the visitor clicks the one
-in the way. Result: all 97 stairs, 29 ladders and 503 routes, both ways, and all 2,280 careless walks.
+in the way. Result: all 97 stairs, 29 ladders and 569 routes, both ways, and all 2,256 careless walks.
 With a block put across 12 stairs picked at random, it names those 12 and no other. It needs
 `cargo` and is not part of `make campus`.
 
@@ -680,6 +680,10 @@ nudged 378 of 1,206 rooms by a block. On the update of 22 December 2026:
 | Blocks that changed | 25,629 | 179 |
 | Pieces that changed | nearly all | 10 of 65 |
 
+The update of 24 December 2026, to PGMaps `0939e2a6`, was a big one: PGMaps now takes its roofs from the LiDAR
+survey and puts the windows at their measured heights. 90 of 157 pieces changed. It brought new walks east
+of the loop road and south of the residences, and it took the skylights of 05 and 09 away, as PGMaps did.
+
 Adding all of building 10 to a campus without it moved 5 of 6,292 older walls.
 To have the campus laid out afresh, delete `campus/main/layout`. Things indoors
 follow their rooms even then.
@@ -706,7 +710,7 @@ follow their rooms even then.
   the round theatre of 06 and the Agora arc.
 * **Stairs are shorter than life**, since they climb at 45 degrees. The rest of
   the well becomes landing.
-* Seven of the 1,545 rooms keep no floor of their own. All are slivers of the drawing,
+* Seven of the 1,551 rooms keep no floor of their own. All are slivers of the drawing,
   under one square metre. Small rooms that had lost theirs to a stair or a wall get a cell or
   two and a door back (`cupboards()`).
 * The winter garden between 07 and 05 stands where the plan has nothing. That is the price
@@ -719,8 +723,8 @@ follow their rooms even then.
   picked at random were opened by hand and walked through, four of them at the
   second try. In the game,
   placing or breaking a block beside a stair can bend it into a corner.
-* In 12 places an edge has no rail (see [above](#rails-guards-and-pits)). One careless walk of 2,280
-  went over such an edge, and came down on the stair below it.
+* In 13 places an edge has no rail (see [above](#rails-guards-and-pits)). Of 2,256 careless walks, two
+  of the second walker's went over an edge, and came down on the stair below it.
 * The sports hall has no windows: the source draws none. Both detached buildings stand
   about 15 degrees off their true angle, so that their walls are straight.
 * Outdoor distances are stretched like the rest of the plan, and near a building
