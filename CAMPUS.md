@@ -283,7 +283,8 @@ The campus has 2,656 blocks of rail, 292 of them corner posts. In 12 places no r
 fits: it would stand in the headroom of a stair or in the way. Minecraft takes no health for a fall of three.
 Where a landing has another flight close under its edge, `rims()` stands an open iron trapdoor on
 the landing's own rim: three sixteenths thick, waist high, out of the way of the heads below, and no hand can
-shut it. The search for a stairwell also prefers a layout that has no such edge (`unguarded()`).
+shut it. The search for a stairwell also prefers a layout that has no such edge (`unguarded()`), and a well that
+ends up with one is searched again, shy of any landing that would hang over the next flight (`hangs()` in `stairs.py`).
 
 Slots between a landing and a wall are floored over, and holes beside a flight
 that one could step into and not leave are filled.
@@ -474,6 +475,8 @@ left on this hill (coarse dirt, gravel, clay), rock with ore in it, deepslate. T
 eight times the campus itself. They are not in `blocks.csv`, which would grow from 125 MB to over a gigabyte.
 They are in `out/campus/earth.gz` (1.1 MB), a byte a block, and only the export reads it. The save grew from
 2.2 to 2.9 MB. Earth only goes *below* the lowest block of a column, so it can close no room.
+Where the lawn beside a building lies lower than its walls, bare earth would show under them. There the wall
+goes on down through it, to a block under the grass (`footings()`).
 
 **The edge.** A rim one block outside the survey carries a fence, two blocks high, and three beside a road.
 Bedrock stands behind it, so nobody digs out sideways either. In creative mode you can still fly over it.
@@ -549,9 +552,11 @@ the middle. It may not jump.
 | Paths joined to each other and walkable, 11 of them under the campus | 68 of 68 |
 | Places along the edge where one could get past the fence | none of 3902 |
 | Room stops of the source reached | 1020 of 1020 |
+| Doors one can get to | 2228 of 2228 |
+| Parts of rooms, of three blocks or more, that nobody can get to | one, a strip of six blocks behind the tiers of 07-212 |
 | Rooms entered, those without a number included | 1538 of 1545 |
 | Doorways with a wall, earth or a drop on one side | none |
-| Junctions of the walking network | 4800 of 4801 |
+| Junctions of the walking network | 4800 of 4801; the last is drawn on a roof of 14 |
 | Steps of that network that go as straight here as in the source | 3633 of 3633 |
 
 Every stair PGMaps names (87 stops in the three buildings) has a built flight.
@@ -701,7 +706,7 @@ follow their rooms even then.
   the round theatre of 06 and the Agora arc.
 * **Stairs are shorter than life**, since they climb at 45 degrees. The rest of
   the well becomes landing.
-* Six of the 1,544 rooms keep no floor of their own. All are slivers of the drawing,
+* Seven of the 1,545 rooms keep no floor of their own. All are slivers of the drawing,
   under one square metre. Small rooms that had lost theirs to a stair or a wall get a cell or
   two and a door back (`cupboards()`).
 * The winter garden between 07 and 05 stands where the plan has nothing. That is the price

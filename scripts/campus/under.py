@@ -7,6 +7,7 @@
   down from its lowest block. That is some twenty million blocks, so they are not in blocks.csv:
   `earth.gz` holds them, a byte a block, and the export of the world reads it. Earth only ever
   goes *under* the lowest block of a column, so it can close no place where somebody stands.
+  Beside a lawn that lies lower than a building's wall, the wall goes on down through it.
 * **The edge.** A fence on a rim of its own, one block outside the survey.
 * **The heat main.** In life, hot water runs from the Bioenergy plant to the buildings of the
   campus loop through buried pipes. Their course is not public, and nobody can walk along them.
@@ -29,7 +30,7 @@ from pieces import TREES  # noqa: E402
 
 M = "minecraft:"
 EARTH = ["air", "dirt", "coarse_dirt", "gravel", "clay", "stone", "andesite", "granite", "deepslate[axis=y]", "bedrock",
-         "coal_ore", "iron_ore", "copper_ore", "gold_ore", "redstone_ore[lit=false]", "lapis_ore", "diamond_ore", "emerald_ore"]
+         "coal_ore", "iron_ore", "copper_ore", "gold_ore", "redstone_ore[lit=false]", "lapis_ore", "diamond_ore", "emerald_ore", "light_gray_concrete"]
 ID = {n.split("[")[0]: i for i, n in enumerate(EARTH)}
 ORES = dict(coal_ore=30, iron_ore=26, copper_ore=20, redstone_ore=9, lapis_ore=6, gold_ore=5, diamond_ore=3, emerald_ore=1)
 BOTTOM, THICK = 18, 10      # bedrock at y 18, and never less than this under the lowest ground
@@ -447,8 +448,23 @@ class Under:
         for p in list(self.air) + list(self.new) + [p for p in self.base if p[1] < Y0 + height]:
             if Y0 <= p[1] < Y0 + height:
                 vol[p[0], p[2], p[1] - Y0] = 0
+        self.report["footings"] = self.footings(vol, low, y)
         self.report["earth"] = int((vol > 0).sum())
         return vol
+
+    def footings(self, vol, low, y):
+        """Where the lawn beside a building lies lower than its walls, one would look at bare earth.
+        There the wall goes on down, to a block under the lawn."""
+        feet = self.feet.T
+        lawn = (low < feet) & (feet - low <= 3)
+        n = 0
+        for a, b in ((0, 1), (0, -1), (1, 0), (-1, 0)):
+            down = np.pad(np.where(lawn, feet - 1, 10 ** 6), 1, constant_values=10 ** 6)
+            down = np.roll(down, (a, b), (0, 1))[1:-1, 1:-1]            # the lowest block of wall there is to see, less one
+            shown = (y >= down[..., None]) & (vol > 0) & (vol != ID["bedrock"]) & (down < low - 1)[..., None]
+            vol[shown] = ID["light_gray_concrete"]
+            n += int(shown.sum())
+        return n
 
     def run(self):
         self.heat_main()

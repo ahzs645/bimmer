@@ -1145,7 +1145,9 @@ y,z,x,n,block
 1,39,35,3,white_concrete
 1,39,38,1,glass
 1,40,2,1,glass
-1,40,5,7,white_concrete
+1,40,5,4,white_concrete
+1,40,9,1,"birch_door[facing=south,half=lower,hinge=left,open=false,powered=false]"
+1,40,10,2,white_concrete
 1,40,18,1,"birch_door[facing=east,half=lower,hinge=right,open=false,powered=false]"
 1,40,26,5,white_concrete
 1,40,35,1,"birch_door[facing=east,half=lower,hinge=left,open=false,powered=false]"
@@ -1679,7 +1681,9 @@ y,z,x,n,block
 2,39,35,3,white_concrete
 2,39,38,1,glass
 2,40,2,1,glass
-2,40,5,7,white_concrete
+2,40,5,4,white_concrete
+2,40,9,1,"birch_door[facing=south,half=upper,hinge=left,open=false,powered=false]"
+2,40,10,2,white_concrete
 2,40,18,1,"birch_door[facing=east,half=upper,hinge=right,open=false,powered=false]"
 2,40,26,5,white_concrete
 2,40,35,1,"birch_door[facing=east,half=upper,hinge=left,open=false,powered=false]"
@@ -2233,7 +2237,9 @@ y,z,x,n,block
 3,39,35,3,white_concrete
 3,39,38,1,glass
 3,40,2,1,glass
-3,40,5,7,white_concrete
+3,40,5,4,white_concrete
+3,40,9,1,stripped_oak_wood
+3,40,10,2,white_concrete
 3,40,18,1,stripped_oak_wood
 3,40,26,5,white_concrete
 3,40,35,1,stripped_oak_wood

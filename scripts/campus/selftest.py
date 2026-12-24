@@ -490,6 +490,37 @@ def earth_seen(out):
     return code != 0 and found["earth"] == [[x, y - 1, z]]
 
 
+def corner_seen(out):
+    """A wall that cuts a corner off a room must be counted by the audit."""
+    was = (out / "blocks.csv").read_text()
+    world = pieces.read_blocks(out / "blocks.csv")
+    before = audit(out)[1]
+    cells = {tuple(c) for c in max(json.loads((out / "places.json").read_text())["inside"], key=lambda r: len(r["cells"]))["cells"]}
+    x, y, z = min(cells)
+    kept = {(x + a, y, z + b) for a in (0, 1) for b in (0, 1)}
+    for a, _, b in kept:
+        for q in [(a + 1, b), (a - 1, b), (a, b + 1), (a, b - 1)]:
+            if (q[0], y, q[1]) not in kept:
+                world[q[0], y, q[1]] = world[q[0], y + 1, q[1]] = "minecraft:stone"
+    pieces.write_blocks(out / "blocks.csv", world)
+    found = audit(out)[1]
+    (out / "blocks.csv").write_text(was)
+    return kept <= cells and before["corners"] == [] and [x, y, z] in [c[2] for c in found["corners"]]
+
+
+def footing_laid():
+    """A lawn two blocks under a building's lowest block: the wall goes on down to one block under the grass."""
+    u = under.Under.__new__(under.Under)
+    low = np.full((6, 6), 10)
+    low[:3] = 6                                       # a lawn two blocks thick: one stands on it at 8
+    u.feet = np.where(low == 6, 8, 11).T
+    y = np.arange(0, 10)
+    vol = np.where(y < low[..., None], under.ID["dirt"], 0).astype(np.uint8)
+    u.footings(vol, low, y)
+    wall = vol == under.ID["light_gray_concrete"]
+    return wall[3, :, 7:].all() and wall.sum() == wall[3, :, 7:].sum() and (vol[:3, :, 6:] == 0).all()
+
+
 def gap_floored(tmp):
     """A hole in the drawn floor of the ground storey, under the storey above, is floor and not lawn."""
     plan = make_plan()
@@ -582,6 +613,7 @@ def main():
     good = check(ladder_works(), "a shaft too tight for stairs gets a ladder") & grounds_hold() & rules_hold() & corner_squared() & detours_seen() & joints_close() & walls_square() & rooms_shut()
     with tempfile.TemporaryDirectory() as tmp:
         good &= plan_amended(Path(tmp)) & edits_survive(Path(tmp)) & earth_kept(Path(tmp)) & other_game(Path(tmp)) & either_game(Path(tmp))
+    good &= check(footing_laid(), "a wall over a lower lawn goes on down into it")
     good &= check(ramp_read(), "a sloping floor in the plan is read as a ramp")
     with tempfile.TemporaryDirectory() as tmp:
         good &= check(ramp_built(Path(tmp)), "a ramp is built of half blocks and walked without a jump")
@@ -603,6 +635,7 @@ def main():
         good &= check(bricked_up(out), "a door with a wall behind it is noticed")
         good &= check(hole_seen(out), "a hole in the outside is noticed")
         good &= check(earth_seen(out), "earth inside a building is noticed")
+        good &= check(corner_seen(out), "a sealed corner of a room is noticed")
         with tempfile.TemporaryDirectory() as other:
             good &= check(finished(out, Path(other)), "other materials, the same shapes")
         walker = HERE.parents[1] / "walker"
