@@ -1143,6 +1143,9 @@ class Builder:
                 for q, v in on.cells.items():
                     if v > on.top - 0.8:
                         self.world.put(*q, on.top - 1, LANDING, "floor")
+                        for y in (on.top, on.top + 1):       # headroom: a sloping roof may dip into it
+                            if self.world.kind(*q, y) == "floor" and self.world.kind(*q, on.top + 2) == "floor":
+                                self.world.drop(*q, y)
                 self.flights.append(on)
                 f = self.flight(a, f.high, [t for t in part if t[0] < f.high + 100])
                 self.flights.append(f)
