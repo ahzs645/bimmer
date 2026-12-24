@@ -396,8 +396,8 @@ y,z,x,n,block
 1,38,29,1,"iron_bars[east=false,north=true,south=true,west=false,waterlogged=false]"
 1,39,1,1,"iron_bars[east=false,north=true,south=true,west=false,waterlogged=false]"
 1,39,6,1,light_gray_concrete
-1,39,10,1,"iron_bars[east=true,north=false,south=false,west=false,waterlogged=false]"
-1,39,11,1,"iron_bars[east=true,north=false,south=false,west=true,waterlogged=false]"
+1,39,10,1,"mangrove_fence[east=true,north=false,south=false,west=false,waterlogged=false]"
+1,39,11,1,"mangrove_fence[east=true,north=false,south=false,west=true,waterlogged=false]"
 1,39,12,1,white_concrete
 1,39,21,1,light_gray_concrete
 1,39,29,1,"iron_bars[east=false,north=true,south=true,west=false,waterlogged=false]"
@@ -408,7 +408,7 @@ y,z,x,n,block
 1,40,29,1,"iron_bars[east=false,north=true,south=true,west=false,waterlogged=false]"
 1,41,0,1,"iron_bars[east=false,north=true,south=true,west=false,waterlogged=false]"
 1,41,6,1,light_gray_concrete
-1,41,21,1,"oak_door[facing=east,half=lower,hinge=left,open=false,powered=false]"
+1,41,21,1,"birch_door[facing=east,half=lower,hinge=left,open=false,powered=false]"
 1,41,29,1,"iron_bars[east=false,north=true,south=true,west=false,waterlogged=false]"
 1,42,0,1,"iron_bars[east=true,north=true,south=false,west=false,waterlogged=false]"
 1,42,1,1,"iron_bars[east=false,north=false,south=true,west=true,waterlogged=false]"
@@ -557,7 +557,7 @@ y,z,x,n,block
 1,70,28,1,"iron_bars[east=false,north=true,south=true,west=false,waterlogged=false]"
 1,71,2,1,"iron_bars[east=false,north=true,south=true,west=false,waterlogged=false]"
 1,71,9,4,light_gray_concrete
-1,71,13,1,"oak_door[facing=south,half=lower,hinge=left,open=false,powered=false]"
+1,71,13,1,"birch_door[facing=south,half=lower,hinge=left,open=false,powered=false]"
 1,71,14,8,light_gray_concrete
 1,71,28,1,"iron_bars[east=false,north=true,south=true,west=false,waterlogged=false]"
 1,72,2,1,"iron_bars[east=false,north=true,south=true,west=false,waterlogged=false]"
@@ -672,7 +672,7 @@ y,z,x,n,block
 2,40,6,1,light_gray_concrete
 2,40,21,1,light_gray_concrete
 2,41,6,1,light_gray_concrete
-2,41,21,1,"oak_door[facing=east,half=upper,hinge=left,open=false,powered=false]"
+2,41,21,1,"birch_door[facing=east,half=upper,hinge=left,open=false,powered=false]"
 2,42,6,4,light_gray_concrete
 2,42,10,3,white_concrete
 2,42,21,1,light_gray_concrete
@@ -733,7 +733,7 @@ y,z,x,n,block
 2,70,9,1,light_gray_concrete
 2,70,21,1,light_gray_concrete
 2,71,9,4,light_gray_concrete
-2,71,13,1,"oak_door[facing=south,half=upper,hinge=left,open=false,powered=false]"
+2,71,13,1,"birch_door[facing=south,half=upper,hinge=left,open=false,powered=false]"
 2,71,14,8,light_gray_concrete
 2,84,13,4,glass
 2,85,12,1,glass

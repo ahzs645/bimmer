@@ -505,13 +505,13 @@ the middle. It may not jump.
 | Ramps walked from end to end | 12 of 12 |
 | Blocks of ground to be seen inside a building | none |
 | Lift ladders climbed | 29 of 29 |
-| Routes from the lawn, both ways | 461 of 461 |
+| Routes from the lawn and ramps, both ways | 473 of 473 |
 | Paths joined to each other and walkable | 57 of 57 |
 | Room stops of the source reached | 1020 of 1020 |
 | Rooms entered, those without a number included | 1538 of 1545 |
 | Doorways with a wall, earth or a drop on one side | none |
 | Junctions of the walking network | 4800 of 4801 |
-| Steps of that network that go as straight here as in the source | 3634 of 3634 |
+| Steps of that network that go as straight here as in the source | 3633 of 3633 |
 
 Every stair PGMaps names (87 stops in the three buildings) has a built flight.
 Another `SCALE` is built and walked by the same command, and stops if it fails.
@@ -520,7 +520,7 @@ Another `SCALE` is built and walked by the same command, and stops if it fails.
 program on [ghast-physics](https://github.com/Crefax/Ghast). That is other code than
 prismarine's, for the newest version of the game (26.4 instead of 1.20.4), and its authors compare
 it with recordings of the real game. In it every door starts shut, and the visitor clicks the one
-in the way. Result: all 93 stairs, 29 ladders and 461 routes, both ways, and all 2,184 careless walks.
+in the way. Result: all 93 stairs, 29 ladders and 473 routes, both ways, and all 2,184 careless walks.
 With a block put across 12 stairs picked at random, it names those 12 and no other. It needs
 `cargo` and is not part of `make campus`.
 

@@ -2932,7 +2932,7 @@ y,z,x,n,block
 12,103,32,4,andesite
 12,103,36,11,grass_block[snowy=false]
 12,103,68,7,light_gray_concrete
-12,103,75,1,"oak_door[facing=south,half=lower,hinge=left,open=false,powered=false]"
+12,103,75,1,"birch_door[facing=south,half=lower,hinge=left,open=false,powered=false]"
 12,103,76,1,light_gray_concrete
 12,104,0,27,dirt
 12,104,27,4,grass_block[snowy=false]
@@ -3135,7 +3135,7 @@ y,z,x,n,block
 13,103,0,7,polished_deepslate
 13,103,7,20,grass_block[snowy=false]
 13,103,68,7,light_gray_concrete
-13,103,75,1,"oak_door[facing=south,half=upper,hinge=left,open=false,powered=false]"
+13,103,75,1,"birch_door[facing=south,half=upper,hinge=left,open=false,powered=false]"
 13,103,76,1,light_gray_concrete
 13,104,0,4,polished_deepslate
 13,104,4,23,grass_block[snowy=false]
