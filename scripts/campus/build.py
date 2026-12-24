@@ -1385,7 +1385,7 @@ class Builder:
                 if st.solve(self.world, f, self.table[f.low], self.top(f), self.floor_cells):
                     self.lay(f)
             self.world.meet, self.world.aim = {}, {}
-            return 4 * len(self.parted() & {f.id for f in well}) + sum(cost.get(f.option, 6) for f in well)
+            return 4 * len(self.parted() & {f.id for f in well}) + sum(cost.get(f.option, 6) for f in well) + self.unguarded(well)
         for attempt in range(3):
             self.world.block, self.world.use, self.world.hold = (v.copy() for v in start)
             # Tight wells first: a grand stair can give way, a shaft cannot. And one well at a time,
@@ -1432,6 +1432,16 @@ class Builder:
         self.report["stair_rounds"] = attempt + 1
         self.report["stair_score"] = best[0]
         self.report["stairs_apart"] = sorted(self.parted())
+
+    def unguarded(self, well):
+        """How many sides of these flights drop onto another one, too close under them for a rail."""
+        w, open_sides = self.world, set()
+        for r, c, y in {tuple(q) for f in well for q in (*f.path, *f.second)}:
+            for a, b, _ in st.DIRS:
+                n = r + a, c + b
+                if w.held(*n, y) and all(w.kind(*n, y - k) == "air" for k in (0, 1, 2)) and w.kind(*n, y - 3) != "air":
+                    open_sides.add((*n, y))
+        return len(open_sides)
 
     def name_flights(self):
         """Name each flight by the nearest stair number the source uses."""
