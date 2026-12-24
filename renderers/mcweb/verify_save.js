@@ -43,8 +43,10 @@ async function main() {
   // name -> Set of interesting state signatures seen; plus overall type counts
   const seen = new Map()
   const counts = new Map()
-  const noteProps = { oak_door: ['half', 'facing'], stone_brick_stairs: ['facing', 'half', 'shape'],
-    smooth_stone_slab: ['type'], oak_fence: ['north', 'east', 'south', 'west'] }
+  // Of any wood or stone: what a room is made of is for campus/materials.json to say.
+  const noteProps = { _door: ['half', 'facing'], _stairs: ['facing', 'half', 'shape'],
+    _slab: ['type'], _fence: ['north', 'east', 'south', 'west'], _stained_glass: [] }
+  const kindOf = (name) => Object.keys(noteProps).find((k) => name.endsWith(k))
   let scannedChunks = 0
   const biomes = new Set()
   for (const [cx, cz] of chunkCoords) {
@@ -57,30 +59,33 @@ async function main() {
       const b = chunk.getBlock({ x, y, z })
       if (!b || b.name === 'air' || b.name === 'cave_air') continue
       counts.set(b.name, (counts.get(b.name) || 0) + 1)
-      if (!seen.has(b.name)) seen.set(b.name, new Set())
-      const keys = noteProps[b.name]
-      if (keys && keys.length) seen.get(b.name).add(keys.map((k) => `${k}=${b.getProperties()[k]}`).join(';'))
+      const kind = kindOf(b.name)
+      if (!kind) continue
+      counts.set(kind, (counts.get(kind) || 0) + 1)
+      if (!seen.has(kind)) seen.set(kind, new Set())
+      const keys = noteProps[kind]
+      if (keys.length) seen.get(kind).add(keys.map((k) => `${k}=${b.getProperties()[k]}`).join(';'))
     }
   }
 
-  const palette = [...counts.entries()].sort((a, b) => b[1] - a[1])
+  const palette = [...counts.entries()].filter(([n]) => !noteProps[n]).sort((a, b) => b[1] - a[1])
   console.log(`loaded ${scannedChunks} chunks; palette: ${palette.map(([n, c]) => `${n}×${c}`).join(', ')}\n`)
 
   let fail = 0
   // --- REQUIRED: functional, oriented doors round-trip ---
-  const doorSigs = seen.get('oak_door') || new Set()
+  const doorSigs = seen.get('_door') || new Set()
   const halves = new Set([...doorSigs].map((s) => (s.match(/half=(\w+)/) || [])[1]))
   const facings = new Set([...doorSigs].map((s) => (s.match(/facing=(\w+)/) || [])[1]).filter(Boolean))
-  const doorsOk = counts.get('oak_door') > 0 && halves.has('lower') && halves.has('upper') && facings.size > 0
+  const doorsOk = counts.get('_door') > 0 && halves.has('lower') && halves.has('upper') && facings.size > 0
   console.log(`${doorsOk ? 'PASS' : 'FAIL'}  functional doors round-trip  (halves=${[...halves].join('/')}, facings=${[...facings].join('/') || 'none'})`)
   if (!doorsOk) fail++
 
   // --- REPORTED capabilities (present-and-valid / present-but-broken / absent) ---
   const caps = [
-    ['stone_brick_stairs', 'shape', 'real stair block-states'],
-    ['smooth_stone_slab', 'type', 'real slabs'],
-    ['oak_fence', 'north', 'fence railings (connection states)'],
-    ['light_blue_stained_glass', null, 'stained-glass glazing'],
+    ['_stairs', 'shape', 'real stair block-states'],
+    ['_slab', 'type', 'real slabs'],
+    ['_fence', 'north', 'fence railings (connection states)'],
+    ['_stained_glass', null, 'stained-glass glazing'],
   ]
   for (const [name, prop, label] of caps) {
     const n = counts.get(name) || 0

@@ -24,11 +24,13 @@ import audit as checks  # noqa: E402
 import build
 import correct  # noqa: E402
 import edits  # noqa: E402
+import finish  # noqa: E402
 import fronts  # noqa: E402
 import square  # noqa: E402
 import layout  # noqa: E402
 import grounds  # noqa: E402
 import pieces  # noqa: E402
+import source  # noqa: E402
 import stairs as st  # noqa: E402
 import trees  # noqa: E402
 
@@ -400,6 +402,54 @@ def gap_floored(tmp):
     return b.report["gaps_floored"] >= 6 and code == 0 and found["earth"] == []
 
 
+def ramp_read():
+    """8 m of slope drawn as two triangles: a quarter low floor, half of it half blocks, a quarter high floor."""
+    a, b, c, d = (0, 25, 0), (8000, 1025, 0), (8000, 1025, 2000), (0, 25, 2000)
+    tri = np.array([[(*p, source.RAMP[0]) for p in t] for t in ((a, b, c), (a, c, d))], float)
+    found = source.read_ramps(tri, [-2200, 0, 1000, 4400])
+    return len(found) == 1 and (found[0]["low"], found[0]["high"]) == (0, 1000) \
+        and np.allclose([sum(p.area for p in k) for k in found[0]["parts"]], (4, 8, 4), atol=.1)
+
+
+def ramp_built(tmp):
+    """A floor one block lower, with a ramp for the only way down: walked without a jump, no stair block on it."""
+    plan = make_plan()
+    s, low, whole = plan["storeys"]["1"], sh.box(20, 3.4, 23, 5.4), sh.box(12, 3.4, 23, 5.4)
+    plan["table"][-1000] = -.25
+    s["levels"], s["rooms"]["LOW"] = [-1000, 0], (-1000, low)
+    s["slabs"] = [(h, use, q) for h, use, p in s["slabs"] for q in sh.get_parts(p.difference(whole))] + [(-1000, "other", low)]
+    s["ramps"] = [dict(low=-1000, high=0, parts=[[sh.box(18, 3.4, 20, 5.4)], [sh.box(14, 3.4, 18, 5.4)], [sh.box(12, 3.4, 14, 5.4)]])]
+    b = build.Builder(plan)
+    b.lay_out()
+    b.build(tmp)
+    code, found = audit(tmp)
+    world, room = pieces.read_blocks(tmp / "blocks.csv"), next(r for r in json.loads((tmp / "places.json").read_text())["inside"] if r["number"] == "LOW")
+    depth = {y for _, y, _ in room["cells"]} == {json.loads((tmp / "places.json").read_text())["levels"]["0"] - 1}
+    slabs = sum(b.startswith("minecraft:stone_brick_slab") for b in world.values())
+    way = json.loads((tmp / "places.json").read_text())["ramps"][0]["cells"]
+    x, y, z = way[len(way) // 2]                          # and with a block on it the audit says so
+    pieces.write_blocks(tmp / "blocks.csv", world | {(x, y, z): "minecraft:stone"})
+    return code == 0 and depth and 6 <= slabs <= 10 and len(found["ramps"]["broken"]) == 0 and len(audit(tmp)[1]["ramps"]["broken"]) == 1
+
+
+def finished(out, tmp):
+    """Other materials, the same shapes: every block still stops, carries and turns a walker as before."""
+    places, plain = json.loads((out / "places.json").read_text()), pieces.read_blocks(out / "blocks.csv")
+    for r in places["inside"]:
+        r["number"] = "07-" + r["number"]
+    world = finish.World(out / "blocks.csv", places)
+    tally = finish.Finish(world, places, dict(rules=[
+        dict(name="all", door="birch_door", lintel="stripped_oak_wood", stairs="oak_stairs", rail="mangrove_fence", wall="smooth_quartz", ceiling="oak_planks"),
+        dict(name="halls", use=["hall"], floor="smooth_stone", band=["tuff", 5]),
+        dict(name="one room", rooms=["07-A01"], floor="gray_wool")])).run()
+    world.write(tmp / "finished.csv")
+    now = pieces.read_blocks(tmp / "finished.csv")
+    x, y, z = next(r for r in places["inside"] if r["number"] == "07-A01")["cells"][0]
+    return min(tally.get(k, 0) for k in ("door", "stairs", "wall", "ceiling", "floor")) > 0 and now[x, y - 1, z] == "minecraft:gray_wool" \
+        and now.keys() == plain.keys() and all(finish.audit.kind_of(now[k]) == finish.audit.kind_of(b) for k, b in plain.items()) \
+        and not any("oak_door" in b for b in now.values())
+
+
 def check(ok, what):
     print(("ok    " if ok else "FAIL  ") + what)
     return ok
@@ -432,6 +482,9 @@ def main():
     good = check(ladder_works(), "a shaft too tight for stairs gets a ladder") & grounds_hold() & rules_hold() & corner_squared() & detours_seen() & joints_close() & walls_square() & rooms_shut()
     with tempfile.TemporaryDirectory() as tmp:
         good &= plan_amended(Path(tmp)) & edits_survive(Path(tmp))
+    good &= check(ramp_read(), "a sloping floor in the plan is read as a ramp")
+    with tempfile.TemporaryDirectory() as tmp:
+        good &= check(ramp_built(Path(tmp)), "a ramp is built of half blocks and walked without a jump")
     with tempfile.TemporaryDirectory() as tmp:
         good &= check(gap_floored(Path(tmp)), "a hole in the drawn floor becomes floor, not lawn")
     with tempfile.TemporaryDirectory() as tmp:
@@ -450,6 +503,8 @@ def main():
         good &= check(bricked_up(out), "a door with a wall behind it is noticed")
         good &= check(hole_seen(out), "a hole in the outside is noticed")
         good &= check(earth_seen(out), "earth inside a building is noticed")
+        with tempfile.TemporaryDirectory() as other:
+            good &= check(finished(out, Path(other)), "other materials, the same shapes")
         walker = HERE.parents[1] / "walker"
         if (walker / "node_modules").is_dir():
             for extra in ([], ["--tour", out / "tours.json"]):

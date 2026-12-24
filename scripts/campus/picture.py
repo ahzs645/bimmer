@@ -45,12 +45,20 @@ OUTSIDE = {"white_concrete": (222, 226, 226), "light_gray_concrete": (158, 158, 
 
 
 def grid(path):
-    names, ids, rows = [""], {}, []
+    """A wall is a wall in these pictures, and a floor a floor, whatever finish.py made them of."""
+    names, ids, rows, plain = [""], {}, [], {}
+    if (Path(path).parent / "plain.csv").exists():
+        with open(Path(path).parent / "plain.csv") as fh:
+            next(fh)
+            plain = {tuple(r[:3]): r[3:] for r in (line.rstrip("\r\n").split(",") for line in fh)}
     with open(path) as fh:
         next(fh)
         for line in fh:
             x, y, z, block = line.rstrip("\n").split(",", 3)
             name = block.strip('"').split("[")[0].removeprefix("minecraft:")
+            now = plain.get((x, y, z))
+            if now and now[0] == name and now[1]:
+                name = now[1]
             if name not in ids:
                 ids[name] = len(names)
                 names.append(name)

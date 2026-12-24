@@ -1,0 +1,29 @@
+{
+ "about": "What the rooms are made of. scripts/campus/finish.py reads this; CAMPUS.md, 'Materials', explains it. The last rule that fits a place wins, surface by surface.",
+ "rules": [
+  {"name": "All of the campus: maple doors and frames", "seen": "06 and 07 only, a guess elsewhere", "door": "birch_door", "lintel": "stripped_oak_wood", "frame": "stripped_oak_wood"},
+  {"name": "03, halls round the atrium: pale concrete with slate bands, timber columns, teal rails", "seen": "web: unbc.ca/node/4521", "building": ["03"], "use": ["hall"], "column": "stripped_jungle_log[axis=y]", "rail": "warped_fence"},
+  {"name": "03, halls of storey 1", "building": ["03"], "storey": ["1"], "use": ["hall"], "floor": "smooth_stone", "band": ["tuff", 6], "wall": "stripped_oak_wood"},
+  {"name": "05: white bands, maple rails, wooden vault", "seen": "web: unbc.ca, brochure 02_17tlc.pdf", "building": ["05"], "use": ["hall"], "rail": "birch_fence"},
+  {"name": "05, storeys 3 and 4: grey carpet between the stacks", "building": ["05"], "storey": ["3", "4"], "use": ["hall", "study", "other"], "floor": "light_gray_wool"},
+  {"name": "08, halls of storey 1: concrete floor, dark steel columns", "seen": "web: unbc.ca/releases/2004/11-22-expansion", "building": ["08"], "storey": ["1"], "use": ["hall"], "floor": "smooth_stone", "column": "gray_concrete"},
+  {"name": "08: wine-red rails", "building": ["08"], "use": ["hall"], "rail": "mangrove_fence"},
+  {"name": "09, halls of storeys 1 and 2: grey carpet, glass rails", "seen": "web: unbc.ca/node/4236", "building": ["09"], "storey": ["1", "2"], "use": ["hall"], "floor": "gray_wool", "rail": "glass_pane"},
+  {"name": "10: cream walls, red steel, glass rails", "seen": "web: unbc.ca/node/6801", "building": ["10"], "use": ["hall"], "wall": "smooth_quartz", "column": "stripped_mangrove_log[axis=y]", "rail": "glass_pane"},
+  {"name": "10, halls of storey 1", "building": ["10"], "storey": ["1"], "use": ["hall"], "floor": "smooth_stone"},
+  {"name": "10, design lab", "seen": "web, matched by its number only", "rooms": ["10-2522"], "floor": "gray_wool"},
+  {"name": "14: gymnasium", "seen": "web: unbc.ca/northern-sport-centre", "rooms": ["14-102", "14-310", "14-312"], "floor": "birch_planks"},
+  {"name": "14: field house", "rooms": ["14-104"], "floor": "moss_block", "wall": "smooth_quartz"},
+  {"name": "14: running track", "rooms": ["14-304"], "floor": "red_terracotta"},
+  {"name": "07, halls of storey 1: concrete with slate bands, granite piers, maple ceiling", "seen": "IMG_8732-8804, 8944-9112", "building": ["07"], "storey": ["1"], "use": ["hall"], "floor": "smooth_stone", "band": ["tuff", 6], "wall": "smooth_quartz", "pier": "cobblestone", "ceiling": "stripped_oak_wood", "tree": "stripped_oak_log[axis=y]"},
+  {"name": "07, stairs", "seen": "IMG_9113-9142, 9041-9060", "building": ["07"], "stairs": "polished_deepslate_stairs", "landing": "polished_deepslate", "slab": "polished_deepslate_slab"},
+  {"name": "Round room 07-239", "seen": "IMG_8745-8778", "rooms": ["07-239"], "floor": "tuff", "ceiling": "white_concrete"},
+  {"name": "06: cream walls, olive carpet, a maple runner in the white ceiling, red rails", "seen": "IMG_8806-8935, 9143-9363; storey 1 not seen", "building": ["06"], "wall": "smooth_quartz", "rail": "mangrove_fence", "stairs": "oak_stairs", "landing": "light_gray_concrete", "slab": "oak_slab"},
+  {"name": "06, halls", "building": ["06"], "use": ["hall"], "floor": "light_gray_concrete", "ceiling": "white_concrete", "runner": ["stripped_oak_wood", 4]},
+  {"name": "06, storey 3: both stairs stand in glass", "seen": "IMG_8856, 8878", "building": ["06"], "storey": ["3"], "use": ["hall"], "screen": "stripped_oak_wood"},
+  {"name": "Landing 06-202: salmon linoleum, blue-grey along the walls", "seen": "IMG_9160", "rooms": ["06-202"], "floor": "white_terracotta", "border": ["clay", 1]},
+  {"name": "06, storey 3: blue wall with framed windows", "seen": "IMG_8814-8834, 9327-9363", "storey": ["3"], "between": ["06-342", "06-344", "06-346", "06-348", "06-350", "06-354"], "wall": "light_blue_concrete", "window": "stripped_oak_wood"},
+  {"name": "06, storey 2: maple front of the theatre", "seen": "IMG_9193-9214", "storey": ["2"], "between": ["06-213"], "wall": "stripped_jungle_wood"},
+  {"name": "06, storey 3: lockers across from the blue wall", "seen": "IMG_8806-8812", "storey": ["3"], "wall": "smooth_quartz", "low": "cyan_concrete", "across": ["06-346", "06-348"]}
+ ]
+}

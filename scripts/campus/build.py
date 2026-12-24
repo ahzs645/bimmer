@@ -289,6 +289,16 @@ def make_layers(plan, whole):
                 layer = snap.Layer((s["storey"], "gallery" if group == [3000] else "main"), group, parts)
                 layer.slabs = sheets + slabs
                 layer.slabs += [(h, "deck", m.shape(p)) for h, p in decks if h in group]
+                layer.ramps = [[m.shape(p) for p in part] for r in s.get("ramps", ()) if r["high"] in group for part in r["parts"]]
+                layer.falls = [(r["low"], r["high"]) for r in s.get("ramps", ()) if r["high"] in group]
+                for r in s.get("ramps", ()):
+                    if r["high"] in group:           # a ramp is low floor, half blocks on low floor, high floor
+                        layer.slabs += [(r[h], "walkway", m.shape(p)) for h, part in zip(("low", "low", "high"), r["parts"]) for p in part]
+                # The sheet of hallway floor lies over what is lower: a ramp, and a sunken room at the end of one.
+                sunk = correct.sunk(plan)
+                flat = sh.union_all([sh.make_valid(p) for h, _, p in slabs if h not in sunk]) if sunk & set(group) else None
+                layer.over = [(h, use, q) for h, use, p in slabs if h in sunk for q in sh.get_parts(sh.make_valid(p).difference(flat))
+                              if q.geom_type == "Polygon" and q.area > 0.2] + layer.slabs[len(sheets + slabs) + sum(h in group for h, _ in decks):]
                 layer.door_meta = [(p[0], p[2]) for p in s["doors"] if p[0] in group]
                 layers.append(layer)
     return layers
@@ -358,7 +368,10 @@ class Builder:
             level = np.full(self.shape, -99)
             use = np.zeros(self.shape, np.uint8)
             names = list(FLOORS)
-            order = sorted(layer.slabs, key=lambda s: (s[0], s[1] != "deck", s[1] != "floor", -s[2].area))
+            order = sorted(layer.slabs, key=lambda s: (s[0], s[1] != "deck", s[1] != "floor", -s[2].area)) + layer.over
+            onto = [cover([moved(layer, p) for p in part], self.shape) if part else np.zeros(self.shape, bool) for part in layer.ramps]
+            layer.ramp = np.any(onto, 0) if onto else np.zeros(self.shape, bool)
+            layer.half = np.any(onto[1::3], 0) if onto else layer.ramp.copy()
             for h, kind, p in order:
                 hit = cover([moved(layer, p)], self.shape)
                 level[hit], use[hit] = self.table[h], names.index(kind)
@@ -375,8 +388,58 @@ class Builder:
             layer.level, layer.use, layer.names, layer.walls = level, use, names, walls
             layer.near = np.where(dist < 6, level[near[0], near[1]], -99)
         square.square(self, cover, moved, st.clean_treads(self.plan))
+        self.ramps = []
         for layer in self.layers:
             self.tidy(layer)
+            self.clear_ramps(layer)
+
+    def clear_ramps(self, layer):
+        """Squared walls may land on a ramp. Down each one there is a way of ramp and floor, a wall
+        on the ramp itself the last resort. A ramp with walls on both sides is as wide as it is drawn."""
+        for i in range(0, len(layer.ramps), 3):
+            mine = [cover([moved(layer, p) for p in part], self.shape) if part else np.zeros(self.shape, bool) for part in layer.ramps[i:i + 3]]
+            ramp, (low, high) = np.any(mine, 0), [self.table[h] for h in layer.falls[i // 3]]
+            if not ramp.any():
+                continue
+            box = np.argwhere(ramp).min(0) - 1, np.argwhere(ramp).max(0) + 1
+            foot = ndimage.binary_dilation(mine[0] if mine[0].any() else mine[1])
+            for q in map(tuple, np.argwhere(ramp & layer.walls).tolist()):
+                if all(ramp[q[0] + a, q[1] + b] or layer.walls[q[0] + a, q[1] + b] for a, b, _ in st.DIRS):
+                    layer.walls[q] = False
+                    layer.wall.pop(q, None)
+            heap = [(0.0, tuple(q), None) for q in np.argwhere(mine[2] & ~layer.walls & (layer.level == high)).tolist()]
+            came = {}
+            while heap:
+                cost, q, prev = heapq.heappop(heap)
+                if q in came:
+                    continue
+                came[q] = prev
+                if foot[q] and layer.level[q] == low and not mine[1][q] and not layer.walls[q]:
+                    way = [q]
+                    while came[way[-1]]:
+                        way.append(came[way[-1]])
+                    for p in way:
+                        if layer.walls[p]:
+                            layer.walls[p] = False
+                            layer.wall.pop(p, None)
+                            layer.level[p] = low if mine[0][p] or mine[1][p] else high
+                            self.report["ramp_walls_cleared"] = self.report.get("ramp_walls_cleared", 0) + 1
+                    if not any(layer.half[p] for p in way):        # past the drawn middle: half a block all the same
+                        layer.half[[p for p in way if layer.level[p] == low][-1]] = True
+                    layer.ramp |= layer.half
+                    self.ramps.append((layer.key[0], [(*p, int(layer.level[p])) for p in way]))
+                    break
+                for a, b, _ in st.DIRS:
+                    n = q[0] + a, q[1] + b
+                    if n not in came and box[0][0] <= n[0] <= box[1][0] and box[0][1] <= n[1] <= box[1][1]:
+                        if mine[2][q] and mine[0][n]:                  # the other half of a ramp that turns, a rail between
+                            continue
+                        if ramp[n]:
+                            heapq.heappush(heap, (cost + (50 if layer.walls[n] else 1), n, q))
+                        elif not layer.walls[n] and layer.level[n] in (low, high):
+                            heapq.heappush(heap, (cost + 30, n, q))
+            else:
+                self.report.setdefault("ramps_shut", []).append([int(v) for v in np.argwhere(ramp).mean(0)])
 
     def tidy(self, layer, wide=60):
         """The outline of the floor and the outline of the walls are two drawings, and never quite agree.
@@ -1179,7 +1242,7 @@ class Builder:
                 for y in range(h // 2, y1 - 1 if upper[r, c] else max(h // 2 + 4, y1 if indoors[q] else y1 + 2)):
                     w.drop(*q, y)
                 for y in range(y0 - 2, h // 2):
-                    if y == h // 2 - 1 or w.kind(*q, y) == "air" and not (self.home[q] and w.kind(*q, y0 - 1) == "floor"):
+                    if y == h // 2 - 1 or w.kind(*q, y) == "air" and not (self.home[q] and "floor" in (w.kind(*q, y0 - 1), w.kind(*q, y0 - 2))):
                         w.put(*q, y, LANDING, "landing")
                 if h % 2:
                     w.put(*q, h // 2, "minecraft:stone_brick_slab[type=bottom,waterlogged=false]", "landing")
@@ -1802,7 +1865,8 @@ class Builder:
                 and (w.kind(*q, y) == "door" or w.kind(*q, y + 1) == "air")
         cells = set()
         for l in self.layers:
-            for r, c in zip(*np.nonzero(l.level > -99)):
+            self.slope(l)
+            for r, c in zip(*np.nonzero((l.level > -99) & ~l.ramp)):
                 cells.add((int(r), int(c), int(l.level[r, c])))
         for number, mm, kind, (doors, y) in self.door_cells:       # and out of doors, at a sill
             for r, c in doors:
@@ -1820,6 +1884,19 @@ class Builder:
                 w.put(r, c, y, STEP.format(best[1]), "keep")
                 n += 1
         self.report["kerb_steps"] = self.report.get("kerb_steps", 0) + n
+
+    def slope(self, layer):
+        """The middle of a ramp: half a block up, half a block on."""
+        w = self.world
+        for storey, way in self.ramps:                   # nobody steps up where a stair passes low overhead: a step further on
+            for a, b, more in zip(way, way[1:], way[2:]):
+                if storey == layer.key[0] and layer.half[b[:2]] and layer.half[more[:2]] and not layer.half[a[:2]] and w.kind(a[0], a[1], a[2] + 2) != "air":
+                    layer.half[b[:2]] = False
+        for r, c in np.argwhere(layer.half & (layer.level > -99) & ~layer.walls).tolist():
+            y = int(layer.level[r, c])
+            if w.kind(r, c, y - 1) in ("floor", "landing") and all(w.kind(r, c, y + k) == "air" for k in range(3)) and not w.held(r, c, y):
+                w.put(r, c, y, "minecraft:stone_brick_slab[type=bottom,waterlogged=false]", "keep")
+                self.report["ramp_slabs"] = self.report.get("ramp_slabs", 0) + 1
 
     def blocks_way(self, r, c, y, also=None, reach=6):
         """Would filling this cell part the walkable cells around it?"""
@@ -2315,9 +2392,10 @@ class Builder:
                 y = self.table[min(self.table, key=lambda h: abs(h - mm))]
                 hit = square.across(layer, cover([moved(layer, self.map.on(s["storey"]).shape(shape))], self.shape)) & ~layer.walls
                 cells = np.argwhere(hit) if hit.any() else [q[:2] for q in self.cupboard.get(str(number), [])]
+                own = np.where(np.abs(layer.level - y) == 1, layer.level, y)       # a sunken floor is still the room's
                 uses = np.bincount(layer.use[hit & (layer.level > -99)], minlength=1)
                 inside.append(dict(number=str(number), storey=s["storey"], use=layer.names[int(uses.argmax())] if uses.any() else "other",
-                                   cells=[feet((int(r), int(c), y)) for r, c in cells]))
+                                   cells=[feet((int(r), int(c), int(own[r, c]))) for r, c in cells]))
         # Rooms the plan draws and gives no number.
         spaces = []
         for s in self.plan["storeys"].values():
@@ -2327,7 +2405,13 @@ class Builder:
                 if hit.sum() > 2:
                     spaces.append(dict(number=f"no number ({use})", storey=s["storey"], use=use,
                                        cells=[feet((int(r), int(c), self.table[mm])) for r, c in np.argwhere(hit)]))
-        return dict(nodes=nodes, edges=edges, rooms=rooms, inside=inside, spaces=spaces,
+        ramps = []
+        for storey, way in self.ramps:                # named after the room beside it
+            r, c, y = way[len(way) // 2]
+            x, h, z = feet((r, c, y))
+            near = min((abs(p[0] - x) + abs(p[2] - z), k["number"]) for k in inside if k["storey"] == storey for p in k["cells"])
+            ramps.append(dict(name=f"by {near[1]}", storey=storey, cells=[feet(p) for p in way]))
+        return dict(nodes=nodes, edges=edges, rooms=rooms, inside=inside, spaces=spaces, ramps=ramps,
                     doors=[[feet((*q, y)) for q in cells] for *_, (cells, y) in self.door_cells])
 
     def save(self, out):

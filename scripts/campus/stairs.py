@@ -39,6 +39,8 @@ import networkx as nx
 import numpy as np
 import shapely as sh
 
+from correct import sunk
+
 DIRS = ((-1, 0, "north"), (0, 1, "east"), (1, 0, "south"), (0, -1, "west"))
 OPTIONS = {
     #            outside  off-height  carve   reach
@@ -106,7 +108,7 @@ def flights(plan, touches):
         # Two risers up, the tread between may be missing from the drawing.
         if i < j and rise <= 330 and (rise > 200 or shapes[i].distance(shapes[j]) < 0.08):
             g.add_edge(i, j)
-    levels = sorted({h for s in plan["storeys"].values() for h in s["levels"]})
+    levels = sorted({h for s in plan["storeys"].values() for h in s["levels"]} - sunk(plan))     # no stair ends in a sunken room
     out, loose = [], []
     for group in nx.connected_components(g):
         ts = sorted((treads[i] for i in group), key=lambda t: t[0])

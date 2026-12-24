@@ -830,10 +830,11 @@ class Grounds:
         names = np.array([f'"{n}"' if "," in n else n for n in self.names], object)[self.block[ys, rs, cs]]
         text = "x,y,z,block\n" + "".join(f"{x},{y},{z},{n}\n" for x, y, z, n in
                                           zip(cs.tolist(), (ys - base).tolist(), rs.tolist(), names))
+        (self.out / "plain.csv").unlink(missing_ok=True)         # of the materials of the last build
         for f in ("base.csv", "blocks.csv"):
             (out / f).write_text(text)
         main = self.parts["main"].places
-        places = dict(nodes=[None] * len(main["nodes"]), edges=main["edges"], rooms=[], inside=[], spaces=[], doors=[],
+        places = dict(nodes=[None] * len(main["nodes"]), edges=main["edges"], rooms=[], inside=[], spaces=[], ramps=[], doors=[],
                       origin=[int(self.origin[0]), 0, int(self.origin[1])],
                       levels={h: int(y + self.parts["main"].shift[1] - base) for h, y in main["levels"].items()})
         stairs, views = dict(stairs=[], unsolved=[]), {}
@@ -845,7 +846,7 @@ class Grounds:
                 if p:
                     places["nodes"][i] = move(p)
             places["rooms"] += part.places["rooms"]
-            for k in ("inside", "spaces"):
+            for k in ("inside", "spaces", "ramps"):
                 places[k] += [{**r, "cells": move(r["cells"])} for r in part.places.get(k, [])]
             places["doors"] += [move(d) for d in part.places["doors"]]
             for k in stairs:

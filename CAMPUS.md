@@ -8,6 +8,7 @@ It needs no IFC, no RVT and no Revit.
 ```sh
 make campus-load        # schematics from the stored pieces, nothing to build
 make campus             # build all of it: -> out/campus, then walks every stair and path
+make campus-materials   # after a change of campus/materials.json: new materials, nothing built again
 make campus-world       # a world save to open in Minecraft
 make campus-keep SAVE=world.zip     # keep what you built in the game
 make campus-update      # newest PGMaps, with everything you kept put back
@@ -32,7 +33,8 @@ corrected first, and the blocks are laid out from the corrected plan.
 | 4 | `stairs.py` | **Re-plans every stair** (below). |
 | 5 | `build.py`, `square.py`, `fronts.py`, `garden.py` | Squares what is still slanted ([below](#no-warp-snap-to-straight)), then floors, walls, doors, stairs, lifts, rails, windows, seating, lamps, ground. Writes `blocks.csv` like the rest of this repo. |
 | 6 | `grounds.py`, `trees.py` | **Lays the whole site** on the LiDAR ground ([below](#the-ground-the-slopes-and-everything-between-the-buildings)). |
-| 7 | `audit.py`, `walker/` | Proves you can walk it (below). |
+| 7 | `finish.py`, `campus/materials.json` | **Says what the rooms are made of** ([below](#materials)). |
+| 8 | `audit.py`, `walker/` | Proves you can walk it (below). |
 
 A storey is 4 blocks: 1 of slab, 3 of air. Real storeys here are 3 m, but three
 blocks cannot work: a stair block needs 3 clear blocks above the step before it.
@@ -63,8 +65,8 @@ in PGMaps metres, on the plan as drawn.
 | `open` | lets the plan part between two pieces, along a `line` whose first point is the hinge. The wedge that opens becomes hallway | between 07 and 05 |
 | `clear` | leaves out walls, glass and doors | the glass front, which folds up where the bridge beside it turns square |
 | `corners` | draws a slanting hallway again with square corners. `hall` is its new middle line, `wide` its width, `area` the old one. The rooms beside it grow or give way to the new wall, and their doors move along | the west service corridor of 07, the offices along the garden |
-| `floor` | adds floor the plan forgot, at the height of the floor at its first point | in front of the vestibule 04-123, the two halves of the ramp up to 08-106 |
-| `rails` | puts a rail along a `line`, on the higher of the two floors beside it | between the two halves of that ramp |
+| `floor` | adds floor the plan forgot, at the height of the floor at its first point | nothing at present: its last holes were ramps, which are read from the plan now |
+| `rails` | puts a rail along a `line`, on the higher of the two floors beside it | between the two halves of the ramp up to 08-106 |
 | `screens` | makes thin walls in an open hall glass | the 09 atrium |
 | `gardens` | makes a winter garden of an opening (`garden.py`). `at` is a point in it, `rise` how far the glass stands above the old roof | between 07 and 05 |
 
@@ -139,15 +141,71 @@ Three things keep people moving once walls sit on whole blocks (`snap.py`):
 * A wall ends under the next floor, or goes on as wall only where that floor has one too.
   A small room in a tall hall gets a lid of its own.
 * The colours PGMaps gives rooms are for maps. In the world, offices and classrooms have
-  grey carpet and everything else stone. The plan pictures and the web page keep the colours.
+  grey carpet and everything else stone, unless [its materials](#materials) say more. The plan pictures and the web page keep the colours.
 
 **The ground stays outside.** Where the plan has a hole in a floor that stands on the ground,
-the grass used to come up inside the building. The wheelchair ramp up to 08-106 was such a
-hole: PGMaps has its handrails but not the ramp, and a heap of earth stood there. Now a hole
-with the building over it and floor beside it is floor (`no_earth_indoors`). The ramp itself
-is written down in `straight.json`: two halves, a turn, and a rail between them. It climbs one
-metre, which is one step in blocks. `audit.py` fails if grass can be seen in any room or
+the grass used to come up inside the building. Now a hole with the building over it and floor
+beside it is floor (`no_earth_indoors`). `audit.py` fails if grass can be seen in any room or
 hallway with the doors shut.
+
+### Ramps
+
+PGMaps draws its ramps as sloping floor, in two colours of their own: `D5EEF6`, and `D3D6D4` for
+the side aisles of lecture theatres. For a long time only level floor was read here, so each ramp
+was a hole or a flat floor. `read_ramps` in `source.py` reads them now, twelve in all:
+
+| Ramp | Rise in life | Length |
+|---|---|---|
+| 04-123, straight, in front of the vestibule | 1 m | 9.9 m |
+| 04-126, curved, round the rotunda | 1 m | 13.3 m |
+| Up to 08-106, two halves and a turn | 1 m | 14.3 m |
+| 09, beside the six west steps | 1 m | 12 m |
+| Both side aisles of the theatres 07-150, 07-152 and 07-158 | 1 m | 7 m each |
+| Two into the round room 07-239 under the wide stairs of the Agora | 0.3 m | 2.8 m each |
+
+`audit.py` goes down each one from cell to cell, and the walker walks it both ways. Squared walls
+may land on a ramp, as in 04; `clear_ramps` in `build.py` then takes away the wall that stands on it.
+
+A metre is one block. So a ramp is a quarter low floor, half of it half blocks, and a quarter high
+floor, and no stair block. That makes it steeper in the middle than in life, and still a walk
+without a jump. The three theatres used to be flat: PGMaps colours them twice, over the low floor and
+level with the door, and now the low floor counts. The round room lies 0.3 m down in life and a
+whole block here, which gives it headroom under the stairs.
+
+Two more ramps stand out of doors, at the west door of Neyoh and at the loading dock of 03. They
+are in photos, but no plan or survey gives their height, so they are not built.
+
+### Materials
+
+The build makes every wall and floor of one plain block. `finish.py` then swaps blocks for others
+of the same shape, by the rules in `campus/materials.json`. All it adds is glass over
+some rails and branches high under a roof, so what was proved about walking still holds. The
+audit and the walkers run after it all the same.
+
+A rule says where (`building`, `storey`, `use`, `rooms`; `hall` is every hallway) and what:
+
+| Key | What it sets |
+|---|---|
+| `floor`, `wall`, `ceiling`, `door`, `lintel`, `frame` | that surface. `frame` is the posts in glass between two rooms |
+| `stairs`, `landing`, `slab`, `rail` | stairs and their rails |
+| `band`, `runner`, `border` | `[block, every]`: strips across a hallway floor, down the middle of its ceiling, along its walls |
+| `pier`, `column`, `tree` | a bit of wall between two windows, a pillar that stands free, one that branches out under a high roof |
+| `screen` | glass over a rail, up to the ceiling |
+| `between`, `across` | instead of `wall` everywhere: only between a hallway and these rooms, or on the other side of that hallway. With `window` and `low` (lockers) |
+
+The last rule that fits wins, surface by surface. `seen` says how we know.
+
+* **06 and 07** follow photos taken inside: pale concrete with slate bands, granite piers and
+  maple ceilings in 07; dark steps up to 06; there cream walls, a maple strip in the ceiling, red
+  rails, the salmon landing 06-202, glass round both stairs of storey 3, and the blue wall with
+  its framed windows across from teal lockers. The photos are not in this repository.
+* **03, 05, 08, 09, 10 and 14** follow pictures on public web pages, mostly of the atrium alone:
+  teal rails and timber columns in 03, wine-red steel in 10, the birch court and the green field
+  in 14. Their other halls and rooms are a guess, or left plain.
+* **04 and 11**: nothing was found. They have only the doors of the rest.
+
+A floor block is also the ceiling of the storey below, so a wooden ceiling shows only where
+nobody walks above it.
 
 ### Stairs: a solution for every case
 
@@ -444,6 +502,7 @@ the middle. It may not jump.
 | The same, both lanes, steering badly | 2184 of 2184 walks, on the 91 wide ones |
 | Rooms the open air gets into with every door shut | none |
 | Holes to fall into and not get out of | none |
+| Ramps walked from end to end | 12 of 12 |
 | Blocks of ground to be seen inside a building | none |
 | Lift ladders climbed | 29 of 29 |
 | Routes from the lawn, both ways | 461 of 461 |
@@ -467,7 +526,7 @@ With a block put across 12 stairs picked at random, it names those 12 and no oth
 
 `selftest.py` runs it all on a made-up building with a wing at 30 degrees. It
 also takes a step out of each stair and a block out of an outside wall and checks that
-the audit notices, and it
+the audit notices. It walks a ramp, blocks one, and checks that other materials keep every shape. And it
 builds in that world, moves a wall in its source, renumbers a room, and checks
 where everything went.
 

@@ -42,6 +42,7 @@ RAIL = 0x305465
 HANDRAIL = (0x406576, 0x274654)
 FLOOR = 0xF7F7F5
 WALK, STAFF = 0xDCEBF2, 0xDFB6BD
+RAMP = 0xD5EEF6, 0xD3D6D4                # a ramp, and the side aisle of a lecture theatre
 USES = {0xFFCE7C: "teaching", 0xBBA9E6: "lab", 0xA1D9BF: "study", 0xFFDB95: "meeting",
         0xC9B9ED: "office", 0xEAB9D4: "retail", 0xF7CEA0: "dining", 0xDCD7ED: "suite",
         0xF1F2F4: "other", 0xBCE7F1: "washroom"}
@@ -182,6 +183,45 @@ def slopes(tri, lowered=()):
     return list(zip(p, glass.tolist()))
 
 
+def read_ramps(tri, slabs):
+    """The sloping floors: {"low", "high": the levels they join, "parts": [low third, middle, high third]}.
+    The parts are areas: under a quarter of the way up, up to three quarters, and over."""
+    p, c = tri[:, :, :3] / 1000.0, tri[:, 0, 3]
+    n = np.cross(p[:, 1] - p[:, 0], p[:, 2] - p[:, 0])
+    size = np.linalg.norm(n, axis=1)
+    p = p[np.isin(c, RAMP) & (size > 1e-6) & (np.abs(n[:, 1]) > 0.5 * size)]
+    if not len(p) or not slabs:
+        return []
+    flat = [sh.Polygon(t[:, [0, 2]]).buffer(0.05) for t in p]
+    a, b = sh.STRtree(flat).query(flat, "intersects")
+    _, group = connected_components(coo_matrix((np.ones(len(a)), (a, b)), (len(p),) * 2))
+    out = []
+    for g in range(group.max() + 1):
+        q = p[group == g]
+        lift = q[:, :, 1] * 1000 - 25
+        low = max((s for s in slabs if s <= lift.min() + 120), default=None)
+        high = min((s for s in slabs if s >= lift.max() - 120), default=None)
+        if low is None or high is None or high <= low or high - low > 1500:
+            continue
+        parts = [[], [], []]
+        for t, h in zip(q[:, :, [0, 2]], (lift - low) / (high - low)):
+            for k, (lo, hi) in enumerate(((-9, .25), (.25, .75), (.75, 9))):
+                piece = [(*xy, f) for xy, f in zip(t, h)]
+                for limit, sign in ((lo, 1), (hi, -1)):          # cut the triangle at a height
+                    cut = []
+                    for u, v in zip(piece, piece[1:] + piece[:1]):
+                        a, b = sign * (u[2] - limit), sign * (v[2] - limit)
+                        if a >= 0:
+                            cut.append(u)
+                        if a * b < 0:
+                            cut.append(tuple(np.array(u) + a / (a - b) * (np.array(v) - u)))
+                    piece = cut
+                if len(piece) > 2:
+                    parts[k].append(sh.Polygon([v[:2] for v in piece]).buffer(0))
+        out.append(dict(low=low, high=high, parts=[merge(k) for k in parts]))
+    return out
+
+
 def read_storey(args):
     root, storey = args
     tri, retired, meta, labels = load_floor(root, storey)
@@ -221,6 +261,14 @@ def read_storey(args):
             out["seats"] += [(h, p) for p in merge(ps)]
         elif c == RAIL:
             out["rails"] += [(h, p) for p in merge(ps)]
+    # A lecture theatre is coloured twice: over its low floor, and level with its door over all of it.
+    # Where the plate lies low, so does the floor.
+    for (s, use), ps in list(floor.items()):
+        low = [q for h in slabs if s - 1200 <= h < s for q in floor.get((h, use), ())]
+        if use not in ("floor", "walkway") and low:
+            deep = sh.union_all(low).difference(sh.union_all(floor.get((s, "floor"), []) + floor.get((s, "walkway"), [])).buffer(0.02))
+            floor[s, use] = [g for q in ps for g in sh.get_parts(sh.make_valid(q).difference(deep)) if g.geom_type == "Polygon"]
+    out["ramps"] = read_ramps(tri, slabs)
     for (s, use), ps in floor.items():
         out["slabs"] += [(s, use, p) for p in merge(ps, 0.01)]
     hidden = retired[np.ptp(retired[:, :, 1], axis=1) == 0]

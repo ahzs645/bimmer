@@ -877,6 +877,11 @@ def drop_islands(label, inside, least):
     return label
 
 
+def sunk(plan):
+    """Levels a foot under a storey, with ramps down to them. In blocks they are a whole one lower."""
+    return {r["low"] for s in plan["storeys"].values() for r in s.get("ramps", ()) if r["high"] - r["low"] < 500}
+
+
 def levels(plan, storey_blocks=4, extra=True):
     """Slab height (mm) -> the block level a player's feet are at.
 
@@ -886,7 +891,7 @@ def levels(plan, storey_blocks=4, extra=True):
     """
     k = storey_blocks
     if "table" in plan:                    # a building of plain storeys: mm -> its number
-        return {h: i * k for h, i in plan["table"].items()}
+        return {h: int(round(i * k)) for h, i in plan["table"].items()}
     table = {-2200: -k - 1, -1000: -1, 0: 0, 1000: 1, 3000: 3,
              4400: 1 + k, 7400: 1 + 2 * k, 9100: 1 + 2 * k + 2, 10400: 1 + 3 * k, 13400: 1 + 4 * k}
     # A level the source has added since takes the nearest whole block between
@@ -896,6 +901,8 @@ def levels(plan, storey_blocks=4, extra=True):
     curve = height_curve(table)
     for h in sorted({h for s in plan["storeys"].values() for h in s["levels"]} - set(table)):
         table[h] = int(round(float(curve(h))))
+    for h in sunk(plan):
+        table[h] = table[min(k for k in table if k > h)] - 1
     return table
 
 

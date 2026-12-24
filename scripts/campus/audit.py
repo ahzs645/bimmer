@@ -330,6 +330,12 @@ def main():
     torn = [(p["id"], p["name"], int(sum(label[tuple(c)] != main_piece for c in p["cells"])), len(p["cells"])) for p in paths
             if any(label[tuple(c)] != main_piece for c in p["cells"])]
     result["paths"] = dict(total=len(paths), torn=torn)
+    # Down each ramp from cell to cell, by half blocks and no stair block.
+    ramps, both = places.get("ramps", []), links + links.T
+    broken_ramps = [(r["name"], r["storey"], r["cells"][0]) for r in ramps
+                    if any(number[tuple(p)] < 0 or number[tuple(q)] < 0 or not both[number[tuple(p)], number[tuple(q)]] for p, q in zip(r["cells"], r["cells"][1:]))
+                    or any(K[tuple(p)] not in (AIR, SLAB, DOOR) for p in r["cells"])]
+    result["ramps"] = dict(total=len(ramps), broken=broken_ramps)
     # Real walks for the physics engine: from the grass to every stair and to
     # rooms spread over every storey.
     outside = np.argwhere(np.pad(grass, ((0, 0), (1, 0), (0, 0)))[:, :-1] & (label == main_piece))
@@ -348,6 +354,7 @@ def main():
             if len(c) > 1:
                 walks += tours(number, links, c[0], [(f"path {p['id']} {p['name']}", c[-1]),
                                                      (f"path {p['id']} {p['name']}, middle", c[len(c) // 2])])
+        walks += [dict(id=f"ramp {r['name']}", path=r["cells"]) for r in ramps if len(r["cells"]) > 1]
         (out / "tours.json").write_text(json.dumps(dict(tours=walks)))
     (out / "audit.json").write_text(json.dumps(result, indent=1))
     print(f"stairs    {result['stairs']['total']}: unsolved {result['stairs']['unsolved']}, "
@@ -363,6 +370,8 @@ def main():
     print(f"earth     {len(result['earth'])} blocks of ground to be seen inside a building")
     print(f"closed    {closed} rooms have walls and doors all round, {len({r[:2] for r in gaps})} have a doorway without a door, "
           f"{len({r[:2] for r in fronts})} are open to the hall")
+    if ramps:
+        print(f"ramps     {len(ramps) - len(broken_ramps)} of {len(ramps)} walked from end to end {broken_ramps or ''}")
     if paths:
         print(f"paths     {len(paths) - len(torn)} of {len(paths)} joined to the buildings without a jump")
     if "-v" in sys.argv:
@@ -392,7 +401,7 @@ def main():
         for r in result["earth"]:
             print("  earth", *r)
     return bool(result["stairs"]["unsolved"] or result["stairs"]["cut_off"] or apart or broken or lost or torn or blind or result["traps"]
-                or result["drafts"] or result["earth"] or not len(outside))
+                or result["drafts"] or result["earth"] or broken_ramps or not len(outside))
 
 
 if __name__ == "__main__":

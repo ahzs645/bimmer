@@ -13,7 +13,7 @@ PY    := .venv/bin/python
 WORLD ?= out/unbc_1m
 MCWEB_WORLD ?= $(WORLD)
 
-.PHONY: campus campus-check campus-second campus-part-main campus-part-14 campus-part-11 campus-world campus-lidar campus-page campus-update campus-keep campus-load help setup parser-setup parser-check contract rectify-preview \
+.PHONY: campus campus-check campus-second campus-part-main campus-part-14 campus-part-11 campus-materials campus-world campus-lidar campus-page campus-update campus-keep campus-load help setup parser-setup parser-check contract rectify-preview \
         fixture fixture-recovery walk inspect confirm selftest rectify-plan p1 p05 all voxels rvt \
         viewer mcweb blockcraft blockcraft-static blockcraft-stop clean
 
@@ -39,6 +39,7 @@ help:
 	@echo "  make campus-page       the web page: map, downloads and the world to walk in"
 	@echo "  make campus-check      walk and audit the build that is already there"
 	@echo "  make campus-second     walk it all again on another copy of Minecraft's movement (needs cargo)"
+	@echo "  make campus-materials  campus/materials.json changed: the rooms in new materials, no build"
 	@echo "  make campus-world      Minecraft world save (.zip) of the build"
 	@echo "  make campus-keep       SAVE=world.zip -> keep what was built in the game"
 	@echo "  make campus-update     newest PGMaps, and everything kept put back on it"
@@ -156,8 +157,16 @@ campus-second:
 campus:
 	$(MAKE) -j3 campus-part-main campus-part-14 campus-part-11
 	$(PY) scripts/campus/grounds.py $(CAMPUS) "$(PGMAPS)" $(KEEP)
+	$(PY) scripts/campus/finish.py $(CAMPUS)
 	$(PY) scripts/campus/edits.py apply $(CAMPUS) $(KEEP)
 	$(PY) scripts/campus/picture.py $(CAMPUS)
+	$(MAKE) campus-check CAMPUS=$(CAMPUS)
+	$(PY) scripts/campus/pieces.py split $(CAMPUS) $(KEEP)
+
+# After a change of campus/materials.json: the rooms in their new materials, nothing built again.
+campus-materials:
+	$(PY) scripts/campus/finish.py $(CAMPUS)
+	$(PY) scripts/campus/edits.py apply $(CAMPUS) $(KEEP)
 	$(MAKE) campus-check CAMPUS=$(CAMPUS)
 	$(PY) scripts/campus/pieces.py split $(CAMPUS) $(KEEP)
 
