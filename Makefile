@@ -13,7 +13,7 @@ PY    := .venv/bin/python
 WORLD ?= out/unbc_1m
 MCWEB_WORLD ?= $(WORLD)
 
-.PHONY: campus campus-check campus-second campus-part-main campus-part-14 campus-part-11 campus-materials campus-world campus-rustcraft campus-lidar campus-page campus-update campus-keep campus-load help setup parser-setup parser-check contract rectify-preview \
+.PHONY: campus campus-check campus-second campus-part-main campus-part-14 campus-part-11 campus-materials campus-world campus-rustcraft play-minecraft play-rustcraft campus-lidar campus-page campus-update campus-keep campus-load help setup parser-setup parser-check contract rectify-preview \
         fixture fixture-recovery walk inspect confirm selftest rectify-plan p1 p05 all voxels rvt \
         viewer mcweb blockcraft blockcraft-static blockcraft-stop clean
 
@@ -41,6 +41,8 @@ help:
 	@echo "  make campus-second     walk it all again on another copy of Minecraft's movement (needs cargo)"
 	@echo "  make campus-materials  campus/materials.json changed: the rooms in new materials, no build"
 	@echo "  make campus-world      Minecraft world save (.zip) of the build"
+	@echo "  make play-minecraft   walk around in the browser"
+	@echo "  make play-rustcraft   the same campus in Rustcraft: puts the world there, gets the game, starts it"
 	@echo "  make campus-rustcraft  the same campus as a world of Rustcraft (desktop game)"
 	@echo "  make campus-keep       SAVE=world.zip -> keep what was built in the game"
 	@echo "  make campus-update     newest PGMaps, and everything kept put back on it"
@@ -225,6 +227,12 @@ campus-world:
 # The same campus as a world of Rustcraft, another game (github.com/rustcraft-dev/rustcraft).
 campus-rustcraft:
 	$(PY) scripts/campus/rustcraft.py $(CAMPUS) $(CAMPUS)/rustcraft/unbc-campus
+
+# The same campus in either game; play.py says what each of them does.
+play-minecraft:
+	$(PY) play.py minecraft --build $(CAMPUS)
+play-rustcraft:
+	$(PY) play.py rustcraft --build $(CAMPUS)
 
 # The web page of .github/workflows/pages.yml: PAGE=folder, and the browser client
 # in it if CLIENT= names an unpacked minecraft-web-client.

@@ -28,6 +28,7 @@ button,input{font:inherit;color:inherit}
 .top{display:grid;grid-template-columns:minmax(300px,390px) minmax(0,1fr);height:min(100svh,940px);min-height:620px}
 .side{background:var(--forest);color:var(--on);padding:clamp(20px,2.4vw,34px);display:flex;flex-direction:column;gap:16px;overflow:auto}
 .side p{margin:0;max-width:44ch;color:#d5e2cd}
+.side a:not(.go){color:#ffd9a6}
 .go{display:block;background:var(--door);color:#1a0f00;font-weight:750;text-decoration:none;text-align:center;padding:14px 18px;border-radius:4px;font-size:18px}
 .go:hover{background:#f39226}
 .find{position:relative}
@@ -88,6 +89,7 @@ footer p{margin:0 0 8px;max-width:90ch}
   <h1>UNBC in Minecraft</h1>
   <p>The whole Prince George campus at one block to the metre: every floor, every stair, on ground measured by LiDAR.</p>
   <a class="go" href="play/">Walk around in your browser</a>
+  <p class="also">That is Minecraft. The same campus also plays in <a href="#rustcraft">Rustcraft</a>, a game for your computer.</p>
   <div class="find">
    <label for="q">Find a room or a path</label>
    <input id="q" type="search" autocomplete="off" placeholder="05-207, lounge, courtyard walk">
@@ -131,7 +133,9 @@ footer p{margin:0 0 8px;max-width:90ch}
 <section class="band"><div class="in two">
  <div><h2>Take it with you</h2>
   <p>The world is a save for Minecraft Java 1.20.4 or later. Unzip it into your <code>saves</code> folder. The buildings are schematics for WorldEdit or Litematica.</p>
-  <p>There is also a copy for <a href="https://github.com/rustcraft-dev/rustcraft">Rustcraft</a>, a separate game for your computer, with its own blocks in place of Minecraft's. Unzip it into the <code>saves</code> folder of that game.</p>
+  <h3 id="rustcraft">In Rustcraft</h3>
+  <p><a href="https://rustcraft.dev/download/">Rustcraft</a> is a free game of its own, for Windows, Linux and Macs with Apple silicon. The campus is the same, in that game's blocks. Get the game, unzip “The whole campus, for Rustcraft” into its <code>saves</code> folder, then pick Singleplayer and unbc-campus.</p>
+  <p>With a copy of <a href="https://github.com/ahzs645/bimmer">the repository</a>, one command does all of that: <code>python3 play.py rustcraft</code></p>
   <p>This page also has <a href="play/?map=ifc.zip">the earlier model</a>, made from the building's IFC file, and <a href="blockcraft/">a lighter viewer</a> for it.</p></div>
  <ul class="files" id="files"></ul>
 </div></section>

@@ -575,28 +575,40 @@ wall or a drop on one side slides along its own wall to where both sides are
 open. If there is no such place, the wall behind it is opened. If that leads
 nowhere either, the doorway is walled up, since no one could use it. The build fails if one such door is left.
 
-## The same campus in Rustcraft
-
-[Rustcraft](https://github.com/rustcraft-dev/rustcraft) is a game of its own, not a Minecraft client: it opens no
-Minecraft worlds and joins no Minecraft servers. So the campus is written a second time, from the same `blocks.csv`:
+## The same campus in two games
 
 ```sh
-make campus-rustcraft       # -> out/campus/rustcraft/unbc-campus and unbc-campus.zip
+python3 play.py minecraft           # in the browser, nothing to install
+python3 play.py minecraft --save    # into the saves of Minecraft Java
+python3 play.py rustcraft           # into the saves of Rustcraft, and starts the game
+python3 play.py rustcraft --save    # only into its saves, if you have the game already
 ```
 
-Unzip it into the `saves` folder of the game (`~/.local/share/rustcraft` on Linux, `%APPDATA%\rustcraft` on Windows,
+There is one campus, `blocks.csv` with the earth under it, and two writers: `make campus-world` for Minecraft and
+`make campus-rustcraft` for Rustcraft. After a change of the map, run both. `play.py` takes the worlds you built, and says so
+if one is older than the campus. If you built none, it takes those of the web page, which come out of one build as well.
+A campus you played in is never overwritten: it stays beside the new one, as `unbc-campus until 2026-12-24`.
+
+[Rustcraft](https://github.com/rustcraft-dev/rustcraft) is a game of its own, not a Minecraft client: it opens no
+Minecraft worlds and joins no Minecraft servers. It runs on Windows, on Linux, and on Macs with Apple silicon. `play.py` fetches its newest
+release from the makers' own server (about 200 MB, once), compares it with the checksum they publish, and unpacks it in
+`out/games`. In the game: Singleplayer, then `unbc-campus`.
+
+By hand: unzip `unbc-campus.zip` into the `saves` folder of the game (`~/.local/share/rustcraft` on Linux, `%APPDATA%\rustcraft` on Windows,
 `~/Library/Application Support/rustcraft` on a Mac) and pick `unbc-campus`. To play it together:
 `rustcraft-server --world unbc-campus`. The web page has the zip too.
 
-* Rustcraft has other blocks. `rustcraft.py` names the nearest one for each of ours (85 kinds in all) and stops
+* Rustcraft has other blocks. `rustcraft.py` names the nearest one in shape and colour for each of ours (85 kinds in all) and stops
   if a block has none. Stairs stay stairs, doors doors. Chests are empty and spawners are missing there.
 * **It does not run on our web page.** Rustcraft has a browser version, but that one only joins a running
   server. A page on GitHub Pages is files and nothing else. The Minecraft version does play in the browser, as before.
+* `make campus-keep` reads Minecraft saves only. What you build in Rustcraft stays in that world.
 * The game is young and its files change often. This was written for world format 11 (version 0.31.0, December 2026).
 
 Checked with the game's own code: its loader reads all 23,129,919 blocks as meant, 141 million cells compared and none different;
 its server opens the world; and its own movement code walks all 97 stairs and 503 routes, both ways, without a jump and
-with the doors open. With 12 stairs blocked, it fails on those 12.
+with the doors open. With 12 stairs blocked, it fails on those 12. The released game (0.31.0) was started with `play.py` on Linux and the campus opened from its menu.
+Nobody has tried it on Windows or a Mac yet.
 
 ## Updating the map without losing your work
 

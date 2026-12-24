@@ -9,7 +9,8 @@ blocks.csv and the earth of under.py, the way `docs/reference/architecture/saves
 `crates/server/src/world/chunk_files.rs` of the game say (format version 11, December 2026).
 
 Its blocks are not Minecraft's. BLOCKS says which one stands for which: always one of the same
-shape, so that every stair and door works, and one that looks like it where there is one.
+shape, so that every stair and door works, and the one nearest in colour: the same name is often
+another shade there (its light_gray_concrete is Minecraft's smooth stone).
 """
 from __future__ import annotations
 
@@ -29,6 +30,7 @@ from under import Earth  # noqa: E402
 
 VERSION = 11
 SPAWN = 0, 65, 0                 # where the feet of a new player are, in a world of the type Void
+NOON = 20 * 60 * 20 * 3 // 4      # a day there has 24000 steps and begins at sunset
 SIDE, REGION = 16, 8             # blocks to a chunk, chunks to a region
 WOODS = "oak spruce jungle acacia birch dark_oak".split()
 COLOURS = ("white orange magenta light_blue yellow lime pink gray light_gray cyan purple blue brown green red black").split()
@@ -37,8 +39,8 @@ BACK = {"south": 0, "west": 1, "north": 2, "east": 3}
 FRONT = {"north": 0, "east": 1, "south": 2, "west": 3}
 
 BLOCKS = {
-    "grass_block": "grass", "smooth_stone": "polished_stone", "polished_andesite": "polished_limestone", "andesite": "stone",
-    "polished_diorite": "limestone", "smooth_quartz": "calcite", "stone_bricks": "hewn_stone", "mossy_stone_bricks": "hewn_stone",
+    "grass_block": "grass", "smooth_stone": "light_gray_concrete", "polished_andesite": "polished_stone", "andesite": "stone",
+    "polished_diorite": "limestone", "smooth_quartz": "wool", "light_gray_concrete": "gray_concrete", "stripped_oak_wood": "larch_planks", "oak_planks": "larch_planks", "stone_bricks": "hewn_stone", "mossy_stone_bricks": "hewn_stone",
     "polished_deepslate": "polished_slate", "deepslate": "slate", "deepslate_bricks": "slate", "deepslate_tiles": "polished_slate",
     "chiseled_deepslate": "chiseled_slate", "tuff": "slate", "granite": "red_sandstone", "bricks": "brick_wall",
     "moss_block": "moss", "mossy_cobblestone": "cobblestone", "warped_planks": "cyan_terracotta", "mangrove_planks": "red_terracotta",
@@ -82,7 +84,7 @@ def translate(state, memo={}):                                                  
         name = ("open_" if props.get("open") == "true" else "") + name + ("_top" if props.get("half") == "upper" else "")
     elif body.endswith(("_fence", "_fence_gate")) and name is None:
         name = "fence"
-    elif body.startswith("stripped_") or body.endswith("_wood"):
+    elif name is None and (body.startswith("stripped_") or body.endswith("_wood")):
         name = f"{wood}_planks" if "wood" in body or wood == "jungle" else f"{wood}_log"
     elif body in ("lantern", "soul_lantern"):
         name = ("hanging_" if props.get("hanging") == "true" else "") + ("blue_lantern" if body[0] == "s" else "lantern")
@@ -191,7 +193,7 @@ def export(out, dest):
     format_version: {VERSION},
     name: "{dest.name}",
     seed: (1994),
-    time: 0,
+    time: {NOON},
     mobs: {{}},
     generation: (preset: Void, villages: false, dungeons: false, deep: true, great_structures: Some([]), biomes: Atlas, round: false),
     difficulty: Peaceful,

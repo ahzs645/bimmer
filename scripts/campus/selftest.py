@@ -14,6 +14,7 @@ import subprocess
 import sys
 import tempfile
 import types
+import zipfile
 from pathlib import Path
 
 import numpy as np
@@ -28,6 +29,9 @@ import correct  # noqa: E402
 import edits  # noqa: E402
 import under  # noqa: E402
 import rustcraft  # noqa: E402
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+import play  # noqa: E402
 import finish  # noqa: E402
 import fronts  # noqa: E402
 import square  # noqa: E402
@@ -257,6 +261,23 @@ def other_game(tmp):
     good = check((back == vol).all() and not told["left_out"], f"a world of Rustcraft holds the same {told['blocks']} blocks")
     shapes = [b for b in pieces.read_blocks(out / "blocks.csv").values() if "_stairs" in b or "_door" in b]
     return good & check(all(("stairs" in b) == ("stairs" in rustcraft.translate(b)[0]) for b in shapes), "stairs are stairs there, and doors doors")
+
+
+def either_game(tmp):
+    """play.py: a world goes into saves/ once, and a newer one leaves the played one where it can be found."""
+    saves, good = tmp / "saves", True
+    zips = [tmp / "rust" / "campus.zip", tmp / "newer.zip"]
+    with zipfile.ZipFile(zips[0]) as a, zipfile.ZipFile(zips[1], "w") as b:
+        for i in a.infolist():
+            b.writestr(i, a.read(i) + (b"\n" if i.filename.endswith("world.ron") else b""))
+    at = play.put(zips[0], "unbc-campus", saves)
+    (at / "mine").write_text("built by hand")
+    play.put(zips[0], "unbc-campus", saves)
+    good &= check((at / "mine").exists() and (at / "world.ron").exists() and len(list(saves.iterdir())) == 1, "playing again finds the world as it was left")
+    play.put(zips[1], "unbc-campus", saves)
+    old = [p for p in saves.iterdir() if p != at]
+    return good & check(len(old) == 1 and (old[0] / "mine").exists() and (at / "world.ron").exists() and not (at / "mine").exists(),
+                        "a newer campus comes beside the played one")
 
 
 def rules_hold():
@@ -560,7 +581,7 @@ def ladder_works():
 def main():
     good = check(ladder_works(), "a shaft too tight for stairs gets a ladder") & grounds_hold() & rules_hold() & corner_squared() & detours_seen() & joints_close() & walls_square() & rooms_shut()
     with tempfile.TemporaryDirectory() as tmp:
-        good &= plan_amended(Path(tmp)) & edits_survive(Path(tmp)) & earth_kept(Path(tmp)) & other_game(Path(tmp))
+        good &= plan_amended(Path(tmp)) & edits_survive(Path(tmp)) & earth_kept(Path(tmp)) & other_game(Path(tmp)) & either_game(Path(tmp))
     good &= check(ramp_read(), "a sloping floor in the plan is read as a ramp")
     with tempfile.TemporaryDirectory() as tmp:
         good &= check(ramp_built(Path(tmp)), "a ramp is built of half blocks and walked without a jump")

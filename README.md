@@ -35,6 +35,15 @@ make parser-check   # preflight, needs no model
 make rvt RVT="UNBC Model ... .rvt"
 ```
 
+**Just want to walk around UNBC?** The same campus plays in two games:
+
+```sh
+python3 play.py minecraft     # in the browser, nothing to install
+python3 play.py rustcraft     # Rustcraft, a game for your computer: gets it, puts the campus in, starts it
+```
+
+Both worlds come from the same blocks ([how](CAMPUS.md#the-same-campus-in-two-games)).
+
 No model at all? The campus can also be compiled from the
 [PGMaps](https://github.com/ahzs645/PGMaps) floor plans, straightened onto the
 grid and set on its LiDAR ground with paths, roads and trees, every stair walked
