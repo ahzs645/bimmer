@@ -487,6 +487,10 @@ On the web page, search for "below" to get a `/tp` command to each room. Everyth
 `blocks.csv` like the rest, so the audit and all walkers walk it too. If a change of the map puts something in the
 way of the tunnel, the build stops and says where.
 
+**What it costs to run.** Measured in the browser game with the old world and the new one in turn, on a computer without a
+graphics card: 9 to 14 frames a second before, 8 to 18 after, 3 to 4 seconds until you stand on the lawn either way. The spread between
+two runs of the same world is larger than the difference between the worlds. Blocks nobody can see are not drawn.
+
 `make campus-keep` knows the earth: only what you dug out or built in it is kept. The one thing it cannot keep
 is what lies below the lowest block of the map (`y` 0 in `blocks.csv`). That matters only in the low south-east, and it says so.
 
@@ -570,6 +574,29 @@ wall. So when all else is built, every doorway is checked again. A door with a
 wall or a drop on one side slides along its own wall to where both sides are
 open. If there is no such place, the wall behind it is opened. If that leads
 nowhere either, the doorway is walled up, since no one could use it. The build fails if one such door is left.
+
+## The same campus in Rustcraft
+
+[Rustcraft](https://github.com/rustcraft-dev/rustcraft) is a game of its own, not a Minecraft client: it opens no
+Minecraft worlds and joins no Minecraft servers. So the campus is written a second time, from the same `blocks.csv`:
+
+```sh
+make campus-rustcraft       # -> out/campus/rustcraft/unbc-campus and unbc-campus.zip
+```
+
+Unzip it into the `saves` folder of the game (`~/.local/share/rustcraft` on Linux, `%APPDATA%\rustcraft` on Windows,
+`~/Library/Application Support/rustcraft` on a Mac) and pick `unbc-campus`. To play it together:
+`rustcraft-server --world unbc-campus`. The web page has the zip too.
+
+* Rustcraft has other blocks. `rustcraft.py` names the nearest one for each of ours (85 kinds in all) and stops
+  if a block has none. Stairs stay stairs, doors doors. Chests are empty and spawners are missing there.
+* **It does not run on our web page.** Rustcraft has a browser version, but that one only joins a running
+  server. A page on GitHub Pages is files and nothing else. The Minecraft version does play in the browser, as before.
+* The game is young and its files change often. This was written for world format 11 (version 0.31.0, December 2026).
+
+Checked with the game's own code: its loader reads all 23,129,919 blocks as meant, 141 million cells compared and none different;
+its server opens the world; and its own movement code walks all 97 stairs and 503 routes, both ways, without a jump and
+with the doors open. With 12 stairs blocked, it fails on those 12.
 
 ## Updating the map without losing your work
 
