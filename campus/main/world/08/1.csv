@@ -1468,7 +1468,8 @@ y,z,x,n,block
 4,92,31,3,smooth_stone
 4,92,34,1,light_gray_concrete
 4,93,8,1,"polished_deepslate_slab[type=bottom,waterlogged=false]"
-4,93,10,1,"iron_bars[east=false,north=false,south=false,west=false,waterlogged=false]"
+4,93,9,1,"iron_bars[east=true,north=false,south=false,west=false,waterlogged=false]"
+4,93,10,1,"iron_bars[east=false,north=false,south=false,west=true,waterlogged=false]"
 4,93,11,2,stone_bricks
 4,93,13,4,smooth_stone
 4,93,17,3,light_gray_concrete

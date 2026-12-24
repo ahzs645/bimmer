@@ -42,7 +42,7 @@
  "floor": [
  ],
  "rails": [
-  {"name": "Between the two halves of the ramp up to 08-106", "storey": "1", "line": [[0.4, -56.1], [-3.6, -54.95]]}
+  {"name": "Between the two halves of the ramp up to 08-106", "storey": "1", "line": [[0.4, -56.1], [-4.5, -54.69]]}
  ],
  "gardens": [
   {"name": "Winter garden between 07 and 05", "storey": "1", "at": [26.6, 4], "rise": 5}
