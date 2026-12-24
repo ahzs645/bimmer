@@ -830,7 +830,8 @@ class Grounds:
         names = np.array([f'"{n}"' if "," in n else n for n in self.names], object)[self.block[ys, rs, cs]]
         text = "x,y,z,block\n" + "".join(f"{x},{y},{z},{n}\n" for x, y, z, n in
                                           zip(cs.tolist(), (ys - base).tolist(), rs.tolist(), names))
-        (self.out / "plain.csv").unlink(missing_ok=True)         # of the materials of the last build
+        for old in ("plain.csv", "under.json", "earth.gz"):       # of the materials and the earth of the last build
+            (self.out / old).unlink(missing_ok=True)
         for f in ("base.csv", "blocks.csv"):
             (out / f).write_text(text)
         main = self.parts["main"].places
@@ -882,7 +883,9 @@ def spawn(out):
     """How to export this world: where a visitor starts, and no flat plain under the site."""
     path = out / "report.json"
     at = json.loads(path.read_text()).get("spawn") if path.exists() else None
-    return "--no-floor --spawn " + ",".join(map(str, at)) if at else ""
+    under = "".join(f" --{what} {out / name}" for what, name in (("earth", "earth.gz"), ("dug", "dug.csv"), ("entities", "under.json"))
+                    if (out / name).exists())
+    return "--no-floor --spawn " + ",".join(map(str, at)) + under if at else ""
 
 
 def main():

@@ -4,6 +4,10 @@
  * export_anvil.js, so that what was built by hand in the game can be kept.
  *
  * Usage:  node read_save.js <world-dir|world.zip> --out blocks.csv [--y0 -64] [--y1 200]
+ *         [--earth earth.gz --dug dug.csv]
+ *
+ * With --earth, the millions of blocks of earth that are as they were made stay out of
+ * blocks.csv. Where one is gone or is something else now, dug.csv says what was there.
  *
  * World coordinates are written as they are; scripts/campus/edits.py finds out
  * where the campus stands in them.
@@ -14,6 +18,7 @@ const os = require('os')
 const path = require('path')
 const zlib = require('zlib')
 const { execFileSync } = require('child_process')
+const { readEarth } = require('./export_anvil')
 
 function findWorld(dir, depth = 3) {
   if (fs.existsSync(path.join(dir, 'region'))) return dir
@@ -32,6 +37,26 @@ async function worldVersion(dir) {
     const { Version, LevelName } = nbt.simplify(parsed).Data
     return { version: Version.Name, name: LevelName }
   } catch { return { version: '1.20.4' } }
+}
+
+// Is this our earth, where we put it? A thousand blocks of it say so.
+async function stands(earth, anvil) {
+  const [nx, nz, ny] = earth.size
+  const found = new Map()
+  let same = 0, asked = 0
+  earth.full = earth.names.slice()
+  for (let i = 0; i < earth.cells.length && asked < 1000; i += 98317) {
+    const k = earth.cells[i]
+    if (!k) continue
+    const y = i % ny, z = Math.floor(i / ny) % nz, x = Math.floor(i / ny / nz)
+    const [wx, wy, wz] = [x + earth.shift[0], y + earth.y0 + earth.shift[1], z + earth.shift[2]]
+    const key = `${wx >> 4},${wz >> 4}`
+    if (!found.has(key)) found.set(key, await anvil.load(wx >> 4, wz >> 4))
+    const chunk = found.get(key)
+    asked++
+    if (chunk && 'minecraft:' + chunk.getBlock({ x: wx & 15, y: wy, z: wz & 15 }).name === earth.names[k].split('[')[0]) same++
+  }
+  return asked > 0 && same > 0.8 * asked
 }
 
 async function main() {
@@ -61,6 +86,9 @@ async function main() {
   const out = fs.createWriteStream(a.out)
   out.write('x,y,z,block\n')
   let chunks = 0, blocks = 0
+  let earth = a.earth && a.dug && fs.existsSync(a.earth) ? readEarth(a.earth) : null
+  if (earth && !(await stands(earth, anvil))) earth = null          // some other world, or some other build
+  const dug = []
   const names = new Map()
   for (const f of fs.readdirSync(path.join(world, 'region'))) {
     const m = f.match(/^r\.(-?\d+)\.(-?\d+)\.mca$/)
@@ -75,13 +103,18 @@ async function main() {
       for (p.y = Math.max(+a.y0, chunk.minY || 0); p.y <= +a.y1; p.y++) {
         for (p.z = 0; p.z < 16; p.z++) for (p.x = 0; p.x < 16; p.x++) {
           const id = chunk.getBlockStateId(p)
-          if (!id) continue
+          const k = earth ? earth.cells[earth.index(cx * 16 + p.x - earth.shift[0], p.y - earth.shift[1], cz * 16 + p.z - earth.shift[2])] : 0
+          if (!id && !k) continue
           let name = names.get(id)
           if (name === undefined) {
-            const b = chunk.getBlock(p)
+            const b = id ? chunk.getBlock(p) : { name: 'air', getProperties: () => ({}) }
             const props = Object.entries(b.getProperties()).map(([k, v]) => `${k}=${v}`).sort().join(',')
             name = /^(air|cave_air|void_air)$/.test(b.name) ? '' : `minecraft:${b.name}${props ? `[${props}]` : ''}`
             names.set(id, name)
+          }
+          if (k) {
+            if (name === earth.full[k]) continue
+            dug.push(`${cx * 16 + p.x},${p.y},${cz * 16 + p.z},${earth.names[k]}\n`)
           }
           if (name) lines.push(`${cx * 16 + p.x},${p.y},${cz * 16 + p.z},${name.includes(',') ? `"${name}"` : name}\n`)
         }
@@ -92,6 +125,7 @@ async function main() {
   }
   if (anvil.close) await anvil.close()
   await new Promise((resolve) => out.end(resolve))
+  if (a.dug) fs.writeFileSync(a.dug, 'x,y,z,block\n' + dug.join(''))
   if (tmp) fs.rmSync(tmp, { recursive: true })
   console.log(`"${level.name || 'unnamed'}", Minecraft ${version}: ${chunks} chunks, ${blocks} blocks -> ${a.out}`)
 }

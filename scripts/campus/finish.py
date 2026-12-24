@@ -27,6 +27,7 @@ from scipy import ndimage
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import audit  # noqa: E402
+import under  # noqa: E402
 
 RULES = Path(__file__).resolve().parents[2] / "campus" / "materials.json"
 FLOOR = {"smooth_stone", "light_gray_wool", "polished_andesite"}
@@ -400,6 +401,7 @@ class Finish:
 
 def main():
     out = Path(sys.argv[1])
+    under.undo(out)
     places = json.loads((out / "places.json").read_text())
     world = World(out / "base.csv", places)
     if (out / "plain.csv").exists():          # run again without a new build: first back to the plain blocks

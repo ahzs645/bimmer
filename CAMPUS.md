@@ -10,6 +10,7 @@ make campus-load        # schematics from the stored pieces, nothing to build
 make campus             # build all of it: -> out/campus, then walks every stair and path
 make campus-materials   # after a change of campus/materials.json: new materials, nothing built again
 make campus-world       # a world save to open in Minecraft
+make campus-rustcraft   # the same campus for Rustcraft, another game
 make campus-keep SAVE=world.zip     # keep what you built in the game
 make campus-update      # newest PGMaps, with everything you kept put back
 make campus-page        # the web page: map, slopes, downloads
@@ -34,7 +35,8 @@ corrected first, and the blocks are laid out from the corrected plan.
 | 5 | `build.py`, `square.py`, `fronts.py`, `garden.py` | Squares what is still slanted ([below](#no-warp-snap-to-straight)), then floors, walls, doors, stairs, lifts, rails, windows, seating, lamps, ground. Writes `blocks.csv` like the rest of this repo. |
 | 6 | `grounds.py`, `trees.py` | **Lays the whole site** on the LiDAR ground ([below](#the-ground-the-slopes-and-everything-between-the-buildings)). |
 | 7 | `finish.py`, `campus/materials.json` | **Says what the rooms are made of** ([below](#materials)). |
-| 8 | `audit.py`, `walker/` | Proves you can walk it (below). |
+| 8 | `under.py` | **Fills the ground** down to bedrock, fences the edge, and digs the tunnel and the dungeon ([below](#under-the-campus)). |
+| 9 | `audit.py`, `walker/` | Proves you can walk it (below). |
 
 A storey is 4 blocks: 1 of slab, 3 of air. Real storeys here are 3 m, but three
 blocks cannot work: a stair block needs 3 clear blocks above the step before it.
@@ -458,6 +460,36 @@ from this table.
 The same numbers are in `out/campus/paths.json` after a build, and drawn on the
 [web page](https://ahzs645.github.io/bimmer/).
 
+## Under the campus
+
+The ground used to be two blocks thick, over nothing: one block dug too many, and you fell out of
+the world. The edge of the map was open too. `under.py` closes both.
+
+**Earth.** Every column goes on down from its lowest block to bedrock: topsoil, then what the ice
+left on this hill (coarse dirt, gravel, clay), rock with ore in it, deepslate. That is 20.6 million blocks,
+eight times the campus itself. They are not in `blocks.csv`, which would grow from 125 MB to over a gigabyte.
+They are in `out/campus/earth.gz` (1.1 MB), a byte a block, and only the export reads it. The save grew from
+2.2 to 2.9 MB. Earth only goes *below* the lowest block of a column, so it can close no room.
+
+**The edge.** A rim one block outside the survey carries a fence, two blocks high, and three beside a road.
+Bedrock stands behind it, so nobody digs out sideways either. In creative mode you can still fly over it.
+
+**The heat main.** In life the [Bioenergy Plant](https://www2.unbc.ca/node/254) sends hot water to the buildings of
+the campus loop. We found no published course for its pipes, and nothing that says one could walk along them.
+**So the tunnel here is made up.** It runs from a boiler room under the plant to the three real basements,
+with stairs down in rooms 05-012, 09-110 and 10-B512. Copper pipes hang from its ceiling.
+
+**The dungeon** is made up as well. Its stair leaves the tunnel under building 08. Nine rooms:
+a gate hall, a crossing, a crypt, the deep stacks, a cistern, an old mine, a hoard, a crystal cave and a mushroom grove.
+The chests are filled by the original game when they are first opened, and the two spawners work there; the browser game does neither.
+
+On the web page, search for "below" to get a `/tp` command to each room. Everything built down there is in
+`blocks.csv` like the rest, so the audit and all walkers walk it too. If a change of the map puts something in the
+way of the tunnel, the build stops and says where.
+
+`make campus-keep` knows the earth: only what you dug out or built in it is kept. The one thing it cannot keep
+is what lies below the lowest block of the map (`y` 0 in `blocks.csv`). That matters only in the low south-east, and it says so.
+
 ## The web page
 
 <https://ahzs645.github.io/bimmer/> has a map of every floor with room search,
@@ -477,7 +509,7 @@ there in the downloaded world.
 **In the original game.** Until this was looked at with Mojang's own 1.20.4 server, the download
 did not open there: `level.dat` lacked the settings that say how the world is generated, which the
 browser client does not ask for. They are in it now, as the format is documented, and
-`renderers/mcweb/verify_save.js` stops the build if they are missing. Around the campus there is
+`renderers/mcweb/verify_save.js` stops the build if they are missing. Around the campus, behind the fence, there is
 nothing but air. The biome is forest; it used to be the badlands, where grass is brown.
 The new save has not been opened in the original game yet.
 
@@ -498,15 +530,16 @@ the middle. It may not jump.
 
 | | Whole site |
 |---|---|
-| Stairs walked up and down | 93 of 93 |
-| The same, both lanes, steering badly | 2184 of 2184 walks, on the 91 wide ones |
+| Stairs walked up and down | 97 of 97 |
+| The same, both lanes, steering badly | 2280 of 2280 walks, on the 95 wide ones |
 | Rooms the open air gets into with every door shut | none |
 | Holes to fall into and not get out of | none |
 | Ramps walked from end to end | 12 of 12 |
 | Blocks of ground to be seen inside a building | none |
 | Lift ladders climbed | 29 of 29 |
-| Routes from the lawn and ramps, both ways | 473 of 473 |
-| Paths joined to each other and walkable | 57 of 57 |
+| Routes from the lawn and ramps, both ways | 503 of 503 |
+| Paths joined to each other and walkable, 11 of them under the campus | 68 of 68 |
+| Places along the edge where one could get past the fence | none of 3902 |
 | Room stops of the source reached | 1020 of 1020 |
 | Rooms entered, those without a number included | 1538 of 1545 |
 | Doorways with a wall, earth or a drop on one side | none |
@@ -520,7 +553,7 @@ Another `SCALE` is built and walked by the same command, and stops if it fails.
 program on [ghast-physics](https://github.com/Crefax/Ghast). That is other code than
 prismarine's, for the newest version of the game (26.4 instead of 1.20.4), and its authors compare
 it with recordings of the real game. In it every door starts shut, and the visitor clicks the one
-in the way. Result: all 93 stairs, 29 ladders and 473 routes, both ways, and all 2,184 careless walks.
+in the way. Result: all 97 stairs, 29 ladders and 503 routes, both ways, and all 2,280 careless walks.
 With a block put across 12 stairs picked at random, it names those 12 and no other. It needs
 `cargo` and is not part of `make campus`.
 
@@ -633,12 +666,12 @@ follow their rooms even then.
   are over 30 % larger than drawn.
 * The physics are prismarine's copy of the game's, not the game itself. Nobody
   has yet walked this world in Minecraft itself. In the browser game of the web
-  page, all 93 stairs were climbed and come down again in first person, with the
+  page, all 97 stairs were climbed and come down again in first person, with the
   walk key and a hand that wavers, and nobody got stuck. 30 doors
   picked at random were opened by hand and walked through, four of them at the
   second try. In the game,
   placing or breaking a block beside a stair can bend it into a corner.
-* In 12 places an edge has no rail (see [above](#rails-guards-and-pits)). One careless walk of 2,184
+* In 12 places an edge has no rail (see [above](#rails-guards-and-pits)). One careless walk of 2,280
   went over such an edge, and came down on the stair below it.
 * The sports hall has no windows: the source draws none. Both detached buildings stand
   about 15 degrees off their true angle, so that their walls are straight.

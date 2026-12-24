@@ -22,6 +22,7 @@
  * Usage:
  *   node export_anvil.js blocks.csv --out world [--version 1.20.4]
  *        [--base-y 4] [--no-floor] [--name "UNBC"] [--spawn X,Y,Z (as in the csv)]
+ *        [--earth earth.gz] [--dug dug.csv] [--entities under.json]   (scripts/campus/under.py)
  */
 'use strict'
 
@@ -39,6 +40,9 @@ function parseArgs(argv) {
     else if (t === '--base-y') a.baseY = parseInt(argv[++i], 10)
     else if (t === '--name') a.name = argv[++i]
     else if (t === '--no-floor') a.floor = false
+    else if (t === '--earth') a.earth = argv[++i]
+    else if (t === '--dug') a.dug = argv[++i]
+    else if (t === '--entities') a.entities = argv[++i]
     else if (t === '--spawn') a.spawnAt = argv[++i].split(',').map(Number)
     else if (t.startsWith('--')) throw new Error('unknown flag ' + t)
     else rest.push(t)
@@ -66,7 +70,7 @@ function parseState(str) {
   return { name, props }
 }
 
-function readCsv(file) {
+function readCsv(file, mayBeEmpty) {
   const text = fs.readFileSync(file, 'utf8')
   const lines = text.split(/\r?\n/)
   const header = lines[0].split(',').map((s) => s.trim())
@@ -83,8 +87,18 @@ function readCsv(file) {
     if (block.startsWith('"') && block.endsWith('"')) block = block.slice(1, -1).replace(/""/g, '"')
     rows.push({ x: parseInt(c[ix], 10), y: parseInt(c[iy], 10), z: parseInt(c[iz], 10), block })
   }
-  if (!rows.length) throw new Error('no block rows in ' + file)
+  if (!rows.length && !mayBeEmpty) throw new Error('no block rows in ' + file)
   return rows
+}
+
+function readEarth(file) {
+  const raw = zlib.gunzipSync(fs.readFileSync(file))
+  const end = raw.indexOf(10)
+  const head = JSON.parse(raw.toString('utf8', 0, end))
+  const [nx, nz, ny] = head.size
+  const index = (x, y, z) => (x < 0 || z < 0 || y < head.y0 || x >= nx || z >= nz || y >= head.y0 + ny) ? -1
+    : (x * nz + z) * ny + y - head.y0
+  return { ...head, cells: raw.subarray(end + 1), index }
 }
 
 function writeLevelDat(worldDir, opts, registry) {
@@ -248,6 +262,31 @@ async function main() {
     }
   }
 
+  // the earth under it all: a byte a block, column by column. The build stands in it, not under it.
+  let earthCount = 0
+  if (opts.earth && fs.existsSync(opts.earth)) {
+    const earth = readEarth(opts.earth)
+    const ids = earth.names.map((n) => makeBlock(n).stateId)
+    if (opts.dug && fs.existsSync(opts.dug)) {
+      for (const r of readCsv(opts.dug, true)) earth.cells[earth.index(r.x, r.y, r.z)] = 0
+    }
+    const [nx, nz, ny] = earth.size
+    const p = { x: 0, y: 0, z: 0 }
+    for (let x = 0, i = 0; x < nx; x++) {
+      for (let z = 0; z < nz; z++) {
+        let chunk = null
+        for (let y = 0; y < ny; y++, i++) {
+          if (!earth.cells[i]) continue
+          const wx = x - minX, wz = z - minZ
+          chunk = chunk || chunkAt(wx >> 4, wz >> 4)
+          p.x = wx & 15; p.y = y + earth.y0 - minY + opts.baseY; p.z = wz & 15
+          chunk.setBlockStateId(p, ids[earth.cells[i]])
+          earthCount++
+        }
+      }
+    }
+  }
+
   let placed = 0, unknown = 0
   const unknownNames = new Set()
   const counts = new Map()
@@ -259,6 +298,28 @@ async function main() {
     placed++
     const base = r.block.split('[')[0]
     counts.set(base, (counts.get(base) || 0) + 1)
+  }
+
+  // what a chest or a spawner holds; the original game fills the chest when it is first opened
+  if (opts.entities && fs.existsSync(opts.entities)) {
+    const str = (value) => ({ type: 'string', value })
+    for (const e of JSON.parse(fs.readFileSync(opts.entities, 'utf8')).entities) {
+      const r = shift({ x: e.at[0], y: e.at[1], z: e.at[2] })
+      const value = {
+        id: str(e.id), x: { type: 'int', value: r.x }, y: { type: 'int', value: r.y }, z: { type: 'int', value: r.z },
+        keepPacked: { type: 'byte', value: 0 },
+      }
+      if (e.loot) value.LootTable = str(e.loot)
+      if (e.mob) {
+        const entity = { type: 'compound', value: { entity: { type: 'compound', value: { id: str(e.mob) } } } }
+        value.SpawnData = entity
+        value.SpawnPotentials = { type: 'list', value: { type: 'end', value: [] } }
+      }
+      const chunk = chunkAt(r.x >> 4, r.z >> 4)
+      const there = chunk.getBlock({ x: r.x & 15, y: r.y, z: r.z & 15 }).name
+      if (!(e.id === 'minecraft:chest' ? there === 'chest' : there === 'spawner')) continue      // it was taken away
+      chunk.setBlockEntity({ x: r.x & 15, y: r.y, z: r.z & 15 }, value)
+    }
   }
 
   // centre spawn just above the building's roof (clamped under the world height)
@@ -285,6 +346,7 @@ async function main() {
     version: opts.version,
     blocks_placed: placed,
     floor_blocks: floorCount,
+    earth_blocks: earthCount,
     chunks: chunks.size,
     unknown_blocks: unknown,
     unknown_names: [...unknownNames].sort(),
@@ -295,4 +357,5 @@ async function main() {
   console.log(JSON.stringify(summary, null, 2))
 }
 
-main().catch((e) => { console.error(e.stack || String(e)); process.exit(1) })
+module.exports = { readEarth }
+if (require.main === module) main().catch((e) => { console.error(e.stack || String(e)); process.exit(1) })

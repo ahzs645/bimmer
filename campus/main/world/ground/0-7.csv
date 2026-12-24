@@ -1,0 +1,7 @@
+y,z,x,n,block
+0,0,0,3,dirt
+1,0,0,3,grass_block[snowy=false]
+2,0,0,1,"spruce_fence[east=true,north=true,south=false,west=false,waterlogged=false]"
+2,0,1,2,"spruce_fence[east=true,north=false,south=false,west=true,waterlogged=false]"
+3,0,0,1,"spruce_fence[east=true,north=true,south=false,west=false,waterlogged=false]"
+3,0,1,2,"spruce_fence[east=true,north=false,south=false,west=true,waterlogged=false]"

@@ -55,6 +55,7 @@ jobs:
       # --- the campus: built, walked, exported ---
       - run: make campus PY=python
       - run: make campus-world PY=python
+      - run: make campus-rustcraft PY=python
 
       # --- / and /play ---
       - name: Download minecraft-web-client self-host bundle

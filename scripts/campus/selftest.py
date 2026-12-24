@@ -7,7 +7,9 @@ Runs the real-physics walker too when walker/node_modules is installed.
 """
 from __future__ import annotations
 
+import gzip
 import json
+import struct
 import subprocess
 import sys
 import tempfile
@@ -24,6 +26,8 @@ import audit as checks  # noqa: E402
 import build
 import correct  # noqa: E402
 import edits  # noqa: E402
+import under  # noqa: E402
+import rustcraft  # noqa: E402
 import finish  # noqa: E402
 import fronts  # noqa: E402
 import square  # noqa: E402
@@ -178,6 +182,81 @@ def edits_survive(tmp):
     good &= check(any("no longer on floor" in w for r in rows for w in r["why"]), "and is reported")
     code, _ = audit(two)
     return good & check(code == 0, "every stair and room is still reached with the edits in")
+
+
+def earth_kept(tmp):
+    """Through a real save: what was dug out of the earth, and built in it, and nothing else."""
+    mc = HERE.parents[1] / "renderers" / "mcweb"
+    if not (mc / "node_modules").is_dir():
+        print("skip  digging in the earth (cd renderers/mcweb && npm ci)")
+        return True
+    keep, out = tmp / "kept" / "main", tmp / "one"
+    base = pieces.read_blocks(out / "base.csv")
+    size = [max(p[i] for p in base) + 1 for i in (0, 2)]
+    names = [under.M + n for n in under.EARTH]
+    vol = np.zeros((*size, 9), np.uint8)
+    x0, _, z0, *_ = edits.Place(out, keep).rooms["A01", "1"]
+    first = [min(p[i] for p in base) for i in range(3)]
+    vol[:] = under.ID["deepslate"]                  # over the roofs, for once: there is nothing under this map
+    y0 = max(p[1] for p in base) + 4
+    with gzip.open(out / "earth.gz", "wb") as fh:
+        fh.write(json.dumps(dict(size=list(vol.shape), y0=y0, names=names, shift=[-first[0], 4 - first[1], -first[2]])).encode()
+                 + b"\n" + vol.tobytes())
+    edits.apply(out, keep)
+    want = pieces.read_blocks(out / "blocks.csv")
+    hole, gold = (x0, y0 + 3, z0), (x0 + 1, y0 + 3, z0)
+
+    def export(name, blocks, dug):
+        pieces.write_blocks(tmp / "now.csv", blocks)
+        pieces.write_blocks(tmp / "now_dug.csv", dug)
+        subprocess.run(["node", mc / "export_anvil.js", tmp / "now.csv", "--out", tmp / name, "--no-floor", "--earth", out / "earth.gz",
+                        "--dug", tmp / "now_dug.csv"], check=True, stdout=subprocess.DEVNULL)
+        edits.capture(out, keep, tmp / name)
+        return (keep / "edits" / edits.CAPTURED).read_text()
+    before = (keep / "edits" / edits.CAPTURED).read_text()
+    good = check(export("same", want, {}) == before, "earth nobody touched is nobody's work")
+    after = export("dug", want | {gold: "minecraft:gold_block"}, {hole: "minecraft:air"})
+    now, dug = pieces.read_blocks(out / "blocks.csv"), pieces.read_blocks(out / "dug.csv")
+    good &= check(now == want | {gold: "minecraft:gold_block"} and list(dug) == [hole], "a hole dug in the earth, and gold in it, are kept")
+    good &= check(export("again", now, dug) == after, "and kept once")
+    return good & check(export("filled", want, {}) == before, "a hole filled again is forgotten")
+
+
+def other_game(tmp):
+    """The world of Rustcraft, read back from its files: the blocks that were meant, where they were meant."""
+    out = tmp / "one"
+    vol, lo, names, kinds, told = rustcraft.export(out, tmp / "rust" / "campus")
+    back = np.zeros_like(vol)
+    for path in (tmp / "rust" / "campus" / "chunks").glob("*.region"):
+        data, corner = path.read_bytes(), np.array([int(v) for v in path.stem.split("_")]) * 8
+        for k, slot in enumerate(np.ndindex(8, 8, 8)):
+            at, n = struct.unpack_from("<II", data, 4 + 8 * k)
+            if not n:
+                continue
+            raw, i, cells = data[at + 4:at + n], 0, []
+            if raw[0] >> 4 == 15:                        # literals of lz4: their number, then themselves
+                i = 1
+                while raw[i] == 255:
+                    i += 1
+            raw = raw[i + 1:]
+            assert len(raw) == struct.unpack_from("<I", data, at)[0]
+
+            def number(i):
+                return (raw[i], i + 1) if raw[i] < 251 else (struct.unpack_from("<H", raw, i + 1)[0], i + 3)
+            runs, i = number(0)
+            for _ in range(runs):
+                length, i = number(i) if runs < 4096 else (1, i)
+                if raw[i]:
+                    what, i = number(i + 1)
+                    cells += [kinds.index((names[what], raw[i])) + 1] * length
+                    i += 3
+                else:
+                    cells, i = cells + [0] * length, i + 1
+            c = (corner + slot) * 16 - lo
+            back[tuple(slice(v, v + 16) for v in c)] = np.array(cells, np.uint8).reshape(16, 16, 16)
+    good = check((back == vol).all() and not told["left_out"], f"a world of Rustcraft holds the same {told['blocks']} blocks")
+    shapes = [b for b in pieces.read_blocks(out / "blocks.csv").values() if "_stairs" in b or "_door" in b]
+    return good & check(all(("stairs" in b) == ("stairs" in rustcraft.translate(b)[0]) for b in shapes), "stairs are stairs there, and doors doors")
 
 
 def rules_hold():
@@ -481,7 +560,7 @@ def ladder_works():
 def main():
     good = check(ladder_works(), "a shaft too tight for stairs gets a ladder") & grounds_hold() & rules_hold() & corner_squared() & detours_seen() & joints_close() & walls_square() & rooms_shut()
     with tempfile.TemporaryDirectory() as tmp:
-        good &= plan_amended(Path(tmp)) & edits_survive(Path(tmp))
+        good &= plan_amended(Path(tmp)) & edits_survive(Path(tmp)) & earth_kept(Path(tmp)) & other_game(Path(tmp))
     good &= check(ramp_read(), "a sloping floor in the plan is read as a ramp")
     with tempfile.TemporaryDirectory() as tmp:
         good &= check(ramp_built(Path(tmp)), "a ramp is built of half blocks and walked without a jump")

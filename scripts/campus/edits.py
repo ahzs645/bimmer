@@ -42,12 +42,15 @@ sys.path.insert(0, str(HERE))
 import audit  # noqa: E402
 from correct import Map  # noqa: E402
 from layout import Layout  # noqa: E402
+import pieces  # noqa: E402
 from pieces import read_blocks, write_blocks  # noqa: E402
+from under import Earth  # noqa: E402
 
 AIR = "minecraft:air"
 CAPTURED = "in-game.json"
 CORNERS = {"nw": (0, 0), "ne": (1, 0), "sw": (0, 1), "se": (1, 1)}
 NEAR = 6            # blocks from a room within which a thing is tied to it
+DEEP = 6            # that far below the grass, a thing no longer follows the slope
 TURNS = ["north", "east", "south", "west"]
 # States the game sets by itself. They do not make a block a different block.
 NOISE = {"waterlogged", "powered", "open", "snowy", "distance", "persistent", "shape", "up",
@@ -118,7 +121,8 @@ class Place:
     """Where the rooms and the ground are in one build."""
 
     def __init__(self, out, folder):
-        self.places = json.loads((Path(out) / "places.json").read_text())
+        self.out = Path(out)
+        self.places = json.loads((self.out / "places.json").read_text())
         self.origin, self.levels = self.places["origin"], self.places["levels"]
         self.map, self.surface = Layout.load(Path(folder) / "layout").map, None
         site = Path(folder) / "layout" / "site.npz"
@@ -261,9 +265,11 @@ class Stairs:
         return None
 
 
-def compose(base, place, stairs, folder, skip=()):
-    """Put every thing into the world. Returns world, report rows, {position: (file, thing, row)}."""
+def compose(base, place, stairs, folder, skip=(), earth=None):
+    """Put every thing into the world. Returns world, report rows, {position: (file, thing, row)}.
+    Where something dug into the earth, the world says air."""
     world, rows, owner = dict(base), [], {}
+    earth = earth or Earth(place.out)
     things = library(folder)
     for path in files(folder):
         if path.name in skip:
@@ -281,7 +287,7 @@ def compose(base, place, stairs, folder, skip=()):
                 continue
             plan, bad = [], {}
             for j, (p, block, was) in enumerate(cells_of(thing, origin, things)):
-                now = world.get(p, AIR)
+                now = world.get(p) or earth.at(p)
                 stair = stairs.minds(p, block, now)
                 if p[1] < 0:
                     bad[p] = "below the world"
@@ -306,7 +312,7 @@ def compose(base, place, stairs, folder, skip=()):
                     continue
                 row["put"] += 1
                 owner[p] = path.name, i, j
-                if plain(block) == AIR:
+                if plain(block) == AIR and earth.at(p) == AIR:
                     world.pop(p, None)
                 else:
                     world[p] = block
@@ -326,7 +332,8 @@ def apply(out, folder):
     out = Path(out)
     base = read_blocks(out / "base.csv")
     world, rows, _ = compose(base, Place(out, folder), Stairs(out), folder)
-    write_blocks(out / "blocks.csv", world)
+    write_blocks(out / "blocks.csv", {p: b for p, b in world.items() if plain(b) != AIR})
+    write_blocks(out / "dug.csv", {p: b for p, b in world.items() if plain(b) == AIR})
     (out / "edits.json").write_text(json.dumps(rows, indent=1))
     tell(rows)
     return rows
@@ -351,7 +358,7 @@ def find_offset(world, theirs):
 
 def stamp(out):
     """The name of a build: the map it holds, without the edits."""
-    return hashlib.sha256((Path(out) / "base.csv").read_bytes()).hexdigest()[:8]
+    return pieces.stamp(out)
 
 
 def read_any(path, tmp, build=None):
@@ -377,7 +384,8 @@ def read_any(path, tmp, build=None):
     mc = HERE.parent.parent / "renderers" / "mcweb"
     if not (mc / "node_modules").is_dir():
         subprocess.run(["npm", "ci", "--prefix", str(mc)], check=True)
-    said = subprocess.run(["node", str(mc / "read_save.js"), str(path), "--out", str(tmp)], stdout=subprocess.PIPE,
+    earth = ["--earth", str(tmp.with_name("earth.gz")), "--dug", str(tmp.with_name("captured_dug.csv"))]
+    said = subprocess.run(["node", str(mc / "read_save.js"), str(path), "--out", str(tmp), *earth], stdout=subprocess.PIPE,
                           text=True, check=True).stdout
     print(said, end="")
     came = re.search(r"campus build ([0-9a-f]{8})", said)
@@ -461,7 +469,8 @@ def things_from(changed, place):
         level = max((h for h, y in place.levels.items() if y <= floor), key=lambda h: place.levels[h],
                     default=min(place.levels, key=int))
         thing.update(ground=place.metres(*((o[0], o[2]) if o else (group[0][0], group[0][2]))), level=int(level))
-        if not o and place.height(group[0][0], group[0][2]) is not None:
+        top = place.height(group[0][0], group[0][2])
+        if not o and top is not None and group[-1][1] > top - DEEP:
             thing["level"] = "ground"          # outdoors it goes up and down with the slope
         o = o or place.ground(thing["ground"], None if thing["level"] == "ground" else int(level))
         thing["blocks"] = [[p[0] - o[0], p[1] - o[1], p[2] - o[2], changed[p][0],
@@ -487,11 +496,18 @@ def capture(out, folder, source):
     if not (out / "base.csv").exists():
         raise SystemExit(f"{out} has not been built here yet: run make campus first")
     base, place, stairs = read_blocks(out / "base.csv"), Place(out, folder), Stairs(out)
-    under, _, _ = compose(base, place, stairs, folder, skip=(CAPTURED,))
-    now, rows, owner = compose(base, place, stairs, folder)
+    earth, holes = Earth(out), out / "captured_dug.csv"
+    under, _, _ = compose(base, place, stairs, folder, (CAPTURED,), earth)
+    now, rows, owner = compose(base, place, stairs, folder, (), earth)
+    holes.unlink(missing_ok=True)
     theirs = read_any(source, out / "captured.csv", stamp(out))
     dx, dy, dz = (int(v) for v in find_offset(now, theirs))
     theirs = {(x - dx, y - dy, z - dz): b for (x, y, z), b in theirs.items()}
+    # Earth as it was made is not in that list, only where it is gone or something else.
+    seen = holes.exists()
+    dug = {(x - dx, y - dy, z - dz) for x, y, z in read_blocks(holes)} if seen else set()
+    was = lambda p: under.get(p) or earth.at(p)                                                 # noqa: E731
+    got = lambda p: theirs.get(p) or (AIR if p in dug or not seen else earth.at(p))             # noqa: E731
     # Compare only where the export wrote chunks; beyond is the game's own land.
     at = np.array(list(now))
     lo, hi = at.min(0), at.max(0)
@@ -501,8 +517,10 @@ def capture(out, folder, source):
         t = np.array(list(theirs))
         (x0, _, z0), (x1, _, z1) = np.maximum(t.min(0), (x0, 0, z0)), np.minimum(t.max(0), (x1, 0, z1))
     inside = lambda p: x0 <= p[0] <= x1 and z0 <= p[2] <= z1 and p[1] >= 0     # noqa: E731
-    differ = [p for p in under.keys() | theirs.keys()
-              if inside(p) and not alike(under.get(p, AIR), theirs.get(p, AIR))]
+    differ = [p for p in under.keys() | theirs.keys() | dug if inside(p) and not alike(was(p), got(p))]
+    lost = sum(p[1] < 0 and not alike(was(p), got(p)) for p in dug)
+    if lost:
+        print(f"{lost} blocks were dug out or built below the lowest block of the map: those are not kept")
     if len(differ) > 0.25 * len(under):
         raise SystemExit(f"{len(differ)} blocks differ from this build. The world was exported from another one: "
                          "capture it with the build it came from, then update.")
@@ -514,7 +532,7 @@ def capture(out, folder, source):
     for p, (name, i, j) in owner.items():
         if name == CAPTURED:
             placed[i][j] = p
-    want = {p: (theirs.get(p, AIR), under.get(p, AIR)) for p in differ}
+    want = {p: (got(p), was(p)) for p in differ}
     keep, dropped, things = [], 0, library(folder)
     for i, thing in enumerate(old):
         rows_, origin = [], where(thing, place)[0]

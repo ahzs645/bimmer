@@ -18,6 +18,7 @@ from __future__ import annotations
 import argparse
 import collections
 import csv
+import gzip
 import hashlib
 import json
 import sys
@@ -51,6 +52,16 @@ def write_blocks(path, world):
                       for (x, y, z), b in sorted(world.items(), key=lambda k: (k[0][1], k[0][2], k[0][0])))
 
 
+def stamp(out):
+    """The name of a build: the map it holds and the earth under it, without the edits."""
+    name = hashlib.sha256((Path(out) / "base.csv").read_bytes())
+    earth = Path(out) / "earth.gz"
+    if earth.exists():
+        with gzip.open(earth) as fh:
+            name.update(fh.read())
+    return name.hexdigest()[:8]
+
+
 def short(b):
     return b.removeprefix("minecraft:")
 
@@ -67,8 +78,9 @@ def bands(places, building):
     return sorted((y, s) for s, y in low.items())
 
 
-def owners(world, places, only=None, other=None):
-    """{(x, y, z): piece name}. `other` numbers the buildings without floor plans, by [z, x]."""
+def owners(world, places, only=None, other=None, deep=frozenset()):
+    """{(x, y, z): piece name}. `other` numbers the buildings without floor plans, by [z, x];
+    `deep` is what under.py put below them all."""
     at = np.array(list(world))
     lo, hi = at.min(0), at.max(0)
     shape = hi[0] - lo[0] + 1, hi[2] - lo[2] + 1
@@ -91,6 +103,9 @@ def owners(world, places, only=None, other=None):
     for (x, y, z), b in world.items():
         if b.startswith(TREES):
             out[x, y, z] = f"trees/{(x - lo[0]) // TILE}-{(z - lo[2]) // TILE}"
+            continue
+        if (x, y, z) in deep:
+            out[x, y, z] = "under/campus"
             continue
         if other is not None and other[z, x]:
             out[x, y, z] = f"undrawn/{other[z, x]}"
@@ -179,8 +194,9 @@ def split(out, folder):
         for x, y, z, tall, leafy in np.load(site)["trees"].tolist():
             if world.get((x, y, z), "").endswith("_log[axis=y]"):
                 forest[f"trees/{(x - lo[0]) // TILE}-{(z - lo[1]) // TILE}"].append((x, y, z, tall, bool(leafy)))
-    parts = collections.defaultdict(dict)
-    for p, name in owners(world, places, only, other).items():
+    parts, below = collections.defaultdict(dict), out / "under.json"
+    deep = {tuple(p) for p in json.loads(below.read_text())["cells"]} if below.exists() else ()
+    for p, name in owners(world, places, only, other, deep).items():
         parts[name][p] = world[p]
     # A crown reaches over the edge of its square: leaves go where their tree is.
     for name, stand in forest.items():
@@ -226,7 +242,7 @@ def split(out, folder):
         news[name] = "gone"
     dest.mkdir(parents=True, exist_ok=True)
     (dest / "index.json").write_text(
-        f'{{"build": "{hashlib.sha256((out / "base.csv").read_bytes()).hexdigest()[:8]}",\n"pieces": {{\n' + ",\n".join(f"{json.dumps(n)}: {json.dumps(v)}" for n, v in new.items()) + "\n}}\n")
+        f'{{"build": "{stamp(out)}",\n"pieces": {{\n' + ",\n".join(f"{json.dumps(n)}: {json.dumps(v)}" for n, v in new.items()) + "\n}}\n")
     rooms, path = rooms_of(places), dest / "rooms.csv"
     olds = {}
     if path.exists():

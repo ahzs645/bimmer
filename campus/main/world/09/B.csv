@@ -412,7 +412,8 @@ y,z,x,n,block
 3,30,46,5,polished_andesite
 3,30,51,2,smooth_stone
 3,30,53,1,light_gray_concrete
-3,30,54,11,smooth_stone
+3,30,54,4,smooth_stone
+3,30,62,3,smooth_stone
 3,30,65,1,light_gray_concrete
 3,30,66,3,smooth_stone
 3,30,69,1,light_gray_concrete
@@ -438,7 +439,8 @@ y,z,x,n,block
 3,31,48,1,light_gray_concrete
 3,31,49,1,polished_andesite
 3,31,50,4,light_gray_concrete
-3,31,54,11,smooth_stone
+3,31,54,4,smooth_stone
+3,31,62,3,smooth_stone
 3,31,65,5,light_gray_concrete
 3,31,70,6,smooth_stone
 3,31,76,1,light_gray_concrete

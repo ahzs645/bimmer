@@ -29,6 +29,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import picture  # noqa: E402
 import pieces  # noqa: E402
+import under  # noqa: E402
 
 BASE_Y = 4                       # export_anvil.js sets the lowest block here
 FLOORS = "B", "1", "2", "3", "4", "5"
@@ -80,6 +81,8 @@ def walks(places, rows, ground):
     out = []
     by = {r["path"]: r for r in rows}
     for p in places["paths"]:
+        if p["id"] not in by:                        # the ways under the campus have no slope to show
+            continue
         c = np.array(p["cells"])
         if len(c) < 2:
             continue
@@ -143,13 +146,16 @@ def main():
         f, at = r["storey"].split("-")[-1], places["nodes"][r["entries"][0]] if r["entries"] else None
         if at and (r["number"], f) not in drawn:
             rooms.append([r["number"], r["name"], f, *at, 0])
+    below = [p for p in places["paths"] if p["name"].startswith(under.UNDER)]
+    for p in below:
+        rooms.append(["Below", p["name"].split(" · ")[1], FLOORS[0], *p["cells"][-1], 0])
     data = dict(
         size=[g.shape[0], g.shape[2]], shift=[-low[0], BASE_Y - low[1], -low[2]], floors=FLOORS, buildings=NAMES,
         spawn=report["spawn"], rooms=rooms, spots=spots, paths=walks(places, rows, ground), slopes=share,
         undrawn=[dict(at=v["at"], height=v["height"]) for v in report["undrawn"].values()],
         stairs=[[s["id"], *s["path"][0], s["path"][-1][1] - s["path"][0][1]] for s in stairs["stairs"] if s["option"] != "lift"],
         count=dict(blocks=report["blocks"], trees=report["trees"]["birch"] + report["trees"]["spruce"],
-                   stairs=audit["stairs"]["total"], rooms=audit["rooms"]["reached"], paths=audit["paths"]["total"],
+                   stairs=audit["stairs"]["total"], rooms=audit["rooms"]["reached"], paths=audit["paths"]["total"] - len(below),
                    undrawn=len(report["undrawn"]), size=report["size"]),
         source=json.loads((HERE.parent.parent / "campus/source/SOURCE.json").read_text())["date"][:10])
     downloads = []
@@ -167,6 +173,10 @@ def main():
         if (a.build / "world.zip").exists():
             shutil.copyfile(a.build / "world.zip", folder / "unbc-campus.zip")
             downloads.insert(0, dict(file="unbc-campus.zip", what="The whole campus", blocks=report["blocks"]))
+        rust = a.build / "rustcraft" / "unbc-campus.zip"
+        if rust.exists():
+            shutil.copyfile(rust, folder / "unbc-campus-rustcraft.zip")
+            downloads.insert(1, dict(file="unbc-campus-rustcraft.zip", what="The whole campus, for Rustcraft", blocks=report["blocks"]))
         for d in downloads:
             d["mb"] = round((folder / d["file"]).stat().st_size / 1e6, 1)
             d["kb"] = round((folder / d["file"]).stat().st_size / 1e3)

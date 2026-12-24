@@ -97,7 +97,7 @@
   function showRoom (i, move) {
     const [number, name, f, x, y, z, n] = D.rooms[i]
     path = null; setFloor(f); room = i
-    tell(`${number} ${name}`.trim(), `${D.buildings[number.slice(0, 2)] || 'Campus'}, ${f === 'B' ? 'basement' : 'floor ' + f}. ${n ? n + ' blocks of floor' : 'The plans show only its door'}. In the downloaded world, go there with:`, [x, y, z])
+    tell(`${number} ${name}`.trim(), (number === 'Below' ? 'Under the campus, and made up.' : `${D.buildings[number.slice(0, 2)] || 'Campus'}, ${f === 'B' ? 'basement' : 'floor ' + f}. ${n ? n + ' blocks of floor' : 'The plans show only its door'}.`) + ' In the downloaded world, go there with:', [x, y, z])
     if (move) fly(x - 60, z - 60, x + 60, z + 60)
     key(); draw()
   }
@@ -115,7 +115,7 @@
     if (words.length) {
       const fits = s => { s = s.toLowerCase(); return words.every(w => s.includes(w)) }
       D.paths.forEach(p => fits(p.name + ' path') && hits.push([p.name, `Path, ${p.metres} m`, () => showPath(p)]))
-      D.rooms.forEach((r, i) => fits(`${r[0]} ${r[1]} ${D.buildings[r[0].slice(0, 2)] || ''}`) && hits.push([`${r[0]} ${r[1]}`, `${D.buildings[r[0].slice(0, 2)] || ''}, ${r[2] === 'B' ? 'basement' : 'floor ' + r[2]}`, () => showRoom(i, true), r[0].toLowerCase().startsWith(words[0])]))
+      D.rooms.forEach((r, i) => fits(`${r[0]} ${r[1]} ${D.buildings[r[0].slice(0, 2)] || ''}`) && hits.push([`${r[0]} ${r[1]}`, r[0] === 'Below' ? 'Under the campus' : `${D.buildings[r[0].slice(0, 2)] || ''}, ${r[2] === 'B' ? 'basement' : 'floor ' + r[2]}`, () => showRoom(i, true), r[0].toLowerCase().startsWith(words[0])]))
       hits.sort((a, b) => !!b[3] - !!a[3])
     }
     const list = hits.slice(0, 6).map(([a, b, go]) => el('li', {}, el('button', { onclick: go }, a, el('small', { textContent: b }))))

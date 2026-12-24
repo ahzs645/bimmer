@@ -13,7 +13,7 @@ PY    := .venv/bin/python
 WORLD ?= out/unbc_1m
 MCWEB_WORLD ?= $(WORLD)
 
-.PHONY: campus campus-check campus-second campus-part-main campus-part-14 campus-part-11 campus-materials campus-world campus-lidar campus-page campus-update campus-keep campus-load help setup parser-setup parser-check contract rectify-preview \
+.PHONY: campus campus-check campus-second campus-part-main campus-part-14 campus-part-11 campus-materials campus-world campus-rustcraft campus-lidar campus-page campus-update campus-keep campus-load help setup parser-setup parser-check contract rectify-preview \
         fixture fixture-recovery walk inspect confirm selftest rectify-plan p1 p05 all voxels rvt \
         viewer mcweb blockcraft blockcraft-static blockcraft-stop clean
 
@@ -41,6 +41,7 @@ help:
 	@echo "  make campus-second     walk it all again on another copy of Minecraft's movement (needs cargo)"
 	@echo "  make campus-materials  campus/materials.json changed: the rooms in new materials, no build"
 	@echo "  make campus-world      Minecraft world save (.zip) of the build"
+	@echo "  make campus-rustcraft  the same campus as a world of Rustcraft (desktop game)"
 	@echo "  make campus-keep       SAVE=world.zip -> keep what was built in the game"
 	@echo "  make campus-update     newest PGMaps, and everything kept put back on it"
 	@echo "  make campus-load       [PIECES=\"07 04/2\"] schematics from the stored pieces, no build"
@@ -158,6 +159,7 @@ campus:
 	$(MAKE) -j3 campus-part-main campus-part-14 campus-part-11
 	$(PY) scripts/campus/grounds.py $(CAMPUS) "$(PGMAPS)" $(KEEP)
 	$(PY) scripts/campus/finish.py $(CAMPUS)
+	$(PY) scripts/campus/under.py $(CAMPUS)
 	$(PY) scripts/campus/edits.py apply $(CAMPUS) $(KEEP)
 	$(PY) scripts/campus/picture.py $(CAMPUS)
 	$(MAKE) campus-check CAMPUS=$(CAMPUS)
@@ -166,6 +168,7 @@ campus:
 # After a change of campus/materials.json: the rooms in their new materials, nothing built again.
 campus-materials:
 	$(PY) scripts/campus/finish.py $(CAMPUS)
+	$(PY) scripts/campus/under.py $(CAMPUS)
 	$(PY) scripts/campus/edits.py apply $(CAMPUS) $(KEEP)
 	$(MAKE) campus-check CAMPUS=$(CAMPUS)
 	$(PY) scripts/campus/pieces.py split $(CAMPUS) $(KEEP)
@@ -218,6 +221,10 @@ campus-world:
 	WORLD_NAME="UNBC campus build $$($(PY) scripts/campus/edits.py stamp $(CAMPUS))" \
 	EXPORT_FLAGS="$$($(PY) scripts/campus/grounds.py spawn $(CAMPUS))" \
 	  renderers/mcweb/run.sh all $(CAMPUS)/blocks.csv $(CAMPUS)/world
+
+# The same campus as a world of Rustcraft, another game (github.com/rustcraft-dev/rustcraft).
+campus-rustcraft:
+	$(PY) scripts/campus/rustcraft.py $(CAMPUS) $(CAMPUS)/rustcraft/unbc-campus
 
 # The web page of .github/workflows/pages.yml: PAGE=folder, and the browser client
 # in it if CLIENT= names an unpacked minecraft-web-client.
