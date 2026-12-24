@@ -203,6 +203,19 @@ def drafty(K, places):
     return out
 
 
+def earth(K, grass, places):
+    """Ground to be seen in a room or a hallway with every door shut: it belongs outside."""
+    lab, _ = ndimage.label(np.isin(K, (AIR, RAIL)))
+    sky, indoors = int(lab[0, -1, 0]), np.zeros(lab.max() + 1, bool)
+    for r in places.get("inside", []) + places.get("spaces", []):
+        q = np.array(r["cells"], int).reshape(-1, 3)
+        indoors[np.unique(lab[q[:, 0], q[:, 1] + 1, q[:, 2]])] = True
+    indoors[[0, sky]] = False
+    over = np.zeros_like(lab)
+    over[:, :-1] = lab[:, 1:]
+    return [tuple(int(v) for v in q) for q in np.argwhere(grass & indoors[over])]
+
+
 def ajar(K, places):
     """Rooms that cannot be shut: places where one walks out of a room through no door. Those of one or
     two blocks are doorways without a door; wider ones are open fronts."""
@@ -309,6 +322,7 @@ def main():
     around, legs = detours(places, number, links)
     result["detours"] = dict(total=legs, around=around)
     result["drafts"] = drafty(K, places)
+    result["earth"] = earth(K, grass, places)
     closed, gaps, fronts = ajar(K, places)
     result["ajar"] = dict(closed=closed, gaps=gaps, open=fronts)
     # The paths outside: every cell of each on the same piece as the buildings.
@@ -346,6 +360,7 @@ def main():
     print(f"traps     {len(result['traps'])} holes one can fall into and not climb out of")
     print(f"detours   {len(around)} of {legs} legs of the source's walking network lead round the building instead")
     print(f"outside   {len(result['drafts'])} rooms the open air gets into with the doors shut")
+    print(f"earth     {len(result['earth'])} blocks of ground to be seen inside a building")
     print(f"closed    {closed} rooms have walls and doors all round, {len({r[:2] for r in gaps})} have a doorway without a door, "
           f"{len({r[:2] for r in fronts})} are open to the hall")
     if paths:
@@ -374,8 +389,10 @@ def main():
             print("  detour", a, b)
         for r in result["drafts"]:
             print("  open to the air", *r)
+        for r in result["earth"]:
+            print("  earth", *r)
     return bool(result["stairs"]["unsolved"] or result["stairs"]["cut_off"] or apart or broken or lost or torn or blind or result["traps"]
-                or result["drafts"] or not len(outside))
+                or result["drafts"] or result["earth"] or not len(outside))
 
 
 if __name__ == "__main__":

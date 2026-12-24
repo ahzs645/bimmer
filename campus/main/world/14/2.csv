@@ -242,9 +242,7 @@ y,z,x,n,block
 0,69,97,1,light_gray_concrete
 0,69,98,2,smooth_stone
 0,69,100,1,light_gray_concrete
-0,70,16,3,smooth_stone
-0,70,19,1,grass_block[snowy=false]
-0,70,20,1,smooth_stone
+0,70,16,5,smooth_stone
 0,70,21,1,light_gray_concrete
 0,70,22,2,light_gray_wool
 0,70,24,1,light_gray_concrete
@@ -397,9 +395,7 @@ y,z,x,n,block
 0,74,98,2,smooth_stone
 0,75,16,1,smooth_stone
 0,75,17,1,light_gray_concrete
-0,75,18,1,smooth_stone
-0,75,19,7,grass_block[snowy=false]
-0,75,26,4,smooth_stone
+0,75,18,12,smooth_stone
 0,75,30,1,light_gray_concrete
 0,75,31,5,smooth_stone
 0,75,36,1,light_gray_concrete
@@ -421,9 +417,7 @@ y,z,x,n,block
 0,75,93,1,smooth_stone
 0,75,94,1,light_gray_concrete
 0,75,95,5,smooth_stone
-0,76,16,10,smooth_stone
-0,76,26,3,grass_block[snowy=false]
-0,76,29,1,smooth_stone
+0,76,16,14,smooth_stone
 0,76,30,1,light_gray_concrete
 0,76,31,10,smooth_stone
 0,76,41,1,light_gray_concrete
@@ -514,9 +508,7 @@ y,z,x,n,block
 0,81,5,1,light_gray_concrete
 0,81,6,16,smooth_stone
 0,81,22,1,light_gray_concrete
-0,81,23,4,smooth_stone
-0,81,27,1,grass_block[snowy=false]
-0,81,28,1,smooth_stone
+0,81,23,6,smooth_stone
 0,81,29,3,light_gray_concrete
 0,81,32,2,smooth_stone
 0,81,34,1,light_gray_concrete
@@ -2510,6 +2502,7 @@ y,z,x,n,block
 3,74,97,1,white_concrete
 3,75,17,1,white_concrete
 3,75,18,1,"lantern[hanging=true,waterlogged=false]"
+3,75,23,1,"lantern[hanging=true,waterlogged=false]"
 3,75,28,1,"lantern[hanging=true,waterlogged=false]"
 3,75,30,1,white_concrete
 3,75,36,1,white_concrete

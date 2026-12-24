@@ -110,6 +110,11 @@ def read_gardens(plan, path=RULES):
     return json.loads(path.read_text()).get("gardens", []) if path.exists() and "table" not in plan else []
 
 
+def read_rails(plan, path=RULES):
+    path = Path(path)
+    return json.loads(path.read_text()).get("rails", []) if path.exists() and "table" not in plan else []
+
+
 def amended(plan, path=RULES):
     """The plan with what straight.json changes in it before anything is moved:
 

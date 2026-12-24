@@ -16,6 +16,7 @@
 
 const fs = require('fs')
 const path = require('path')
+const zlib = require('zlib')
 
 async function main() {
   const args = process.argv.slice(2)
@@ -45,11 +46,13 @@ async function main() {
   const noteProps = { oak_door: ['half', 'facing'], stone_brick_stairs: ['facing', 'half', 'shape'],
     smooth_stone_slab: ['type'], oak_fence: ['north', 'east', 'south', 'west'] }
   let scannedChunks = 0
+  const biomes = new Set()
   for (const [cx, cz] of chunkCoords) {
     let chunk
     try { chunk = await anvil.load(cx, cz) } catch { chunk = null }
     if (!chunk) continue
     scannedChunks++
+    for (let y = -64; y < 320; y += 16) biomes.add(chunk.getBiome({ x: 0, y, z: 0 }))
     for (let x = 0; x < 16; x++) for (let z = 0; z < 16; z++) for (let y = -8; y < 60; y++) {
       const b = chunk.getBlock({ x, y, z })
       if (!b || b.name === 'air' || b.name === 'cave_air') continue
@@ -90,6 +93,17 @@ async function main() {
       console.log(`PASS  ${label}: ${n} blocks`)
     }
   }
+
+  // --- REQUIRED: what the original game needs to open the save, and green grass ---
+  const { parsed } = await require('prismarine-nbt').parse(zlib.gunzipSync(fs.readFileSync(path.join(worldDir, 'level.dat'))))
+  const settings = parsed.value.Data.value.WorldGenSettings?.value
+  const dims = Object.keys(settings?.dimensions?.value || {})
+  const genOk = !!settings?.seed && ['overworld', 'the_nether', 'the_end'].every((d) => dims.includes('minecraft:' + d))
+  console.log(`${genOk ? 'PASS' : 'FAIL'}  level.dat says how the world is generated  (${dims.join(', ') || 'nothing'})`)
+  if (!genOk) fail++
+  const badlands = biomes.has(0)
+  console.log(`${badlands ? 'FAIL' : 'PASS'}  biome is set  (ids ${[...biomes].join(', ')})`)
+  if (badlands) fail++
 
   console.log(fail ? `\n${fail} check(s) failed` : '\nall required checks passed')
   if (fail) process.exit(1)

@@ -55,7 +55,7 @@ blocks cannot work: a stair block needs 3 clear blocks above the step before it.
 | `quarter` | that many quarter turns more. This makes 06 a square corner in place of a curve |
 | `move` | blocks to shift it by, `[x, z]`, where the best fit is not what you want |
 
-The same file has six short lists for what the pieces alone do not settle. All areas are
+The same file has seven short lists for what the pieces alone do not settle. All areas are
 in PGMaps metres, on the plan as drawn.
 
 | List | What it does | Used for |
@@ -63,7 +63,8 @@ in PGMaps metres, on the plan as drawn.
 | `open` | lets the plan part between two pieces, along a `line` whose first point is the hinge. The wedge that opens becomes hallway | between 07 and 05 |
 | `clear` | leaves out walls, glass and doors | the glass front, which folds up where the bridge beside it turns square |
 | `corners` | draws a slanting hallway again with square corners. `hall` is its new middle line, `wide` its width, `area` the old one. The rooms beside it grow or give way to the new wall, and their doors move along | the west service corridor of 07, the offices along the garden |
-| `floor` | adds floor the plan forgot, at the height of the floor at its first point | in front of the vestibule 04-123 |
+| `floor` | adds floor the plan forgot, at the height of the floor at its first point | in front of the vestibule 04-123, the two halves of the ramp up to 08-106 |
+| `rails` | puts a rail along a `line`, on the higher of the two floors beside it | between the two halves of that ramp |
 | `screens` | makes thin walls in an open hall glass | the 09 atrium |
 | `gardens` | makes a winter garden of an opening (`garden.py`). `at` is a point in it, `rise` how far the glass stands above the old roof | between 07 and 05 |
 
@@ -139,6 +140,14 @@ Three things keep people moving once walls sit on whole blocks (`snap.py`):
   A small room in a tall hall gets a lid of its own.
 * The colours PGMaps gives rooms are for maps. In the world, offices and classrooms have
   grey carpet and everything else stone. The plan pictures and the web page keep the colours.
+
+**The ground stays outside.** Where the plan has a hole in a floor that stands on the ground,
+the grass used to come up inside the building. The wheelchair ramp up to 08-106 was such a
+hole: PGMaps has its handrails but not the ramp, and a heap of earth stood there. Now a hole
+with the building over it and floor beside it is floor (`no_earth_indoors`). The ramp itself
+is written down in `straight.json`: two halves, a turn, and a rail between them. It climbs one
+metre, which is one step in blocks. `audit.py` fails if grass can be seen in any room or
+hallway with the doors shut.
 
 ### Stairs: a solution for every case
 
@@ -407,6 +416,13 @@ Add `CLIENT=folder` with an unpacked
 to have the playable world too. Rooms carry the `/tp` command that takes you
 there in the downloaded world.
 
+**In the original game.** Until this was looked at with Mojang's own 1.20.4 server, the download
+did not open there: `level.dat` lacked the settings that say how the world is generated, which the
+browser client does not ask for. They are in it now, as the format is documented, and
+`renderers/mcweb/verify_save.js` stops the build if they are missing. Around the campus there is
+nothing but air. The biome is forest; it used to be the badlands, where grass is brown.
+The new save has not been opened in the original game yet.
+
 ## What is proved
 
 `audit.py` reads only `blocks.csv` and floods the world with no jumps, no drops
@@ -428,6 +444,7 @@ the middle. It may not jump.
 | The same, both lanes, steering badly | 2184 of 2184 walks, on the 91 wide ones |
 | Rooms the open air gets into with every door shut | none |
 | Holes to fall into and not get out of | none |
+| Blocks of ground to be seen inside a building | none |
 | Lift ladders climbed | 29 of 29 |
 | Routes from the lawn, both ways | 461 of 461 |
 | Paths joined to each other and walkable | 57 of 57 |

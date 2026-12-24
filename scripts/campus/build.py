@@ -1663,11 +1663,36 @@ class Builder:
                 w.drop(r, c, y)
                 del rails[r, c, y]
                 tally["lone posts"] += 1
+        # Rails the rules ask for, as between the two halves of a ramp: on the upper side's floor,
+        # which reaches out under them.
+        for (r, c), y in self.drawn_rails():
+            if w.kind(r, c, y - 1) in ("air", "keep") and w.kind(r, c, y) == "air":
+                w.put(r, c, y - 1, LANDING, "floor")
+            if w.kind(r, c, y) == "air" and w.kind(r, c, y - 1) == "floor":
+                rails[r, c, y] = 1
+                w.put(r, c, y, "minecraft:iron_bars", "keep")
+                tally["drawn"] += 1
         for r, c, y in rails:
             joins = [(n, (r + a, c + b, y) in rails or w.kind(r + a, c + b, y) == "wall") for a, b, n in st.DIRS]
             w.put(r, c, y, "minecraft:iron_bars[" + ",".join(f"{n}={str(v).lower()}" for n, v in sorted(joins))
                   + ",waterlogged=false]", "keep")
         self.report["rails"] = dict(tally)
+
+    def drawn_rails(self):
+        """The cells of the `rails` of straight.json, each with the height of the higher floor beside it."""
+        out = {}
+        for rule in correct.read_rails(self.plan):
+            layer = next(l for l in self.layers if l.key == (rule["storey"], "main"))
+            line = moved(layer, self.map.on(rule["storey"]).shape(sh.LineString(rule["line"])))
+            for t in np.arange(0, line.length + .01, .2):
+                p = line.interpolate(min(t, line.length))
+                q = int(p.y), int(p.x)
+                y = max(int(layer.level[q[0] + a, q[1] + b]) for a in (-1, 0, 1) for b in (-1, 0, 1))
+                if not layer.walls[q] and y > -99:
+                    out[q] = y
+            if y < -90:
+                raise SystemExit(f"straight.json: no floor along the rail {rule['name']!r}")
+        return sorted(out.items())
 
     def close_slots(self):
         """A slot one block wide between a stair's landing and the wall: floored over,
@@ -2058,8 +2083,45 @@ class Builder:
                     queue.append(n)
 
     # -- outdoors ----------------------------------------------------------
+    def no_earth_indoors(self):
+        """A gap in a floor that stands on the ground, with the house over it and floor beside it,
+        is floor too: a ramp of which the source has only the rails, or a seam. The ground stays
+        outside. On a slope the second storey stands on the ground as well."""
+        w, below, laid = self.world, np.zeros(self.shape, bool), 0
+        for f in self.flights:
+            for q in f.cells:
+                below[q] = True
+        for storeys in (("B", "1"), ("2",)):
+            low = [l for l in self.layers if l.key[0] in storeys]
+            if not low:
+                continue
+            floor, wall = np.any([l.level > -99 for l in low], 0), np.any([l.walls for l in low], 0)
+            for k in {l.key[0] for l in low}:
+                below |= cover([self.map.on(k).shape(p) for _, p, *_ in self.plan["storeys"][k]["treads"]], self.shape)
+            over = np.any(w.block[max(int(l.level.max()) for l in low) + 2 - w.y0:] > 0, 0) | (self.roof_levels() > -99)
+            gap, n = ndimage.label(~floor & ~wall & ~below)
+            size = np.bincount(gap.ravel(), minlength=n + 1)
+            under = ndimage.minimum(over.astype(int), gap, range(n + 1))
+            for i in np.flatnonzero((size < 60) & (under > 0)):
+                if not i:
+                    continue
+                cells = [tuple(q) for q in np.argwhere(gap == i)]
+                beside = [(int(l.level[q]), k, q) for r, c in cells for a, b, _ in st.DIRS for k, l in enumerate(low)
+                          for q in [(r + a, c + b)] if l.level[q] > -99 and not l.walls[q] and w.kind(*q, int(l.level[q])) == "air"]
+                if not beside:                       # a shaft, or the inside of a pillar
+                    continue
+                y, k, q = min(beside)
+                for r, c in cells:
+                    if all(w.kind(r, c, y + j) == "air" for j in (-1, 0, 1)):
+                        low[k].level[r, c], low[k].use[r, c] = y, low[k].use[q]
+                        w.put(r, c, y - 1, "minecraft:" + FLOORS[low[k].names[low[k].use[q]]], "floor")
+                        laid += 1
+            below |= floor | wall
+        self.report["gaps_floored"] = laid
+
     def terrain(self, margin=16):
         """Ground from the LiDAR, eased to meet every outside stair and door."""
+        self.no_earth_indoors()
         ground = self.surface.copy()
         built = np.zeros(self.shape, bool)
         for l in self.layers:

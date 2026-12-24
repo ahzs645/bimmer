@@ -126,6 +126,22 @@ function writeLevelDat(worldDir, opts, registry) {
           hardcore: byte(0),
           initialized: byte(1),
           generatorName: { type: 'string', value: 'flat' },
+          // Without these two the original game will not open the save ("No key
+          // dimensions in MapLike"). Round the build there is nothing: the
+          // generator is a flat world of one layer of air.
+          DataPacks: {
+            type: 'compound',
+            value: { Enabled: strings(['vanilla']), Disabled: strings([]) },
+          },
+          WorldGenSettings: {
+            type: 'compound',
+            value: {
+              seed: { type: 'long', value: [0, 0] },
+              generate_features: byte(0),
+              bonus_chest: byte(0),
+              dimensions: { type: 'compound', value: DIMENSIONS },
+            },
+          },
         },
       },
     },
@@ -134,9 +150,44 @@ function writeLevelDat(worldDir, opts, registry) {
   fs.writeFileSync(path.join(worldDir, 'level.dat'), zlib.gzipSync(buf))
 }
 
+const text = (value) => ({ type: 'string', value })
+const strings = (value) => ({ type: 'list', value: { type: value.length ? 'string' : 'end', value } })
+const compounds = (value) => ({ type: 'list', value: { type: 'compound', value } })
+const dimension = (type, generator) => ({
+  type: 'compound',
+  value: { type: text(type), generator: { type: 'compound', value: generator } },
+})
+const noise = (settings, source) => ({
+  type: text('minecraft:noise'),
+  settings: text(settings),
+  biome_source: { type: 'compound', value: source },
+})
+const DIMENSIONS = {
+  'minecraft:overworld': dimension('minecraft:overworld', {
+    type: text('minecraft:flat'),
+    settings: {
+      type: 'compound',
+      value: {
+        biome: text('minecraft:plains'),
+        features: { type: 'byte', value: 0 },
+        lakes: { type: 'byte', value: 0 },
+        layers: compounds([{ block: text('minecraft:air'), height: { type: 'int', value: 1 } }]),
+        structure_overrides: strings([]),
+      },
+    },
+  }),
+  'minecraft:the_nether': dimension('minecraft:the_nether', noise('minecraft:nether', {
+    type: text('minecraft:multi_noise'),
+    preset: text('minecraft:nether'),
+  })),
+  'minecraft:the_end': dimension('minecraft:the_end', noise('minecraft:end', { type: text('minecraft:the_end') })),
+}
+
 async function main() {
   const opts = parseArgs(process.argv.slice(2))
   const registry = require('prismarine-registry')(opts.version)
+  // Biome 0 is the badlands, where grass is brown.
+  const biome = registry.biomesByName.forest.id
   const Chunk = require('prismarine-chunk')(opts.version)
   const Block = require('prismarine-block')(opts.version)
   const Anvil = require('prismarine-provider-anvil').Anvil(opts.version)
@@ -151,7 +202,7 @@ async function main() {
     const bd = registry.blocksByName[name]
     if (!bd) return null
     const base = Block.fromStateId(bd.defaultState, 0).getProperties()
-    b = Block.fromProperties(bd.id, Object.assign({}, base, props), 0)
+    b = Block.fromProperties(bd.id, Object.assign({}, base, props), biome)
     blockCache.set(str, b)
     return b
   }
@@ -172,7 +223,7 @@ async function main() {
   function chunkAt(cx, cz) {
     const key = cx + ',' + cz
     let c = chunks.get(key)
-    if (!c) { c = new Chunk({ minY: -64, worldHeight: 384 }); chunks.set(key, c) }
+    if (!c) { c = new Chunk({ minY: -64, worldHeight: 384 }); for (const b of c.biomes) b.data.value = biome; chunks.set(key, c) }
     return c
   }
   function setWorld(x, y, z, block) {

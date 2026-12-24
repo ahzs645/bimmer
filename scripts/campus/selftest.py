@@ -376,6 +376,30 @@ def hole_seen(out):
     return code != 0 and len(found["drafts"]) > 0
 
 
+def earth_seen(out):
+    """Grass for the floor of a room must fail the audit, and be named."""
+    was = (out / "blocks.csv").read_text()
+    world = pieces.read_blocks(out / "blocks.csv")
+    x, y, z = json.loads((out / "places.json").read_text())["inside"][0]["cells"][0]
+    world[x, y - 1, z] = "minecraft:grass_block[snowy=false]"
+    pieces.write_blocks(out / "blocks.csv", world)
+    code, found = audit(out)
+    (out / "blocks.csv").write_text(was)
+    return code != 0 and found["earth"] == [[x, y - 1, z]]
+
+
+def gap_floored(tmp):
+    """A hole in the drawn floor of the ground storey, under the storey above, is floor and not lawn."""
+    plan = make_plan()
+    hole, s = sh.box(13, 3, 16, 6), plan["storeys"]["1"]
+    s["slabs"] = [(h, use, q) for h, use, p in s["slabs"] for q in sh.get_parts(p.difference(hole)) if q.area > .01]
+    b = build.Builder(plan)
+    b.lay_out()
+    b.build(tmp)
+    code, found = audit(tmp)
+    return b.report["gaps_floored"] >= 6 and code == 0 and found["earth"] == []
+
+
 def check(ok, what):
     print(("ok    " if ok else "FAIL  ") + what)
     return ok
@@ -409,6 +433,8 @@ def main():
     with tempfile.TemporaryDirectory() as tmp:
         good &= plan_amended(Path(tmp)) & edits_survive(Path(tmp))
     with tempfile.TemporaryDirectory() as tmp:
+        good &= check(gap_floored(Path(tmp)), "a hole in the drawn floor becomes floor, not lawn")
+    with tempfile.TemporaryDirectory() as tmp:
         out = Path(tmp)
         b = build.Builder(make_plan())
         b.lay_out()
@@ -423,6 +449,7 @@ def main():
                       + b.report["reconciled"].get("opened: walking network", 0) >= 1, "a room drawn without a door got one")
         good &= check(bricked_up(out), "a door with a wall behind it is noticed")
         good &= check(hole_seen(out), "a hole in the outside is noticed")
+        good &= check(earth_seen(out), "earth inside a building is noticed")
         walker = HERE.parents[1] / "walker"
         if (walker / "node_modules").is_dir():
             for extra in ([], ["--tour", out / "tours.json"]):
