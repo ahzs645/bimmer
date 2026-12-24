@@ -385,7 +385,7 @@ class Grounds:
         self.put_parts(); tick("buildings in place")
         self.shape_ground(); tick("ground")
         self.undrawn(); tick("buildings without plans")
-        self.lines(); self.grade(); tick("paths and roads")
+        self.lines(); self.fire_circle(); self.grade(); tick("paths and roads")
         self.lay_ground(); self.furniture(); tick("bridge, lamps and fire circle")
         self.plant(); tick("trees")
         self.fill_holes(); tick("holes")
@@ -551,6 +551,35 @@ class Grounds:
         else:
             self.want_deck = self.want
 
+    def fire_circle(self):
+        """Fire, seats and floor of the courtyard's fire circle on one level, that of the nearest path.
+        The ground falls a block across it: each cell at its own height made it a heap of steps."""
+        text = (self.root / source.PAGE / "courtyard.ts").read_text()
+        fire = tuple(map(float, re.search(r"at: \[(-[\d.]+), ([\d.]+)\]", text).groups()))
+        benches = [tuple(map(float, m)) for m in re.findall(r"\[(\d+), (\d+)\]", text[text.index("benches"):text.index("pit:")])]
+        middle = self.survey.local(*fire)
+        x, z = self.fire = np.floor(self.to_cells(middle)).astype(int)
+        r, c = np.indices(self.shape)
+        far = np.hypot(c - x, r - z)
+        self.round = (far < 4.6) & self.soft                  # a step of grass behind the seats is level too
+        self.seats = np.zeros(self.shape, bool)
+        if not (self.soft & ~self.touch)[far < 4.6].all():
+            self.round[:] = False
+            return
+        # A gap in the benches is a way in: one block wide at least, however short it is.
+        ends = sorted((a % 360, b % 360) for a, b in benches)
+        gaps = [(b, (a - b) % 360) for (_, b), (a, _) in zip(ends, ends[1:] + ends[:1]) if (a - b) % 360 > 5]
+        ring = np.argwhere((far >= 2.5) & (far < 3.5))
+        self.seats[tuple(ring.T)] = True
+        for b, wide in gaps:
+            t = np.radians(b + wide / 2)
+            q = self.to_cells(middle + 3 * np.array([np.cos(t), -np.sin(t)])) - .5
+            self.seats[tuple(ring[np.hypot(*(ring - q[::-1]).T).argmin()])] = False
+        near = np.where((self.kind == PATH) & self.soft & (far >= 4.6), far, np.inf)
+        self.start = np.unravel_index(near.argmin(), self.shape)
+        self.kind[far < 3.5] = PATH
+        self.want[self.round] = self.want_deck[self.round] = np.rint(self.want_deck[self.start])
+
     def grade(self):
         soft = self.soft
         self.kind[~soft] = 0
@@ -607,15 +636,16 @@ class Grounds:
         paved = self.kind > 0
         level = ndimage.gaussian_filter(self.want_deck, 1.5)
         level = np.where((self.ring > -BIG) | self.bridge, self.want_deck, level)
-        fixed = paved & (self.meet > -BIG)
-        self.half, missed = settle(np.rint(2 * level).astype(np.int32), paved, 1, fixed, self.meet)
+        level[self.round] = self.want[self.round]
+        fixed = paved & ((self.meet > -BIG) | self.round)
+        self.half, missed = settle(np.rint(2 * level).astype(np.int32), paved, 1, fixed, np.where(self.round, 2 * self.want, self.meet).astype(np.int32))
         near_top = paved & (self.roof_over < BIG)
         self.half[near_top] = np.minimum(self.half[near_top], 2 * (self.roof_over[near_top] - 3))
         self.report["thresholds_missed"] = missed
         # The rest of the ground, banked to meet the paths.
         ground = soft & ~self.bridge
-        fixed = (paved | self.touch) & ground
-        value = np.where(paved, self.half // 2, self.ring)
+        fixed = (paved | self.touch | self.round) & ground
+        value = np.where(paved, self.half // 2, np.where(self.round, self.want, self.ring)).astype(np.int32)
         self.feet, _ = settle(np.rint(ndimage.median_filter(np.rint(self.want), 3)).astype(np.int32), soft, 1, fixed, value)
         self.feet = np.where(self.touch & ~paved & soft, self.ring, self.feet)
         self.feet = np.minimum(self.feet, np.where(self.roof_over < BIG, self.roof_over - 2, BIG))
@@ -663,9 +693,7 @@ class Grounds:
         text = (self.root / source.PAGE / "courtyard.ts").read_text()
         part = text[text.index("lampPosts"):text.index("LAMP_HEIGHT")]
         lamps = [tuple(map(float, m)) for m in re.findall(r"\[(-[\d.]+), ([\d.]+)\]", part)]
-        fire = tuple(map(float, re.search(r"at: \[(-[\d.]+), ([\d.]+)\]", text).groups()))
-        benches = [tuple(map(float, m)) for m in re.findall(r"\[(\d+), (\d+)\]", text[text.index("benches"):text.index("pit:")])]
-        free = self.soft & (self.kind == 0) & ~self.touch & (self.roof_over == BIG)
+        free = self.soft & (self.kind == 0) & ~self.touch & (self.roof_over == BIG) & ~self.round
         self.keep_clear = np.zeros(self.shape, bool)
         done = 0
         for p in lamps:
@@ -679,20 +707,14 @@ class Grounds:
                 self.keep_clear[max(r[i] - 2, 0):r[i] + 3, max(c[i] - 2, 0):c[i] + 3] = True
                 done += 1
         self.report["lamps"] = done
-        middle = self.survey.local(*fire)
-        x, z = np.floor(self.to_cells(middle)).astype(int)
-        slab = self.id("minecraft:smooth_stone_slab[type=bottom]")
-        if free[z, x]:
-            for a, b in benches:
-                for t in np.radians(np.arange(a, b + 1, 6)):
-                    q = np.floor(self.to_cells(middle + 2.4 * np.array([np.cos(t), -np.sin(t)]))).astype(int)
-                    if free[q[1], q[0]]:
-                        self.block[self.feet[q[1], q[0]], q[1], q[0]] = slab
+        x, z = self.fire
+        if self.round.any():
+            self.block[self.feet[self.seats], *np.nonzero(self.seats)] = self.id("minecraft:smooth_stone_slab[type=bottom]")
             self.block[self.feet[z, x], z, x] = self.id("minecraft:campfire[facing=north,lit=true,signal_fire=false,waterlogged=false]")
-            self.keep_clear[z - 4:z + 5, x - 4:x + 5] = True
+            self.keep_clear[z - 5:z + 6, x - 5:x + 6] = True
             self.report["fire_circle"] = [int(x), int(self.feet[z, x]), int(z)]
-        # Visitors start on the path nearest to the courtyard's fire circle.
-        r, c = np.nonzero((self.kind == PATH) & (self.roof_over == BIG))
+        # Visitors start on the path nearest to the courtyard's fire circle, outside it.
+        r, c = np.nonzero((self.kind == PATH) & (self.roof_over == BIG) & ~self.round)
         i = np.hypot(c - x, r - z).argmin()
         self.report["spawn"] = [int(c[i]), int(self.half[r[i], c[i]] // 2 + self.half[r[i], c[i]] % 2), int(r[i])]
         # The bus shelter: a glass back and a roof over open ground beside the stop.

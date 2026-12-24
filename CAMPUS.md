@@ -358,7 +358,8 @@ from the 1 m LiDAR survey, or from PGMaps' and OpenStreetMap's lines laid on it.
 | About 6,700 trees | tops of the LiDAR canopy | place and height measured, **kind guessed from the height** |
 | 15 buildings without plans (residences, childcare, bioenergy, maintenance and others) | LiDAR roofs | outline and height measured, **empty inside** |
 | The bridge | LiDAR surface over the bare earth | deck measured, parapet assumed |
-| Lamps, fire circle, bus shelter | PGMaps' courtyard and paths | placed by the plans, shapes made up |
+| Lamps, bus shelter | PGMaps' courtyard and paths | placed by the plans, shapes made up |
+| Fire circle | PGMaps' courtyard: its place, and the two ways in between the benches | laid level with the path beside it; the slope runs round it |
 
 `lidar.py` reads the survey once and keeps what the campus needs in
 `campus/source/lidar.npz` (0.7 MB). `make campus-lidar` repeats it if a new
