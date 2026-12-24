@@ -151,7 +151,8 @@ def slopes(tri, lowered=()):
     up = np.abs(n[:, 1]) / np.maximum(2 * area, 1e-9)
     c = tri[:, 0, 3]
     fair = (area > 0.01) & ~np.isin(c, HANDRAIL)
-    pick = (up > 0.05) & (up < 0.9995) & fair
+    # A big roof may slope so little that it is all but flat.
+    pick = (up > 0.05) & ((up < 0.9995) | (np.ptp(p[:, :, 1], axis=1) > 0.1)) & fair
     # The top of a rounded roof is flat: it goes with the slopes that rise to it, and rise no further.
     for _ in range(3):
         crest = {}
@@ -168,6 +169,9 @@ def slopes(tri, lowered=()):
     glass = ((c >> 8 & 255) - (c >> 16 & 255) >= 0x22) | (c == 0x617E91)
     flat = [sh.Polygon(t[:, [0, 2]]).buffer(0.05) for t in p]
     a, b = sh.STRtree(flat).query(flat, "intersects")
+    low, high = p[:, :, 1].min(1), p[:, :, 1].max(1)
+    met = np.maximum(low[a], low[b]) < np.minimum(high[a], high[b]) + 1      # one far over the other is another roof
+    a, b = a[met], b[met]
     _, group = connected_components(coo_matrix((np.ones(len(a)), (a, b)), (len(p),) * 2))
     for g in range(group.max() + 1):
         me = group == g
@@ -194,6 +198,9 @@ def read_ramps(tri, slabs):
         return []
     flat = [sh.Polygon(t[:, [0, 2]]).buffer(0.05) for t in p]
     a, b = sh.STRtree(flat).query(flat, "intersects")
+    low, high = p[:, :, 1].min(1), p[:, :, 1].max(1)
+    met = np.maximum(low[a], low[b]) < np.minimum(high[a], high[b]) + 1      # one far over the other is another roof
+    a, b = a[met], b[met]
     _, group = connected_components(coo_matrix((np.ones(len(a)), (a, b)), (len(p),) * 2))
     out = []
     for g in range(group.max() + 1):
@@ -378,6 +385,12 @@ def survey(root):
             g["base"] + packed[r, c] / 100)
 
 
+def constants(path):
+    """What a script of PGMaps gives its names at the top, unread. Nothing of it is run."""
+    tree = ast.parse(path.read_text()) if path.exists() else ast.Module([], [])
+    return {n.targets[0].id: n.value for n in tree.body if isinstance(n, ast.Assign) and isinstance(n.targets[0], ast.Name)}
+
+
 def lower_roofs(root, roofs, panes):
     """Put the shell's raised buildings back on the drawings' own storeys.
 
@@ -385,12 +398,25 @@ def lower_roofs(root, roofs, panes):
     their windows to match (photo_roofs.py), but indoors every storey stays 3 m
     from the next. A window has to be found on the storey it belongs to.
     """
-    path = root / "scripts/indoor-maps/photo_roofs.py"
-    tree = ast.parse(path.read_text()) if path.exists() else ast.Module([], [])
-    known = {n.targets[0].id: n.value for n in tree.body if isinstance(n, ast.Assign) and isinstance(n.targets[0], ast.Name)}
+    known = constants(root / "scripts/indoor-maps/photo_roofs.py")
     raised = ast.literal_eval(known["RAISED"]) if "RAISED" in known else {}
     floors = ast.literal_eval(known["FLOORS"]) if "FLOORS" in known else (4400, 7400, 10400)
     roofs, panes, lowered = list(roofs), list(panes), []
+    # The surveyed roofs (lidar_roofs.py): one whole building raised, one wing lowered, and
+    # flat blocks on the roof of a lower storey, where indoors there is nothing but that storey.
+    survey = constants(root / "scripts/indoor-maps/lidar_roofs.py")
+    if "RAISED" in survey:
+        point, model, measured = ast.literal_eval(survey["RAISED"])
+        raised["surveyed"] = point, {model: measured}
+    back = [ast.literal_eval(survey["LOWERED"])] if "LOWERED" in survey else []
+    for block in survey["BLOCKS"].elts if "BLOCKS" in survey else ():
+        _, base, outline, top = block.elts
+        if isinstance(top, ast.Constant) and isinstance(outline, (ast.List, ast.Tuple)) and base.value < 13400:
+            back.append((ast.literal_eval(outline), base.value, top.value))
+    for ring, model, measured in back:           # an outline, or a point in the piece of roof it is
+        ring = sh.Point(ring) if isinstance(ring, tuple) else sh.Polygon(ring)
+        roofs = [(model, p) if h == measured and (p.contains(ring) or p.intersection(ring).area > 0.5 * p.area) else (h, p)
+                 for h, p in roofs]
     spots = sh.points([q[0] for q in panes]) if panes else np.array([])
     for point, heights in raised.values():
         near = sh.Point(point)

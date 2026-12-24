@@ -28,6 +28,7 @@ FILES = [PAGE + n for n in (
     "facility-cells.json", "campus-paths.json", "trails.json", "unbc-roads.geojson", "unbc-187677.geojson",
     "unbc-187629.geojson", "courtyard.ts")] + [
     "scripts/indoor-maps/visitor.zip", "scripts/indoor-maps/photo_roofs.py", "LICENSE"]
+NEWER = ["scripts/indoor-maps/lidar_roofs.py"]          # PGMaps has it since 24 December 2026
 
 
 def git(folder, *args, text=True):
@@ -46,13 +47,18 @@ def fetch(where, ref, to):
         ref = ref or "HEAD"
         commit, date = git(repo, "log", "-1", "--format=%H %cI", ref).split()
         # Read everything before writing anything: a renamed file stops here.
-        data = {f: git(repo, "show", f"{commit}:{f}", text=False) for f in FILES}
+        there = set(git(repo, "ls-tree", "--name-only", commit, "scripts/indoor-maps/").split())
+        files = FILES + [f for f in NEWER if f in there]
+        data = {f: git(repo, "show", f"{commit}:{f}", text=False) for f in files}
     old = json.loads((to / "SOURCE.json").read_text()) if (to / "SOURCE.json").exists() else {}
     sums = {f: hashlib.sha256(b).hexdigest() for f, b in data.items()}
-    changed = [f for f in FILES if old.get("files", {}).get(f) != sums[f]]
+    changed = [f for f in files if old.get("files", {}).get(f) != sums[f]]
     for f in changed:
         (to / f).parent.mkdir(parents=True, exist_ok=True)
         (to / f).write_bytes(data[f])
+    for f in NEWER:
+        if f not in files:
+            (to / f).unlink(missing_ok=True)
     if changed or not old:
         (to / "SOURCE.json").write_text(json.dumps(dict(
             repository=ADDRESS, commit=commit, date=date, files=sums), indent=1) + "\n")
