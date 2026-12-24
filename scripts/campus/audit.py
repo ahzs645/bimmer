@@ -306,6 +306,14 @@ def main():
         else:
             shut.append((r["number"], r["storey"], r["cells"][len(r["cells"]) // 2]))
     result["inside"] = dict(open=open_, shut=shut, no_floor=gone)
+    # A corner of a room that nobody can get to, of three cells or more.
+    size, shut_in = np.bincount(label[label >= 0]), {}
+    for r in places.get("inside", []) + places.get("spaces", []):
+        for x, y, z in r["cells"]:
+            v = int(label[x, y, z])
+            if v >= 0 and v != main_piece and size[v] > 2 and not shafts[max(0, x - 1):x + 2, y, max(0, z - 1):z + 2].any():
+                shut_in.setdefault(v, (r["number"], r["storey"], [x, y, z], int(size[v])))
+    result["corners"] = list(shut_in.values())
     known = [i for i, v in enumerate(nodes) if v is not None]
     result["junctions"] = dict(reached=sum(nodes[i] == main_piece for i in known), total=len(known))
     doors = [any(label[x + a, y, z + b] == main_piece for x, y, z in d for a, b in ((0, 1), (1, 0), (0, -1), (-1, 0)))
@@ -361,6 +369,7 @@ def main():
           f"broken {broken}, cut off from the rest {result['stairs']['cut_off']}, not joined to the next flight {apart}")
     print(f"rooms     {rooms[True]} of {sum(rooms.values())} reached without a jump")
     print(f"inside    {open_} rooms entered, {len(shut)} less than half open, {len(gone)} with no floor of their own")
+    print(f"corners   {len(result['corners'])} parts of rooms that nobody can get to")
     print(f"junctions {result['junctions']['reached']} of {result['junctions']['total']}")
     print(f"grass     {result['grass_cells_joined']} cells joined to the building")
     print(f"doors     {sum(doors)} of {len(doors)}, {len(blind)} open onto a wall or a drop")
@@ -385,6 +394,8 @@ def main():
             print("  lost", *r)
         for r in shut:
             print("  shut", *r)
+        for r in result["corners"]:
+            print("  shut corner", *r)
         for p in blind:
             print("  blind door", *p)
         for p in result["traps"]:

@@ -63,6 +63,8 @@ class World:
         self.aim = {}                  # height -> where the drawn flight comes in or out there
         self.outer = set()             # outside walls: no stair is cut into them
         self.tight = False             # leave room beside a stair for the way to the next one
+        self.clean = False             # shy of landings that would hang over the next flight
+        self.flats = set()             # the landings of the stairs built so far in this well
         self.yard = None               # out of doors, for a stair that is not
         self.hall = set()              # hallway floor: a stair keeps to its own well
         self.meet = {}                 # height -> where the next flight of the same well is at hand
@@ -1374,6 +1376,7 @@ class Builder:
             self.world.block, self.world.use, self.world.hold = (v.copy() for v in kept[1])
 
         def climb(well, order):
+            self.world.flats = set()
             for f in well:
                 f.option, f.path, f.second, f.steps = None, [], [], {}
             for f in order:
@@ -1384,6 +1387,7 @@ class Builder:
                 self.world.yard = ~home if np.mean([home[q] for q in f.cells]) > 0.5 else None
                 if st.solve(self.world, f, self.table[f.low], self.top(f), self.floor_cells):
                     self.lay(f)
+                    self.world.flats |= {q for q, face in f.steps.items() if face is None}
             self.world.meet, self.world.aim = {}, {}
             return 4 * len(self.parted() & {f.id for f in well}) + sum(cost.get(f.option, 6) for f in well) + self.unguarded(well)
         for attempt in range(3):
@@ -1406,6 +1410,17 @@ class Builder:
                     if price < 1:
                         break
                 restore(tried[1])
+                # A landing that hangs over the next flight: once more, with that to be avoided.
+                if rims := len(self.rim_sides(well)):
+                    tried = tried[0] + 3 * rims, tried[1]
+                    self.world.clean = True
+                    for self.world.tight, way in [(tight, way) for tight in (False, True) for way in ways]:
+                        restore(before)
+                        price = climb(well, way) + 3 * len(self.rim_sides(well))
+                        if price < tried[0]:
+                            tried = price, state(well)
+                    self.world.clean = False
+                    restore(tried[1])
                 order += up
             stranded, apart = set(), self.parted()
             for f in order:
@@ -1754,24 +1769,31 @@ class Builder:
                   + ",waterlogged=false]", "keep")
         self.report["rails"] = dict(tally)
 
-    def rims(self):
-        """The edge of a landing that a flight passes close under has no room for a rail over the drop.
-        There an iron trapdoor stands open on the landing's own rim: three sixteenths thick, waist high,
-        and no hand can shut it."""
-        w, n = self.world, 0
-        for f in self.flights:
-            for r, c, y in sorted({tuple(q) for q in (*f.path, *f.second)}) if f not in self.grand else ():
+    def rim_sides(self, flights):
+        """The landings of these flights with a side over another flight, too close under it for a rail: [(cell, side)]."""
+        w, out = self.world, []
+        for f in flights:
+            for r, c, y in sorted({tuple(q) for q in (*f.path, *f.second)}):
                 if w.kind(r, c, y) != "air" or w.kind(r, c, y - 1) not in ("floor", "landing", "wall") or "_stairs" in w.names[w.block[y - 1 - w.y0, r, c]]:
                     continue
                 for i, (a, b, _) in enumerate(st.DIRS):
                     q = r + a, c + b
                     if w.held(*q, y) and all(w.kind(*q, y - k) == "air" for k in (0, 1)) \
                             and any(w.kind(*q, y - k) != "air" for k in (2, 3)):
-                        w.block[y - w.y0, r, c] = w.id(f"minecraft:iron_trapdoor[facing={st.DIRS[(i + 2) % 4][2]},half=bottom,open=true,"
-                                                       "powered=false,waterlogged=false]")
-                        n += 1
+                        out.append(((r, c, y), i))
                         break
-        self.report["rims"] = n
+        return out
+
+    def rims(self):
+        """The edge of a landing that a flight passes close under has no room for a rail over the drop.
+        There an iron trapdoor stands open on the landing's own rim: three sixteenths thick, waist high,
+        and no hand can shut it."""
+        w = self.world
+        sides = self.rim_sides([f for f in self.flights if f not in self.grand])
+        for (r, c, y), i in sides:
+            w.block[y - w.y0, r, c] = w.id(f"minecraft:iron_trapdoor[facing={st.DIRS[(i + 2) % 4][2]},half=bottom,open=true,"
+                                           "powered=false,waterlogged=false]")
+        self.report["rims"] = len(sides)
 
     def drawn_rails(self):
         """The cells of the `rails` of straight.json, each with the height of the higher floor beside it."""
@@ -2122,12 +2144,13 @@ class Builder:
                 if kind in (0, 1) and at[a] and at[b]:
                     for p in (at[a], at[b]):
                         cut(p, 40, "walking network")
+        size = np.bincount(label[label >= 0])         # a corner of three cells or more is worth a door
         for limit, deep in ((60, 2), (120, 5)):
             for room in g["inside"] + g["spaces"]:
                 every = [tuple(q) for q in room["cells"] if piece(tuple(q)) >= 0]
                 # Every part of the room worth walking into, the biggest first, from near its middle.
                 for most, n in collections.Counter(piece(q) for q in every).most_common():
-                    if most in joined or n < min(4, -(-len(every) // 3)) or n < 0.12 * len(every):
+                    if most in joined or size[most] < 3 and (n < min(4, -(-len(every) // 3)) or n < 0.12 * len(every)):
                         continue
                     cells = np.array([q for q in every if piece(q) == most])
                     mid = np.abs(cells - cells.mean(0)).sum(1).argmin()

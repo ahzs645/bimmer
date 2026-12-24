@@ -179,7 +179,7 @@ def plan_path(world, f, y0, y1, starts, ends, option):
             return None
         if not rising and world.held(r, c, y - 1):
             return None
-        return cost
+        return cost + (6.0 * hangs(world, (r, c), y, rising) if world.clean else 0.0)
 
     # Landings on floor that leads somewhere come first; a cupboard costs extra.
     heap = [(world.dead_end(s), i, s + (-1, False), None) for i, s in enumerate(starts)]
@@ -256,6 +256,18 @@ def self_clear(path):
     return True
 
 
+def hangs(world, q, y, up):
+    """Would this cell of a stair leave a side open, where the flight beside it is too close for a rail?"""
+    n = 0
+    for dr, dc, _ in DIRS:
+        o = q[0] + dr, q[1] + dc
+        if not up and world.held(*o, y) and world.kind(*o, y) == "air" == world.kind(*o, y - 1) \
+                and any(world.kind(*o, y - k) not in ("air", "keep") for k in (2, 3)):
+            n += 1                         # a landing over a flight that is there
+        n += any((*o, y + k) in world.flats for k in (1, 2))       # a flight under a landing that is there
+    return n
+
+
 def plan_wide(world, f, y0, y1, starts, ends, rule):
     """Cheapest climb for two people abreast: straight flights two blocks wide,
     that turn only on a flat landing two blocks deep.
@@ -301,6 +313,8 @@ def plan_wide(world, f, y0, y1, starts, ends, rule):
         under = world.kind(*q, y - 1)
         if under == "keep" and (*q, y) not in ends or world.held(*q, y - 1) or up and under == "landing":
             return None
+        if world.clean:
+            cost += 6.0 * hangs(world, q, y, up)
         memo[key] = cost
         return cost
 
@@ -316,7 +330,8 @@ def plan_wide(world, f, y0, y1, starts, ends, rule):
             o = other(r, c, d)
             if (*o, y) in starts:
                 n += 1
-                heap.append((world.dead_end((r, c, y)) + world.dead_end((*o, y)), n, (r, c, y, d, 1, False, 0), None))
+                hang = 6.0 * sum(hangs(world, q, y, False) for q in ((r, c), o)) if world.clean else 0.0
+                heap.append((world.dead_end((r, c, y)) + world.dead_end((*o, y)) + hang, n, (r, c, y, d, 1, False, 0), None))
     heapq.heapify(heap)
     while heap:
         cost, _, state, prev = heapq.heappop(heap)
