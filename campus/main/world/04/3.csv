@@ -1417,6 +1417,7 @@ y,z,x,n,block
 2,6,28,1,white_concrete
 2,6,31,1,light_gray_concrete
 2,7,13,1,light_gray_concrete
+2,7,16,1,"iron_trapdoor[facing=east,half=bottom,open=true,powered=false,waterlogged=false]"
 2,7,18,1,white_concrete
 2,7,21,1,"birch_door[facing=east,half=upper,hinge=left,open=false,powered=false]"
 2,7,25,1,white_concrete

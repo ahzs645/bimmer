@@ -4594,6 +4594,7 @@ y,z,x,n,block
 17,86,4,1,light_gray_concrete
 18,80,2,2,"stone_brick_stairs[facing=north,half=bottom,shape=straight,waterlogged=false]"
 18,80,4,1,light_gray_concrete
+18,81,2,1,"iron_trapdoor[facing=east,half=bottom,open=true,powered=false,waterlogged=false]"
 18,81,4,1,light_gray_concrete
 18,82,4,1,light_gray_concrete
 18,83,4,1,light_gray_concrete
