@@ -708,6 +708,7 @@ y,z,x,n,block
 5,6,106,6,grass_block[snowy=false]
 5,7,101,5,dirt
 5,7,106,6,grass_block[snowy=false]
+5,7,113,1,"iron_bars[east=false,north=false,south=false,waterlogged=false,west=false]"
 5,8,101,5,dirt
 5,8,106,6,grass_block[snowy=false]
 5,9,101,5,dirt
@@ -1199,6 +1200,7 @@ y,z,x,n,block
 6,6,101,5,grass_block[snowy=false]
 6,7,96,5,dirt
 6,7,101,5,grass_block[snowy=false]
+6,7,113,1,"iron_bars[east=false,north=false,south=false,waterlogged=false,west=false]"
 6,8,96,5,dirt
 6,8,101,5,grass_block[snowy=false]
 6,9,96,5,dirt
@@ -1514,6 +1516,7 @@ y,z,x,n,block
 6,120,24,3,dirt
 6,120,27,10,polished_deepslate
 6,120,37,19,grass_block[snowy=false]
+6,120,58,1,"iron_bars[east=false,north=false,south=false,waterlogged=false,west=false]"
 6,120,62,13,grass_block[snowy=false]
 6,121,24,3,dirt
 6,121,27,12,polished_deepslate
@@ -1559,6 +1562,7 @@ y,z,x,n,block
 7,6,96,5,grass_block[snowy=false]
 7,7,90,6,dirt
 7,7,96,5,grass_block[snowy=false]
+7,7,113,1,"iron_bars[east=false,north=false,south=false,waterlogged=false,west=false]"
 7,8,89,7,dirt
 7,8,96,5,grass_block[snowy=false]
 7,9,89,7,dirt
@@ -1750,6 +1754,7 @@ y,z,x,n,block
 7,56,101,2,grass_block[snowy=false]
 7,57,99,2,dirt
 7,57,101,2,grass_block[snowy=false]
+7,57,103,1,"iron_bars[east=false,north=false,south=false,waterlogged=false,west=false]"
 7,58,98,3,dirt
 7,58,101,2,grass_block[snowy=false]
 7,59,98,3,dirt
@@ -1959,6 +1964,7 @@ y,z,x,n,block
 7,116,30,2,polished_deepslate_slab[type=bottom]
 7,116,32,3,grass_block[snowy=false]
 7,116,60,14,grass_block[snowy=false]
+7,116,77,1,"iron_bars[east=false,north=false,south=false,waterlogged=false,west=false]"
 7,117,22,2,dirt
 7,117,24,3,grass_block[snowy=false]
 7,117,27,2,polished_deepslate
@@ -1977,6 +1983,7 @@ y,z,x,n,block
 7,120,21,3,dirt
 7,120,24,3,grass_block[snowy=false]
 7,120,27,7,polished_deepslate_slab[type=bottom]
+7,120,58,1,"iron_bars[east=false,north=false,south=false,waterlogged=false,west=false]"
 7,121,21,3,dirt
 7,121,24,3,grass_block[snowy=false]
 7,121,27,5,polished_deepslate_slab[type=bottom]
@@ -2010,6 +2017,7 @@ y,z,x,n,block
 8,6,90,6,grass_block[snowy=false]
 8,7,70,7,dirt
 8,7,90,6,grass_block[snowy=false]
+8,7,113,1,"iron_bars[east=false,north=false,south=false,waterlogged=false,west=false]"
 8,8,69,8,dirt
 8,8,89,7,grass_block[snowy=false]
 8,9,69,8,dirt
@@ -2193,6 +2201,7 @@ y,z,x,n,block
 8,57,45,10,dirt
 8,57,96,3,dirt
 8,57,99,2,grass_block[snowy=false]
+8,57,103,1,"iron_bars[east=false,north=false,south=false,waterlogged=false,west=false]"
 8,58,45,10,dirt
 8,58,96,2,dirt
 8,58,98,3,grass_block[snowy=false]
@@ -2437,6 +2446,7 @@ y,z,x,n,block
 8,108,20,2,dirt
 8,108,22,4,grass_block[snowy=false]
 8,108,26,6,polished_deepslate_slab[type=bottom]
+8,108,35,1,"iron_bars[east=false,north=false,south=false,waterlogged=false,west=false]"
 8,108,38,3,grass_block[snowy=false]
 8,108,41,35,dirt
 8,108,76,3,grass_block[snowy=false]
@@ -2479,6 +2489,7 @@ y,z,x,n,block
 8,115,64,8,grass_block[snowy=false]
 8,116,19,3,dirt
 8,116,22,2,grass_block[snowy=false]
+8,116,77,1,"iron_bars[east=false,north=false,south=false,waterlogged=false,west=false]"
 8,117,19,3,dirt
 8,117,22,2,grass_block[snowy=false]
 8,118,19,2,dirt
@@ -2487,6 +2498,7 @@ y,z,x,n,block
 8,119,21,3,grass_block[snowy=false]
 8,120,19,2,dirt
 8,120,21,3,grass_block[snowy=false]
+8,120,58,1,"iron_bars[east=false,north=false,south=false,waterlogged=false,west=false]"
 8,121,19,2,dirt
 8,121,21,3,grass_block[snowy=false]
 8,122,19,2,dirt
@@ -2517,6 +2529,7 @@ y,z,x,n,block
 9,6,70,7,grass_block[snowy=false]
 9,7,68,2,dirt
 9,7,70,7,grass_block[snowy=false]
+9,7,113,1,"iron_bars[east=false,north=false,south=false,waterlogged=false,west=false]"
 9,8,67,2,dirt
 9,8,69,8,grass_block[snowy=false]
 9,9,67,2,dirt
@@ -2706,6 +2719,7 @@ y,z,x,n,block
 9,57,49,5,polished_deepslate
 9,57,54,1,andesite
 9,57,96,3,grass_block[snowy=false]
+9,57,103,1,"iron_bars[east=false,north=false,south=false,waterlogged=false,west=false]"
 9,58,42,3,dirt
 9,58,45,4,grass_block[snowy=false]
 9,58,49,5,polished_deepslate
@@ -2985,6 +2999,7 @@ y,z,x,n,block
 9,107,59,18,grass_block[snowy=false]
 9,108,19,1,dirt
 9,108,20,2,grass_block[snowy=false]
+9,108,35,1,"iron_bars[east=false,north=false,south=false,waterlogged=false,west=false]"
 9,108,41,35,grass_block[snowy=false]
 9,109,18,2,dirt
 9,109,20,2,grass_block[snowy=false]
@@ -3008,6 +3023,7 @@ y,z,x,n,block
 9,115,19,3,grass_block[snowy=false]
 9,116,16,3,dirt
 9,116,19,3,grass_block[snowy=false]
+9,116,77,1,"iron_bars[east=false,north=false,south=false,waterlogged=false,west=false]"
 9,117,16,3,dirt
 9,117,19,3,grass_block[snowy=false]
 9,118,16,3,dirt
@@ -3016,6 +3032,7 @@ y,z,x,n,block
 9,119,19,2,grass_block[snowy=false]
 9,120,16,3,dirt
 9,120,19,2,grass_block[snowy=false]
+9,120,58,1,"iron_bars[east=false,north=false,south=false,waterlogged=false,west=false]"
 9,121,15,4,dirt
 9,121,19,2,grass_block[snowy=false]
 9,122,15,4,dirt
@@ -3047,6 +3064,7 @@ y,z,x,n,block
 10,6,69,1,grass_block[snowy=false]
 10,7,54,14,dirt
 10,7,68,2,grass_block[snowy=false]
+10,7,113,1,"iron_bars[east=false,north=false,south=false,waterlogged=false,west=false]"
 10,8,54,13,dirt
 10,8,67,2,grass_block[snowy=false]
 10,9,53,14,dirt
@@ -3167,10 +3185,12 @@ y,z,x,n,block
 10,56,42,2,grass_block[snowy=false]
 10,57,39,3,dirt
 10,57,42,3,grass_block[snowy=false]
+10,57,103,1,"iron_bars[east=false,north=false,south=false,waterlogged=false,west=false]"
 10,58,39,3,dirt
 10,58,42,3,grass_block[snowy=false]
 10,59,38,4,dirt
 10,59,42,3,grass_block[snowy=false]
+10,59,54,1,"iron_bars[east=false,north=false,south=false,waterlogged=false,west=false]"
 10,60,38,4,dirt
 10,60,42,2,grass_block[snowy=false]
 10,61,37,5,dirt
@@ -3246,6 +3266,7 @@ y,z,x,n,block
 10,82,48,38,grass_block[snowy=false]
 10,83,23,3,dirt
 10,83,26,3,grass_block[snowy=false]
+10,83,44,1,"iron_bars[east=false,north=false,south=false,waterlogged=false,west=false]"
 10,83,48,37,grass_block[snowy=false]
 10,84,23,3,dirt
 10,84,26,2,grass_block[snowy=false]
@@ -3321,6 +3342,7 @@ y,z,x,n,block
 10,107,46,13,grass_block[snowy=false]
 10,108,16,3,dirt
 10,108,19,1,grass_block[snowy=false]
+10,108,35,1,"iron_bars[east=false,north=false,south=false,waterlogged=false,west=false]"
 10,109,16,2,dirt
 10,109,18,2,grass_block[snowy=false]
 10,110,15,3,dirt
@@ -3337,6 +3359,7 @@ y,z,x,n,block
 10,115,17,2,grass_block[snowy=false]
 10,116,12,4,dirt
 10,116,16,3,grass_block[snowy=false]
+10,116,77,1,"iron_bars[east=false,north=false,south=false,waterlogged=false,west=false]"
 10,117,10,1,dirt
 10,117,12,4,dirt
 10,117,16,3,grass_block[snowy=false]
@@ -3348,6 +3371,7 @@ y,z,x,n,block
 10,120,9,1,dirt
 10,120,11,5,dirt
 10,120,16,3,grass_block[snowy=false]
+10,120,58,1,"iron_bars[east=false,north=false,south=false,waterlogged=false,west=false]"
 10,121,8,7,dirt
 10,121,15,4,grass_block[snowy=false]
 10,122,7,8,dirt
@@ -3380,6 +3404,7 @@ y,z,x,n,block
 11,6,55,14,grass_block[snowy=false]
 11,7,47,7,dirt
 11,7,54,14,grass_block[snowy=false]
+11,7,113,1,"iron_bars[east=false,north=false,south=false,waterlogged=false,west=false]"
 11,8,46,8,dirt
 11,8,54,13,grass_block[snowy=false]
 11,9,46,7,dirt
@@ -3494,10 +3519,12 @@ y,z,x,n,block
 11,56,39,3,grass_block[snowy=false]
 11,57,34,5,dirt
 11,57,39,3,grass_block[snowy=false]
+11,57,103,1,"iron_bars[east=false,north=false,south=false,waterlogged=false,west=false]"
 11,58,34,5,dirt
 11,58,39,3,grass_block[snowy=false]
 11,59,33,5,dirt
 11,59,38,4,grass_block[snowy=false]
+11,59,54,1,"iron_bars[east=false,north=false,south=false,waterlogged=false,west=false]"
 11,60,32,6,dirt
 11,60,38,4,grass_block[snowy=false]
 11,61,31,6,dirt
@@ -3546,6 +3573,7 @@ y,z,x,n,block
 11,82,24,3,grass_block[snowy=false]
 11,83,11,12,dirt
 11,83,23,3,grass_block[snowy=false]
+11,83,44,1,"iron_bars[east=false,north=false,south=false,waterlogged=false,west=false]"
 11,84,11,12,dirt
 11,84,23,3,grass_block[snowy=false]
 11,85,11,12,dirt
@@ -3596,6 +3624,7 @@ y,z,x,n,block
 11,107,17,2,grass_block[snowy=false]
 11,108,7,9,dirt
 11,108,16,3,grass_block[snowy=false]
+11,108,35,1,"iron_bars[east=false,north=false,south=false,waterlogged=false,west=false]"
 11,109,7,9,dirt
 11,109,16,2,grass_block[snowy=false]
 11,110,7,8,dirt
@@ -3612,6 +3641,7 @@ y,z,x,n,block
 11,115,13,4,grass_block[snowy=false]
 11,116,6,6,dirt
 11,116,12,4,grass_block[snowy=false]
+11,116,77,1,"iron_bars[east=false,north=false,south=false,waterlogged=false,west=false]"
 11,117,6,4,dirt
 11,117,10,1,andesite
 11,117,11,1,dirt
@@ -3627,6 +3657,7 @@ y,z,x,n,block
 11,120,9,1,andesite
 11,120,10,1,dirt
 11,120,11,5,grass_block[snowy=false]
+11,120,58,1,"iron_bars[east=false,north=false,south=false,waterlogged=false,west=false]"
 11,121,4,4,dirt
 11,121,8,2,andesite
 11,121,10,5,grass_block[snowy=false]
@@ -3667,6 +3698,7 @@ y,z,x,n,block
 12,6,47,8,grass_block[snowy=false]
 12,7,41,6,dirt
 12,7,47,7,grass_block[snowy=false]
+12,7,113,1,"iron_bars[east=false,north=false,south=false,waterlogged=false,west=false]"
 12,8,41,5,dirt
 12,8,46,8,grass_block[snowy=false]
 12,9,40,6,dirt
@@ -3777,10 +3809,12 @@ y,z,x,n,block
 12,56,35,4,grass_block[snowy=false]
 12,57,27,7,dirt
 12,57,34,5,grass_block[snowy=false]
+12,57,103,1,"iron_bars[east=false,north=false,south=false,waterlogged=false,west=false]"
 12,58,26,8,dirt
 12,58,34,5,grass_block[snowy=false]
 12,59,25,8,dirt
 12,59,33,5,grass_block[snowy=false]
+12,59,54,1,"iron_bars[east=false,north=false,south=false,waterlogged=false,west=false]"
 12,60,24,8,dirt
 12,60,32,6,grass_block[snowy=false]
 12,61,23,8,dirt
@@ -3823,6 +3857,7 @@ y,z,x,n,block
 12,83,11,4,grass_block[snowy=false]
 12,83,15,1,andesite
 12,83,16,7,grass_block[snowy=false]
+12,83,44,1,"iron_bars[east=false,north=false,south=false,waterlogged=false,west=false]"
 12,84,11,3,grass_block[snowy=false]
 12,84,14,3,andesite
 12,84,17,6,grass_block[snowy=false]
@@ -3911,6 +3946,7 @@ y,z,x,n,block
 12,108,7,3,grass_block[snowy=false]
 12,108,10,3,andesite
 12,108,13,3,grass_block[snowy=false]
+12,108,35,1,"iron_bars[east=false,north=false,south=false,waterlogged=false,west=false]"
 12,109,0,7,dirt
 12,109,7,2,grass_block[snowy=false]
 12,109,9,4,andesite
@@ -3943,6 +3979,7 @@ y,z,x,n,block
 12,116,6,2,grass_block[snowy=false]
 12,116,8,3,andesite
 12,116,11,1,grass_block[snowy=false]
+12,116,77,1,"iron_bars[east=false,north=false,south=false,waterlogged=false,west=false]"
 12,117,0,6,dirt
 12,117,6,2,grass_block[snowy=false]
 12,117,8,2,andesite
@@ -3962,6 +3999,7 @@ y,z,x,n,block
 12,120,7,2,andesite
 12,120,9,1,andesite_slab[type=bottom]
 12,120,10,1,grass_block[snowy=false]
+12,120,58,1,"iron_bars[east=false,north=false,south=false,waterlogged=false,west=false]"
 12,121,0,4,dirt
 12,121,4,3,grass_block[snowy=false]
 12,121,7,1,andesite
@@ -3996,6 +4034,7 @@ y,z,x,n,block
 13,6,41,6,grass_block[snowy=false]
 13,7,32,9,dirt
 13,7,41,6,grass_block[snowy=false]
+13,7,113,1,"iron_bars[east=false,north=false,south=false,waterlogged=false,west=false]"
 13,8,32,9,dirt
 13,8,41,5,grass_block[snowy=false]
 13,9,32,8,dirt
@@ -4105,10 +4144,12 @@ y,z,x,n,block
 13,56,28,7,grass_block[snowy=false]
 13,57,23,4,dirt
 13,57,27,7,grass_block[snowy=false]
+13,57,103,1,"iron_bars[east=false,north=false,south=false,waterlogged=false,west=false]"
 13,58,22,4,dirt
 13,58,26,8,grass_block[snowy=false]
 13,59,20,5,dirt
 13,59,25,8,grass_block[snowy=false]
+13,59,54,1,"iron_bars[east=false,north=false,south=false,waterlogged=false,west=false]"
 13,60,19,5,dirt
 13,60,24,8,grass_block[snowy=false]
 13,61,0,6,dirt
@@ -4135,6 +4176,7 @@ y,z,x,n,block
 13,73,3,6,grass_block[snowy=false]
 13,74,3,6,grass_block[snowy=false]
 13,75,8,1,grass_block[snowy=false]
+13,83,44,1,"iron_bars[east=false,north=false,south=false,waterlogged=false,west=false]"
 13,96,0,4,dirt
 13,96,4,4,grass_block[snowy=false]
 13,97,0,3,dirt
@@ -4152,6 +4194,7 @@ y,z,x,n,block
 13,106,0,7,grass_block[snowy=false]
 13,107,0,7,grass_block[snowy=false]
 13,108,0,7,grass_block[snowy=false]
+13,108,35,1,"iron_bars[east=false,north=false,south=false,waterlogged=false,west=false]"
 13,109,0,7,grass_block[snowy=false]
 13,110,0,7,grass_block[snowy=false]
 13,111,0,7,grass_block[snowy=false]
@@ -4160,10 +4203,12 @@ y,z,x,n,block
 13,114,0,7,grass_block[snowy=false]
 13,115,0,6,grass_block[snowy=false]
 13,116,0,6,grass_block[snowy=false]
+13,116,77,1,"iron_bars[east=false,north=false,south=false,waterlogged=false,west=false]"
 13,117,0,6,grass_block[snowy=false]
 13,118,0,6,grass_block[snowy=false]
 13,119,0,5,grass_block[snowy=false]
 13,120,0,5,grass_block[snowy=false]
+13,120,58,1,"iron_bars[east=false,north=false,south=false,waterlogged=false,west=false]"
 13,121,0,4,grass_block[snowy=false]
 13,122,0,4,grass_block[snowy=false]
 13,123,0,3,grass_block[snowy=false]
@@ -4184,6 +4229,7 @@ y,z,x,n,block
 14,6,32,9,grass_block[snowy=false]
 14,7,24,8,dirt
 14,7,32,9,grass_block[snowy=false]
+14,7,113,1,"iron_bars[east=false,north=false,south=false,waterlogged=false,west=false]"
 14,8,24,8,dirt
 14,8,32,9,grass_block[snowy=false]
 14,9,23,9,dirt
@@ -4290,10 +4336,12 @@ y,z,x,n,block
 14,56,23,5,grass_block[snowy=false]
 14,57,0,23,dirt
 14,57,23,4,grass_block[snowy=false]
+14,57,103,1,"iron_bars[east=false,north=false,south=false,waterlogged=false,west=false]"
 14,58,0,22,dirt
 14,58,22,4,grass_block[snowy=false]
 14,59,0,20,dirt
 14,59,20,5,grass_block[snowy=false]
+14,59,54,1,"iron_bars[east=false,north=false,south=false,waterlogged=false,west=false]"
 14,60,0,19,dirt
 14,60,19,5,grass_block[snowy=false]
 14,61,0,6,grass_block[snowy=false]
@@ -4307,10 +4355,14 @@ y,z,x,n,block
 14,65,0,17,grass_block[snowy=false]
 14,66,0,5,grass_block[snowy=false]
 14,67,0,1,grass_block[snowy=false]
+14,83,44,1,"iron_bars[east=false,north=false,south=false,waterlogged=false,west=false]"
 14,96,0,4,grass_block[snowy=false]
 14,97,0,3,grass_block[snowy=false]
 14,98,0,2,grass_block[snowy=false]
 14,99,0,1,grass_block[snowy=false]
+14,108,35,1,"iron_bars[east=false,north=false,south=false,waterlogged=false,west=false]"
+14,116,77,1,"iron_bars[east=false,north=false,south=false,waterlogged=false,west=false]"
+14,120,58,1,"iron_bars[east=false,north=false,south=false,waterlogged=false,west=false]"
 15,0,21,6,dirt
 15,0,27,10,grass_block[snowy=false]
 15,1,21,6,dirt
@@ -4327,6 +4379,8 @@ y,z,x,n,block
 15,6,24,8,grass_block[snowy=false]
 15,7,18,6,dirt
 15,7,24,8,grass_block[snowy=false]
+15,7,113,1,"iron_bars[east=true,north=false,south=false,waterlogged=false,west=true]"
+15,7,114,1,sea_lantern
 15,8,17,7,dirt
 15,8,24,8,grass_block[snowy=false]
 15,9,16,7,dirt
@@ -4430,11 +4484,17 @@ y,z,x,n,block
 15,55,0,24,grass_block[snowy=false]
 15,56,0,23,grass_block[snowy=false]
 15,57,0,23,grass_block[snowy=false]
+15,57,103,1,"iron_bars[east=false,north=false,south=false,waterlogged=false,west=false]"
 15,58,0,22,grass_block[snowy=false]
 15,59,0,20,grass_block[snowy=false]
+15,59,54,1,"iron_bars[east=false,north=false,south=false,waterlogged=false,west=false]"
 15,60,0,19,grass_block[snowy=false]
 15,61,6,12,grass_block[snowy=false]
 15,62,13,2,grass_block[snowy=false]
+15,83,44,1,"iron_bars[east=false,north=false,south=false,waterlogged=false,west=false]"
+15,108,35,1,"iron_bars[east=false,north=false,south=false,waterlogged=false,west=false]"
+15,116,77,1,"iron_bars[east=false,north=false,south=false,waterlogged=false,west=false]"
+15,120,58,1,"iron_bars[east=false,north=false,south=false,waterlogged=false,west=false]"
 16,0,15,6,dirt
 16,0,21,6,grass_block[snowy=false]
 16,1,14,7,dirt
@@ -4518,6 +4578,13 @@ y,z,x,n,block
 16,51,52,3,light_gray_concrete
 16,52,0,7,grass_block[snowy=false]
 16,53,1,5,grass_block[snowy=false]
+16,57,103,1,"iron_bars[east=false,north=false,south=false,waterlogged=false,west=false]"
+16,59,54,1,"iron_bars[east=false,north=false,south=false,waterlogged=false,west=false]"
+16,83,44,1,"iron_bars[east=false,north=false,south=false,waterlogged=false,west=false]"
+16,108,35,1,"iron_bars[east=false,north=false,south=false,waterlogged=false,west=false]"
+16,116,77,1,"iron_bars[east=false,north=false,south=false,waterlogged=false,west=false]"
+16,120,58,1,"iron_bars[east=false,north=true,south=true,waterlogged=false,west=false]"
+16,121,58,1,sea_lantern
 17,0,5,10,dirt
 17,0,15,6,grass_block[snowy=false]
 17,1,5,9,dirt
@@ -4564,6 +4631,13 @@ y,z,x,n,block
 17,49,52,2,smooth_stone
 17,50,52,2,smooth_stone
 17,51,52,3,smooth_stone
+17,57,103,1,"iron_bars[east=true,north=false,south=false,waterlogged=false,west=true]"
+17,57,104,1,sea_lantern
+17,59,54,1,"iron_bars[east=false,north=false,south=false,waterlogged=false,west=false]"
+17,83,44,1,"iron_bars[east=false,north=false,south=false,waterlogged=false,west=false]"
+17,108,35,1,"iron_bars[east=false,north=false,south=false,waterlogged=false,west=false]"
+17,116,77,1,"iron_bars[east=true,north=false,south=false,waterlogged=false,west=true]"
+17,116,78,1,sea_lantern
 18,0,0,5,dirt
 18,0,5,10,grass_block[snowy=false]
 18,1,0,5,dirt
@@ -4589,6 +4663,10 @@ y,z,x,n,block
 18,15,0,5,grass_block[snowy=false]
 18,16,0,5,grass_block[snowy=false]
 18,17,0,4,grass_block[snowy=false]
+18,59,54,1,"iron_bars[east=false,north=false,south=false,waterlogged=false,west=false]"
+18,83,44,1,"iron_bars[east=false,north=false,south=false,waterlogged=false,west=false]"
+18,108,34,1,sea_lantern
+18,108,35,1,"iron_bars[east=true,north=false,south=false,waterlogged=false,west=true]"
 19,0,0,5,grass_block[snowy=false]
 19,1,0,5,grass_block[snowy=false]
 19,2,0,5,grass_block[snowy=false]
@@ -4596,3 +4674,9 @@ y,z,x,n,block
 19,4,0,5,grass_block[snowy=false]
 19,5,0,4,grass_block[snowy=false]
 19,6,0,3,grass_block[snowy=false]
+19,59,54,1,"iron_bars[east=false,north=false,south=false,waterlogged=false,west=false]"
+19,83,44,1,"iron_bars[east=false,north=false,south=false,waterlogged=false,west=false]"
+20,59,53,1,sea_lantern
+20,59,54,1,"iron_bars[east=true,north=false,south=false,waterlogged=false,west=true]"
+20,83,43,1,sea_lantern
+20,83,44,1,"iron_bars[east=true,north=false,south=false,waterlogged=false,west=true]"

@@ -1,11 +1,7 @@
 y,z,x,n,block
 7,7,124,7,tree:spruce
 7,9,110,4,tree:birch
-7,23,122,6,tree:birch
-7,24,117,10,tree:spruce
 6,22,106,3,tree:birch
-7,27,122,6,tree:birch
-7,30,122,6,tree:birch
 4,23,92,4,tree:birch
 9,9,31,4,tree:birch
 9,10,35,4,tree:birch
@@ -207,7 +203,6 @@ y,z,x,n,block
 5,128,118,3,"spruce_leaves[distance=1,persistent=true,waterlogged=false]"
 7,128,119,1,"spruce_leaves[distance=1,persistent=true,waterlogged=false]"
 9,1,128,2,"spruce_leaves[distance=1,persistent=true,waterlogged=false]"
-9,25,116,1,air
 10,88,66,1,"birch_leaves[distance=1,persistent=true,waterlogged=false]"
 11,1,129,1,"spruce_leaves[distance=1,persistent=true,waterlogged=false]"
 11,9,22,1,"birch_leaves[distance=1,persistent=true,waterlogged=false]"

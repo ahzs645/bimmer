@@ -23,7 +23,6 @@ y,z,x,n,block
 8,28,7,4,tree:birch
 8,27,33,10,tree:spruce
 4,44,59,11,tree:spruce
-4,56,79,5,tree:birch
 0,65,122,15,tree:spruce
 1,67,102,19,tree:birch
 0,67,109,18,tree:birch
@@ -44,14 +43,12 @@ y,z,x,n,block
 4,71,55,4,tree:birch
 8,72,2,5,tree:birch
 8,73,29,9,tree:birch
-4,82,56,4,tree:birch
 8,78,2,6,tree:birch
 8,77,29,9,tree:spruce
 3,88,57,5,tree:birch
 4,104,76,5,tree:birch
 8,81,29,10,tree:spruce
 8,87,13,9,tree:birch
-4,90,45,4,tree:birch
 3,101,55,11,tree:spruce
 5,104,28,13,tree:spruce
 5,113,35,12,tree:spruce
@@ -73,9 +70,6 @@ y,z,x,n,block
 8,2,108,5,"birch_leaves[distance=1,persistent=true,waterlogged=false]"
 9,2,33,1,"spruce_leaves[distance=1,persistent=true,waterlogged=false]"
 10,2,32,3,"spruce_leaves[distance=1,persistent=true,waterlogged=false]"
-10,98,2,1,"spruce_leaves[distance=1,persistent=true,waterlogged=false]"
-10,99,2,1,"spruce_leaves[distance=1,persistent=true,waterlogged=false]"
-10,100,2,1,"spruce_leaves[distance=1,persistent=true,waterlogged=false]"
 11,2,23,3,"birch_leaves[distance=1,persistent=true,waterlogged=false]"
 11,2,33,1,"spruce_leaves[distance=1,persistent=true,waterlogged=false]"
 11,54,2,1,"birch_leaves[distance=1,persistent=true,waterlogged=false]"

@@ -1943,6 +1943,7 @@ y,z,x,n,block
 6,8,18,5,stone_bricks
 6,8,51,1,stone_bricks
 6,8,52,4,grass_block[snowy=false]
+6,8,57,1,"iron_bars[east=false,north=false,south=false,waterlogged=false,west=false]"
 6,9,4,2,light_gray_concrete
 6,9,7,1,"lantern[hanging=true,waterlogged=false]"
 6,9,11,1,light_gray_concrete

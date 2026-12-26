@@ -20,6 +20,7 @@ y,z,x,n,block
 0,8,16,1,stone_brick_slab[type=bottom]
 0,8,17,1,stone_bricks
 0,8,18,1,stone_brick_slab[type=bottom]
+0,8,57,1,"iron_bars[east=false,north=false,south=false,waterlogged=false,west=false]"
 0,8,63,1,light_gray_concrete
 0,9,4,2,white_concrete
 0,9,6,4,light_gray_concrete
@@ -1382,6 +1383,7 @@ y,z,x,n,block
 1,7,11,1,light_gray_concrete
 1,8,5,1,white_concrete
 1,8,11,1,light_gray_concrete
+1,8,57,1,"iron_bars[east=false,north=false,south=false,waterlogged=false,west=false]"
 1,8,63,1,light_gray_concrete
 1,9,4,6,white_concrete
 1,9,11,1,light_gray_concrete
@@ -2193,6 +2195,7 @@ y,z,x,n,block
 2,7,11,1,light_gray_concrete
 2,8,5,1,white_concrete
 2,8,11,1,light_gray_concrete
+2,8,57,1,"iron_bars[east=false,north=false,south=false,waterlogged=false,west=false]"
 2,8,63,1,light_gray_concrete
 2,9,4,6,white_concrete
 2,9,11,1,light_gray_concrete
@@ -3013,6 +3016,7 @@ y,z,x,n,block
 3,7,11,1,light_gray_concrete
 3,8,5,1,white_concrete
 3,8,11,1,light_gray_concrete
+3,8,57,1,sea_lantern
 3,8,63,1,light_gray_concrete
 3,9,4,6,white_concrete
 3,9,11,1,light_gray_concrete

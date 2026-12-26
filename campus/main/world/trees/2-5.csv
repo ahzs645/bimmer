@@ -14,7 +14,6 @@ y,z,x,n,block
 2,18,75,18,tree:spruce
 3,16,61,21,tree:spruce
 2,18,68,19,tree:spruce
-3,22,90,11,tree:spruce
 1,28,117,16,tree:spruce
 0,31,127,26,tree:spruce
 2,23,83,12,tree:spruce
@@ -124,7 +123,6 @@ y,z,x,n,block
 9,61,19,18,tree:spruce
 4,65,37,26,tree:spruce
 4,67,43,23,tree:spruce
-4,72,61,12,tree:spruce
 5,66,31,24,tree:spruce
 3,71,50,19,tree:spruce
 3,71,53,21,tree:birch

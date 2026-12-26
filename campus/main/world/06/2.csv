@@ -878,6 +878,7 @@ y,z,x,n,block
 6,24,58,4,oak_planks
 6,24,67,1,smooth_quartz
 6,24,74,1,light_gray_concrete
+6,24,77,1,"iron_bars[east=false,north=false,south=false,waterlogged=false,west=false]"
 6,25,41,1,light_gray_concrete
 6,25,44,2,smooth_quartz
 6,25,47,2,smooth_quartz
@@ -1299,6 +1300,7 @@ y,z,x,n,block
 7,24,61,1,oak_planks
 7,24,67,1,smooth_quartz
 7,24,74,1,light_gray_concrete
+7,24,77,1,"iron_bars[east=false,north=false,south=false,waterlogged=false,west=false]"
 7,25,41,1,light_gray_concrete
 7,25,44,2,smooth_quartz
 7,25,47,2,smooth_quartz
@@ -1716,6 +1718,7 @@ y,z,x,n,block
 8,24,65,1,"mangrove_fence[east=false,north=false,south=true,west=false,waterlogged=false]"
 8,24,67,1,smooth_quartz
 8,24,74,1,light_gray_concrete
+8,24,77,1,"iron_bars[east=false,north=false,south=false,waterlogged=false,west=false]"
 8,25,41,1,light_gray_concrete
 8,25,44,2,smooth_quartz
 8,25,47,2,smooth_quartz
@@ -2107,6 +2110,7 @@ y,z,x,n,block
 9,24,65,1,"mangrove_fence[east=false,north=true,south=false,west=false,waterlogged=false]"
 9,24,67,1,smooth_quartz
 9,24,74,1,light_gray_concrete
+9,24,77,1,"iron_bars[east=false,north=false,south=false,waterlogged=false,west=false]"
 9,25,41,1,light_gray_concrete
 9,25,44,2,smooth_quartz
 9,25,47,1,smooth_quartz
@@ -2451,6 +2455,7 @@ y,z,x,n,block
 10,24,45,4,smooth_quartz
 10,24,67,1,smooth_quartz
 10,24,74,1,light_gray_concrete
+10,24,77,1,sea_lantern
 10,25,41,1,light_gray_concrete
 10,25,44,2,smooth_quartz
 10,25,47,2,smooth_quartz

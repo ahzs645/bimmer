@@ -157,7 +157,7 @@ y,z,x,n,block
 0,16,33,1,light_gray_concrete
 0,16,36,2,light_gray_wool
 0,16,38,1,light_gray_concrete
-0,16,40,3,smooth_stone
+0,16,40,3,stripped_oak_wood
 0,17,0,3,andesite
 0,17,3,1,light_gray_concrete
 0,17,4,8,light_gray_wool
@@ -169,7 +169,7 @@ y,z,x,n,block
 0,17,33,1,light_gray_concrete
 0,17,36,2,light_gray_wool
 0,17,38,1,light_gray_concrete
-0,17,39,1,smooth_stone
+0,17,39,1,stripped_oak_wood
 0,17,40,3,stone_bricks
 0,18,0,1,andesite_slab[type=bottom]
 0,18,1,2,andesite
@@ -183,7 +183,7 @@ y,z,x,n,block
 0,18,35,1,light_gray_concrete
 0,18,36,2,light_gray_wool
 0,18,38,1,light_gray_concrete
-0,18,39,4,smooth_stone
+0,18,39,4,stripped_oak_wood
 0,19,1,1,andesite_slab[type=bottom]
 0,19,2,1,andesite
 0,19,3,1,light_gray_concrete
@@ -196,7 +196,7 @@ y,z,x,n,block
 0,19,35,1,stripped_oak_wood
 0,19,36,2,light_gray_wool
 0,19,38,1,light_gray_concrete
-0,19,39,3,smooth_stone
+0,19,39,3,stripped_oak_wood
 0,20,3,1,light_gray_concrete
 0,20,4,8,light_gray_wool
 0,20,12,1,light_gray_concrete
@@ -207,7 +207,7 @@ y,z,x,n,block
 0,20,34,1,polished_andesite
 0,20,35,3,stripped_oak_wood
 0,20,38,1,light_gray_concrete
-0,20,39,3,smooth_stone
+0,20,39,3,stripped_oak_wood
 0,21,3,1,light_gray_concrete
 0,21,4,8,light_gray_wool
 0,21,12,7,light_gray_concrete
@@ -218,7 +218,7 @@ y,z,x,n,block
 0,21,35,1,stripped_oak_wood
 0,21,36,2,light_gray_wool
 0,21,38,1,light_gray_concrete
-0,21,39,3,smooth_stone
+0,21,39,3,stripped_oak_wood
 0,22,3,1,light_gray_concrete
 0,22,4,3,light_gray_wool
 0,22,7,8,light_gray_concrete
@@ -230,7 +230,7 @@ y,z,x,n,block
 0,22,35,1,light_gray_concrete
 0,22,36,2,light_gray_wool
 0,22,38,1,light_gray_concrete
-0,22,39,3,smooth_stone
+0,22,39,3,stripped_oak_wood
 0,23,3,1,light_gray_concrete
 0,23,4,3,light_gray_wool
 0,23,7,1,light_gray_concrete
@@ -242,8 +242,7 @@ y,z,x,n,block
 0,23,35,1,light_gray_concrete
 0,23,36,2,light_gray_wool
 0,23,38,1,light_gray_concrete
-0,23,39,1,stripped_oak_wood
-0,23,40,2,smooth_stone
+0,23,39,3,stripped_oak_wood
 0,24,3,5,light_gray_concrete
 0,24,8,10,light_gray_wool
 0,24,18,1,light_gray_concrete
@@ -253,7 +252,7 @@ y,z,x,n,block
 0,24,35,1,light_gray_concrete
 0,24,36,2,stripped_oak_wood
 0,24,38,1,light_gray_concrete
-0,24,39,2,smooth_stone
+0,24,39,2,stripped_oak_wood
 0,25,3,1,light_gray_concrete
 0,25,4,3,light_gray_wool
 0,25,7,1,light_gray_concrete
@@ -267,7 +266,7 @@ y,z,x,n,block
 0,25,35,1,light_gray_concrete
 0,25,36,2,light_gray_wool
 0,25,38,1,light_gray_concrete
-0,25,39,3,smooth_stone
+0,25,39,3,stripped_oak_wood
 0,26,3,1,light_gray_concrete
 0,26,4,3,light_gray_wool
 0,26,7,1,light_gray_concrete

@@ -31,6 +31,8 @@
   "scripts/indoor-maps/visitor.zip": "b30ba5d5c12a363050e4b5442dcf8c3d447d82c29c62eb4c0b7674247d8ab25d",
   "scripts/indoor-maps/photo_roofs.py": "e7ad5393e85c688b51067c0a023707000ed840bdff2a33e24a27910aa2f1bd35",
   "LICENSE": "9a36d770fd314ec2c0d70e38385287de2007025662e3a4955b33d35924179903",
-  "scripts/indoor-maps/lidar_roofs.py": "267b5fb758c2c71a08d35cb63a991fe8d317334bdef45e93daeba2bfdd363c2b"
+  "scripts/indoor-maps/lidar_roofs.py": "267b5fb758c2c71a08d35cb63a991fe8d317334bdef45e93daeba2bfdd363c2b",
+  "src/pages/dev-indoor-maps/outdoor-pieces.json": "f0cb2aa4555bb8b7fe6e0fcddd813fa60daeff769784ac7e8dcbdfd5dc3dea30",
+  "src/pages/dev-indoor-maps/loading-bay.json": "d7e6bbc40f52b868f8f62c210cb8e0c4d952a6fe7501bdacbccfb2cde89e81b1"
  }
 }

@@ -16,7 +16,8 @@ where they stand, then builds everything between them:
    neighbouring cells differ by more than a slab: the whole network is walkable
    without a jump by construction. Every outside door gets a walk to it.
 4. **What stands on it**: trees at their measured place and height, buildings
-   nobody has drawn as plain shapes, the bridge, the lamps, the fire circle.
+   nobody has drawn as plain shapes, the bridge, the fire circle, and street lights,
+   shelters, ramps and a loading bay (outdoors.py).
 """
 from __future__ import annotations
 
@@ -43,6 +44,7 @@ import source  # noqa: E402
 from correct import STEP, Map, fold  # noqa: E402
 from edits import turned  # noqa: E402
 from layout import Layout, grain  # noqa: E402
+from outdoors import Outdoors  # noqa: E402
 from trees import TREE, crown  # noqa: E402
 
 DETACHED = "14", "11"
@@ -362,6 +364,10 @@ class Grounds:
         self.block = np.zeros((top - self.y0 + 2, *self.shape), np.uint16)
         self.air = np.zeros(self.block.shape, bool)           # what has to stay open over a stair
         self.names, self.ids = [""], {"": 0}
+        self.keep_clear = np.zeros(self.shape, bool)          # no trees here
+        self.pin = np.full(self.shape, -BIG)                  # the half-block level a cell has to have
+        self.lamps = []
+        self.outdoors = Outdoors(self)
 
     def id(self, name):
         if name not in self.ids:
@@ -385,8 +391,8 @@ class Grounds:
         self.put_parts(); tick("buildings in place")
         self.shape_ground(); tick("ground")
         self.undrawn(); tick("buildings without plans")
-        self.lines(); self.fire_circle(); self.grade(); tick("paths and roads")
-        self.lay_ground(); self.furniture(); tick("bridge, lamps and fire circle")
+        self.lines(); self.fire_circle(); self.outdoors.prepare(); self.grade(); tick("paths and roads")
+        self.lay_ground(); self.furniture(); self.outdoors.build(); tick("bridge, lights, shelters and fire circle")
         self.plant(); tick("trees")
         self.fill_holes(); tick("holes")
         self.save(); tick("saved")
@@ -578,10 +584,12 @@ class Grounds:
         near = np.where((self.kind == PATH) & self.soft & (far >= 4.6), far, np.inf)
         self.start = np.unravel_index(near.argmin(), self.shape)
         self.kind[far < 3.5] = PATH
-        self.want[self.round] = self.want_deck[self.round] = np.rint(self.want_deck[self.start])
+        self.pin[self.round] = 2 * np.rint(self.want_deck[self.start])
 
     def grade(self):
         soft = self.soft
+        pinned = self.pin > -BIG
+        self.want, self.want_deck = (np.where(pinned, self.pin / 2, v) for v in (self.want, self.want_deck))
         self.kind[~soft] = 0
         # Every door and stair that meets the ground gets a walk to the nearest path.
         spots, n = ndimage.label(ndimage.binary_dilation(self.touch, iterations=2) & soft, np.ones((3, 3)))
@@ -636,16 +644,16 @@ class Grounds:
         paved = self.kind > 0
         level = ndimage.gaussian_filter(self.want_deck, 1.5)
         level = np.where((self.ring > -BIG) | self.bridge, self.want_deck, level)
-        level[self.round] = self.want[self.round]
-        fixed = paved & ((self.meet > -BIG) | self.round)
-        self.half, missed = settle(np.rint(2 * level).astype(np.int32), paved, 1, fixed, np.where(self.round, 2 * self.want, self.meet).astype(np.int32))
+        level[pinned] = self.want[pinned]
+        fixed = paved & ((self.meet > -BIG) | pinned)
+        self.half, missed = settle(np.rint(2 * level).astype(np.int32), paved, 1, fixed, np.where(pinned, self.pin, self.meet).astype(np.int32))
         near_top = paved & (self.roof_over < BIG)
         self.half[near_top] = np.minimum(self.half[near_top], 2 * (self.roof_over[near_top] - 3))
         self.report["thresholds_missed"] = missed
         # The rest of the ground, banked to meet the paths.
         ground = soft & ~self.bridge
-        fixed = (paved | self.touch | self.round) & ground
-        value = np.where(paved, self.half // 2, np.where(self.round, self.want, self.ring)).astype(np.int32)
+        fixed = (paved | self.touch | pinned) & ground
+        value = np.where(paved, self.half // 2, np.where(pinned, self.pin // 2, self.ring)).astype(np.int32)
         self.feet, _ = settle(np.rint(ndimage.median_filter(np.rint(self.want), 3)).astype(np.int32), soft, 1, fixed, value)
         self.feet = np.where(self.touch & ~paved & soft, self.ring, self.feet)
         self.feet = np.minimum(self.feet, np.where(self.roof_over < BIG, self.roof_over - 2, BIG))
@@ -686,6 +694,11 @@ class Grounds:
                 if h - self.feet[y, x] >= 1:
                     self.block[h - 1, y, x], self.block[h, y, x] = beam, rail
 
+    @property
+    def lawn(self):
+        """Which of the block numbers are soil."""
+        return np.array(["grass_block" in n or n == DIRT for n in self.names])
+
     def standing(self, r, c):
         return (self.half[r, c] // 2) if self.kind[r, c] else self.feet[r, c]
 
@@ -693,8 +706,7 @@ class Grounds:
         text = (self.root / source.PAGE / "courtyard.ts").read_text()
         part = text[text.index("lampPosts"):text.index("LAMP_HEIGHT")]
         lamps = [tuple(map(float, m)) for m in re.findall(r"\[(-[\d.]+), ([\d.]+)\]", part)]
-        free = self.soft & (self.kind == 0) & ~self.touch & (self.roof_over == BIG) & ~self.round
-        self.keep_clear = np.zeros(self.shape, bool)
+        free = self.soft & (self.kind == 0) & ~self.touch & (self.roof_over == BIG) & (self.pin == -BIG)
         done = 0
         for p in lamps:
             x, z = self.to_cells(self.survey.local(*p))
@@ -705,6 +717,7 @@ class Grounds:
                 self.block[y:y + 4, r[i], c[i]] = self.id("minecraft:iron_bars")
                 self.block[y + 4, r[i], c[i]] = self.id("minecraft:sea_lantern")
                 self.keep_clear[max(r[i] - 2, 0):r[i] + 3, max(c[i] - 2, 0):c[i] + 3] = True
+                self.lamps.append((int(c[i]), int(r[i])))
                 done += 1
         self.report["lamps"] = done
         x, z = self.fire
@@ -717,6 +730,8 @@ class Grounds:
         r, c = np.nonzero((self.kind == PATH) & (self.roof_over == BIG) & ~self.round)
         i = np.hypot(c - x, r - z).argmin()
         self.report["spawn"] = [int(c[i]), int(self.half[r[i], c[i]] // 2 + self.half[r[i], c[i]] % 2), int(r[i])]
+        if self.outdoors.has_bus:                             # PGMaps has since drawn it
+            return
         # The bus shelter: a glass back and a roof over open ground beside the stop.
         x, z = np.floor(self.to_cells(self.survey.local(*self.shelter))).astype(int)
         best = min(((np.hypot(r - z + .5, c - x + 1), r, c) for r in range(z - 7, z + 7) for c in range(x - 7, x + 7)
@@ -881,6 +896,8 @@ class Grounds:
                 name = label if code == "main" else f"{code}-{1 + list(part.report['feet']).index(label)}"
                 views[name] = [int(y + part.shift[1] - base), *map(int, (*box[:, [0, 2]].min(0), *box[:, [0, 2]].max(0)))]
         self.report["spawn"][1] -= base
+        places["ramps"] += [{**q, "cells": [(x, y - base, z) for x, y, z in q["cells"]]} for q in self.outdoors.ramps]
+        self.report["outdoors"] = self.outdoors.report
         rows, places["paths"] = self.walks()
         for p in places["paths"]:
             p["cells"] = [(x, y - base, z) for x, y, z in p["cells"]]

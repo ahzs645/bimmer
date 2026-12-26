@@ -1,6 +1,5 @@
 y,z,x,n,block
 8,2,32,7,tree:birch
-4,16,92,13,tree:spruce
 0,22,116,12,tree:spruce
 9,5,32,6,tree:birch
 0,25,111,9,tree:spruce
@@ -8,9 +7,7 @@ y,z,x,n,block
 0,28,115,11,tree:birch
 11,2,2,6,tree:birch
 3,26,103,4,tree:birch
-9,10,34,8,tree:birch
 1,31,110,6,tree:birch
-8,13,35,12,tree:birch
 0,34,119,15,tree:spruce
 6,22,66,5,tree:birch
 9,16,35,7,tree:birch
@@ -21,14 +18,9 @@ y,z,x,n,block
 0,43,119,10,tree:birch
 6,34,71,4,tree:birch
 0,46,117,10,tree:birch
-11,20,6,7,tree:birch
-10,21,9,13,tree:birch
 8,29,39,4,tree:birch
-7,40,72,12,tree:spruce
 10,26,12,3,tree:birch
 7,48,74,6,tree:birch
-9,41,43,12,tree:spruce
-11,46,15,12,tree:spruce
 11,48,14,6,tree:birch
 2,21,117,1,air
 2,22,120,1,"spruce_leaves[distance=1,persistent=true,waterlogged=false]"
@@ -56,7 +48,6 @@ y,z,x,n,block
 5,27,117,1,"birch_leaves[distance=1,persistent=true,waterlogged=false]"
 5,28,116,1,"birch_leaves[distance=1,persistent=true,waterlogged=false]"
 5,29,117,1,"birch_leaves[distance=1,persistent=true,waterlogged=false]"
-6,14,91,3,air
 6,23,120,1,"spruce_leaves[distance=1,persistent=true,waterlogged=false]"
 6,27,117,1,"birch_leaves[distance=1,persistent=true,waterlogged=false]"
 6,28,116,1,"birch_leaves[distance=1,persistent=true,waterlogged=false]"
@@ -67,7 +58,6 @@ y,z,x,n,block
 7,27,117,1,"birch_leaves[distance=1,persistent=true,waterlogged=false]"
 7,28,116,1,"birch_leaves[distance=1,persistent=true,waterlogged=false]"
 7,29,117,1,"birch_leaves[distance=1,persistent=true,waterlogged=false]"
-8,14,92,1,air
 8,23,120,1,"spruce_leaves[distance=1,persistent=true,waterlogged=false]"
 8,27,117,1,"birch_leaves[distance=1,persistent=true,waterlogged=false]"
 8,28,116,1,"birch_leaves[distance=1,persistent=true,waterlogged=false]"
@@ -84,11 +74,3 @@ y,z,x,n,block
 12,23,120,1,"spruce_leaves[distance=1,persistent=true,waterlogged=false]"
 13,0,33,1,air
 13,23,120,1,"spruce_leaves[distance=1,persistent=true,waterlogged=false]"
-13,47,14,2,"birch_leaves[distance=1,persistent=true,waterlogged=false]"
-14,47,14,2,"birch_leaves[distance=1,persistent=true,waterlogged=false]"
-14,48,15,1,"birch_leaves[distance=1,persistent=true,waterlogged=false]"
-15,46,14,1,"birch_leaves[distance=1,persistent=true,waterlogged=false]"
-15,47,15,1,"birch_leaves[distance=1,persistent=true,waterlogged=false]"
-16,46,14,1,"birch_leaves[distance=1,persistent=true,waterlogged=false]"
-16,47,14,2,"birch_leaves[distance=1,persistent=true,waterlogged=false]"
-17,47,15,1,"birch_leaves[distance=1,persistent=true,waterlogged=false]"

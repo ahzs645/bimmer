@@ -37,6 +37,7 @@ import fronts  # noqa: E402
 import square  # noqa: E402
 import layout  # noqa: E402
 import grounds  # noqa: E402
+import outdoors  # noqa: E402
 import pieces  # noqa: E402
 import source  # noqa: E402
 import stairs as st  # noqa: E402
@@ -533,6 +534,45 @@ def gap_floored(tmp):
     return b.report["gaps_floored"] >= 6 and code == 0 and found["earth"] == []
 
 
+def outdoors_stand():
+    """Every kind of shelter, a ramp and a light on a flat lawn: each on one level, each open to a walker where it
+    should be, the ramp by half blocks, and the lamp as high as its kind says."""
+    n, low = 80, 20
+    def lawn():
+        g = types.SimpleNamespace(root=Path("/nowhere"), shape=(n, n), level1=low, lamps=[], report={}, names=[""], ids={"": 0})
+        for k, v in dict(want=float(low), kind=0, touch=False, hard=False, soft=True, keep_clear=False, bridge=False, valid=True,
+                         roof_over=outdoors.BIG, pin=-outdoors.BIG).items():
+            setattr(g, k, np.full((n, n), v))
+        g.block, g.air = np.zeros((60, n, n), int), np.zeros((60, n, n), bool)
+        g.id = types.MethodType(grounds.Grounds.id, g)
+        g.standing = lambda r, c: low
+        g.half = np.full((n, n), 2 * low)
+        o = outdoors.Outdoors(g)
+        o.spot = lambda q: np.array(q, float)                    # on this lawn a place is a cell already
+        o.heading = lambda at, bearing: (1, 0)
+        return g, o
+    good = True
+    size = dict(at=[40.5, 40.5], toward=90, corners=[4.7, 3.4, 4.8, 3.2])
+    for kind, long, wide in (("bus", 11.6, 7.2), ("bike", 6.8, 2.4), ("shed", 3.9, 2.7), ("trailer", 12.3, 3.15), ("pavilion", 6.5, 4.5),
+                             ("gazebo", 6.2, 6.2), ("rotary", 8.7, 9.7), ("arbour", 1.6, 4), ("sculpture", .8, .8)):
+        g, o = lawn()
+        o.pieces = dict(shelters=[dict(size, id=kind, kind=kind, length=long, width=wide)])
+        o.prepare(); o.build()
+        z, x = np.nonzero(g.kind == outdoors.PATH)
+        head = g.block[low + 1:low + 2 + (kind != "bike"), z, x]
+        names = np.array([checks.kind_of(b)[0] if b else 0 for b in g.names])
+        good &= o.report["shelters"] == [kind] and (names[head] == checks.AIR).all() and (len(z) > 0) == (kind not in ("shed", "trailer", "rotary", "sculpture"))
+        good &= not (g.soft & g.hard).any()
+    g, o = lawn()
+    o.pieces = dict(ramps=[dict(id="up", foot=[20.5, 40], head=[30.5, 41], width=2, rise=1.6, rail="teal")],
+                    lights=[dict(kind="road", at=[60.5, 60.5], toward=90)])
+    o.prepare(); o.build()
+    way = [int(g.pin[z, x]) for x, z in ((x, z) for z in [o.ramps[0]["cells"][0][2]] for x in range(o.ramps[0]["cells"][0][0], o.ramps[0]["cells"][-1][0] + 1))]
+    lamp = np.argwhere(g.block == g.ids["minecraft:sea_lantern"])
+    good &= way[0] == 2 * low and way[-1] == 2 * low + 3 and set(np.diff(way)) <= {0, 1} and "warped_fence" in "".join(g.names)
+    return bool(good and len(lamp) == 1 and lamp[0][0] == low + 10 and lamp[0][2] == 61)
+
+
 def ramp_read():
     """8 m of slope drawn as two triangles: a quarter low floor, half of it half blocks, a quarter high floor."""
     a, b, c, d = (0, 25, 0), (8000, 1025, 0), (8000, 1025, 2000), (0, 25, 2000)
@@ -613,6 +653,7 @@ def main():
     good = check(ladder_works(), "a shaft too tight for stairs gets a ladder") & grounds_hold() & rules_hold() & corner_squared() & detours_seen() & joints_close() & walls_square() & rooms_shut()
     with tempfile.TemporaryDirectory() as tmp:
         good &= plan_amended(Path(tmp)) & edits_survive(Path(tmp)) & earth_kept(Path(tmp)) & other_game(Path(tmp)) & either_game(Path(tmp))
+    good &= check(outdoors_stand(), "shelters, a ramp and a light stand level and open")
     good &= check(footing_laid(), "a wall over a lower lawn goes on down into it")
     good &= check(ramp_read(), "a sloping floor in the plan is read as a ramp")
     with tempfile.TemporaryDirectory() as tmp:

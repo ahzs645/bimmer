@@ -33,7 +33,7 @@ corrected first, and the blocks are laid out from the corrected plan.
 | 3 | `snap.py` | **Puts walls on whole blocks.** Each wall run gets one integer. All storeys are solved together, so walls stay stacked, and no room or corridor may close. |
 | 4 | `stairs.py` | **Re-plans every stair** (below). |
 | 5 | `build.py`, `square.py`, `fronts.py`, `garden.py` | Squares what is still slanted ([below](#no-warp-snap-to-straight)), then floors, walls, doors, stairs, lifts, rails, windows, seating, lamps, ground. Writes `blocks.csv` like the rest of this repo. |
-| 6 | `grounds.py`, `trees.py` | **Lays the whole site** on the LiDAR ground ([below](#the-ground-the-slopes-and-everything-between-the-buildings)). |
+| 6 | `grounds.py`, `outdoors.py`, `trees.py` | **Lays the whole site** on the LiDAR ground ([below](#the-ground-the-slopes-and-everything-between-the-buildings)). |
 | 7 | `finish.py`, `campus/materials.json` | **Says what the rooms are made of** ([below](#materials)). |
 | 8 | `under.py` | **Fills the ground** down to bedrock, fences the edge, and digs the tunnel and the dungeon ([below](#under-the-campus)). |
 | 9 | `audit.py`, `walker/` | Proves you can walk it (below). |
@@ -174,8 +174,8 @@ without a jump. The three theatres used to be flat: PGMaps colours them twice, o
 level with the door, and now the low floor counts. The round room lies 0.3 m down in life and a
 whole block here, which gives it headroom under the stairs.
 
-Two more ramps stand out of doors, at the west door of Neyoh and at the loading dock of 03. They
-are in photos, but no plan or survey gives their height, so they are not built.
+Two more stand out of doors: at the west door of Neyoh and at the loading dock of 03. The plans do not
+have them, but PGMaps has since placed both from photos ([below](#lights-shelters-and-the-loading-bay)).
 
 ### Materials
 
@@ -362,12 +362,30 @@ from the 1 m LiDAR survey, or from PGMaps' and OpenStreetMap's lines laid on it.
 | About 6,700 trees | tops of the LiDAR canopy | place and height measured, **kind guessed from the height** |
 | 15 buildings without plans (residences, childcare, bioenergy, maintenance and others) | LiDAR roofs | outline and height measured, **empty inside** |
 | The bridge | LiDAR surface over the bare earth | deck measured, parapet assumed |
-| Lamps, bus shelter | PGMaps' courtyard and paths | placed by the plans, shapes made up |
+| Street lights, shelters, two ramps, the loading bay of 03 | PGMaps' `outdoor-pieces.json` and `loading-bay.json` ([below](#lights-shelters-and-the-loading-bay)) | place and size from PGMaps, which has them from photos and the survey; the blocks are ours |
 | Fire circle | PGMaps' courtyard: its place, and the two ways in between the benches | laid level with the path beside it; the slope runs round it |
 
 `lidar.py` reads the survey once and keeps what the campus needs in
 `campus/source/lidar.npz` (0.7 MB). `make campus-lidar` repeats it if a new
 survey comes out. The build itself never needs the network.
+
+### Lights, shelters and the loading bay
+
+`outdoors.py` builds what PGMaps has placed between the buildings. Each thing takes whole blocks, stands
+square to the grid, and goes to the nearest free place. The ground under it is one level, and a path
+leads to every floor one can walk on. New pieces of the same kinds come in with the next `make campus-update`.
+
+| What | How it is built |
+|---|---|
+| 153 street lights, of twelve kinds | iron poles with sea lanterns, 4 to 18 blocks high as measured; those in car parks on a stone foot. Six more stand off our map. Eight courtyard lamps are in both of PGMaps' lists, and built once |
+| Bus shelter | timber and glass, a bench, and a twisted roof made of half blocks between its four measured corners |
+| Two bike shelters, by the bus loop and by 08 | green posts under smoked glass; lockers at the bus loop |
+| Garden entrance, shed, gazebo, office trailer | the entrance has its deck and the gazebo is open; the huts are closed and **empty inside** |
+| Rotary pavilion, arbour, sculpture | the garden's walks go on under the first two |
+| Loading bay of 03 | a yard two blocks under floor 1, a ramp and steps up to it, and closed dock gates. The door between the docks opens |
+| Ramp at the west door of Neyoh | it rises 0.4 m in life, so here it is one half-block step, two wide, with its teal rail |
+
+Not built yet: PGMaps' garden walls and benches. Its eleven outdoor flights are steep path here, not steps.
 
 ### How a slope becomes blocks
 
@@ -545,10 +563,10 @@ the middle. It may not jump.
 | The same, both lanes, steering badly | 2256 of 2256 walks, on the 94 wide ones |
 | Rooms the open air gets into with every door shut | none |
 | Holes to fall into and not get out of | none |
-| Ramps walked from end to end | 12 of 12 |
+| Ramps walked from end to end | 14 of 14 |
 | Blocks of ground to be seen inside a building | none |
 | Lift ladders climbed | 29 of 29 |
-| Routes from the lawn and ramps, both ways | 569 of 569 |
+| Routes from the lawn and ramps, both ways | 571 of 571 |
 | Paths joined to each other and walkable, 11 of them under the campus | 102 of 102 |
 | Places along the edge where one could get past the fence | none of 3902 |
 | Room stops of the source reached | 1020 of 1020 |
@@ -566,7 +584,7 @@ Another `SCALE` is built and walked by the same command, and stops if it fails.
 program on [ghast-physics](https://github.com/Crefax/Ghast). That is other code than
 prismarine's, for the newest version of the game (26.4 instead of 1.20.4), and its authors compare
 it with recordings of the real game. In it every door starts shut, and the visitor clicks the one
-in the way. Result: all 97 stairs, 29 ladders and 569 routes, both ways, and all 2,256 careless walks.
+in the way. Result: all 97 stairs, 29 ladders and 571 routes, both ways, and all 2,256 careless walks.
 With a block put across 12 stairs picked at random, it names those 12 and no other. It needs
 `cargo` and is not part of `make campus`.
 

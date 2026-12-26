@@ -28,7 +28,7 @@ FILES = [PAGE + n for n in (
     "facility-cells.json", "campus-paths.json", "trails.json", "unbc-roads.geojson", "unbc-187677.geojson",
     "unbc-187629.geojson", "courtyard.ts")] + [
     "scripts/indoor-maps/visitor.zip", "scripts/indoor-maps/photo_roofs.py", "LICENSE"]
-NEWER = ["scripts/indoor-maps/lidar_roofs.py"]          # PGMaps has it since 24 December 2026
+NEWER = ["scripts/indoor-maps/lidar_roofs.py", PAGE + "outdoor-pieces.json", PAGE + "loading-bay.json"]          # PGMaps has them since 24 December 2026
 
 
 def git(folder, *args, text=True):
@@ -47,7 +47,7 @@ def fetch(where, ref, to):
         ref = ref or "HEAD"
         commit, date = git(repo, "log", "-1", "--format=%H %cI", ref).split()
         # Read everything before writing anything: a renamed file stops here.
-        there = set(git(repo, "ls-tree", "--name-only", commit, "scripts/indoor-maps/").split())
+        there = set(git(repo, "ls-tree", "--name-only", commit, "scripts/indoor-maps/", PAGE).split())
         files = FILES + [f for f in NEWER if f in there]
         data = {f: git(repo, "show", f"{commit}:{f}", text=False) for f in files}
     old = json.loads((to / "SOURCE.json").read_text()) if (to / "SOURCE.json").exists() else {}

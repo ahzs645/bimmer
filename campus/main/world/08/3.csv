@@ -254,6 +254,7 @@ y,z,x,n,block
 0,42,28,1,light_gray_concrete
 0,42,29,1,smooth_stone
 0,42,30,1,light_gray_concrete
+0,43,1,1,"iron_bars[east=false,north=false,south=false,waterlogged=false,west=false]"
 0,43,4,1,light_gray_concrete
 0,43,5,8,smooth_stone
 0,43,13,1,light_gray_concrete
@@ -329,6 +330,7 @@ y,z,x,n,block
 0,51,16,1,light_gray_concrete
 0,51,17,11,smooth_stone
 0,51,28,3,light_gray_concrete
+0,52,0,1,"iron_bars[east=false,north=false,south=false,waterlogged=false,west=false]"
 0,52,2,1,light_gray_concrete
 0,52,3,1,smooth_stone
 0,52,4,1,light_gray_concrete
@@ -883,6 +885,7 @@ y,z,x,n,block
 1,42,16,1,white_concrete
 1,42,28,1,white_concrete
 1,42,30,1,light_gray_concrete
+1,43,1,1,"iron_bars[east=false,north=false,south=false,waterlogged=false,west=false]"
 1,43,4,1,light_gray_concrete
 1,43,13,1,white_concrete
 1,43,16,1,white_concrete
@@ -931,6 +934,7 @@ y,z,x,n,block
 1,51,16,1,"birch_door[facing=east,half=lower,hinge=left,open=false,powered=false]"
 1,51,28,2,white_concrete
 1,51,30,1,light_gray_concrete
+1,52,0,1,"iron_bars[east=false,north=false,south=false,waterlogged=false,west=false]"
 1,52,2,1,light_gray_concrete
 1,52,4,1,white_concrete
 1,52,13,1,white_concrete
@@ -1377,6 +1381,7 @@ y,z,x,n,block
 2,42,16,1,white_concrete
 2,42,28,1,white_concrete
 2,42,30,1,light_gray_concrete
+2,43,1,1,sea_lantern
 2,43,4,1,light_gray_concrete
 2,43,13,1,white_concrete
 2,43,16,1,white_concrete
@@ -1425,6 +1430,7 @@ y,z,x,n,block
 2,51,16,1,"birch_door[facing=east,half=upper,hinge=left,open=false,powered=false]"
 2,51,28,2,white_concrete
 2,51,30,1,light_gray_concrete
+2,52,0,1,sea_lantern
 2,52,2,1,light_gray_concrete
 2,52,4,1,white_concrete
 2,52,13,1,white_concrete

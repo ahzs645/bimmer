@@ -2,7 +2,7 @@ y,z,x,n,block
 0,0,3,2,grass_block[snowy=false]
 0,0,12,1,light_gray_concrete
 0,0,13,2,polished_andesite
-0,1,4,1,grass_block[snowy=false]
+0,1,3,2,grass_block[snowy=false]
 0,1,5,2,light_gray_concrete
 0,1,7,5,smooth_stone
 0,1,12,1,light_gray_concrete
@@ -1964,6 +1964,7 @@ y,z,x,n,block
 2,42,21,1,"birch_door[facing=east,half=upper,hinge=left,open=false,powered=false]"
 2,42,33,2,white_concrete
 2,42,35,1,light_gray_concrete
+2,43,6,1,"iron_bars[east=false,north=false,south=false,waterlogged=false,west=false]"
 2,43,9,1,light_gray_concrete
 2,43,18,1,white_concrete
 2,43,21,2,white_concrete
@@ -2014,6 +2015,7 @@ y,z,x,n,block
 2,51,27,1,white_concrete
 2,51,33,2,white_concrete
 2,51,35,1,light_gray_concrete
+2,52,5,1,"iron_bars[east=false,north=false,south=false,waterlogged=false,west=false]"
 2,52,7,1,light_gray_concrete
 2,52,18,1,white_concrete
 2,52,21,1,white_concrete
@@ -2568,6 +2570,7 @@ y,z,x,n,block
 3,42,21,1,stripped_oak_wood
 3,42,33,2,white_concrete
 3,42,35,1,light_gray_concrete
+3,43,6,1,"iron_bars[east=false,north=false,south=false,waterlogged=false,west=false]"
 3,43,9,1,light_gray_concrete
 3,43,18,1,white_concrete
 3,43,21,2,white_concrete
@@ -2628,6 +2631,7 @@ y,z,x,n,block
 3,51,28,1,"lantern[hanging=true,waterlogged=false]"
 3,51,33,2,white_concrete
 3,51,35,1,light_gray_concrete
+3,52,5,1,"iron_bars[east=false,north=false,south=false,waterlogged=false,west=false]"
 3,52,7,1,light_gray_concrete
 3,52,18,1,white_concrete
 3,52,21,1,white_concrete
