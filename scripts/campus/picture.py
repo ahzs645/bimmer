@@ -16,6 +16,8 @@ from pathlib import Path
 import numpy as np
 from PIL import Image, ImageDraw
 
+from shells import PALETTE
+
 COLOUR = {
     "light_gray_wool": (222, 222, 218), "white_concrete": (70, 74, 80), "light_gray_concrete": (38, 41, 46), "polished_diorite": (110, 114, 120),
     "glass": (120, 196, 232), "light_blue_stained_glass": (150, 210, 235), "oak_door": (236, 140, 30),
@@ -40,14 +42,28 @@ TINT = {"staff": (226, 190, 194), "teaching": (246, 214, 140), "lab": (200, 186,
         "suite": (214, 206, 200), "other": (236, 228, 220), "washroom": (176, 206, 226)}
 
 # From outside, walls in their own colours; on a plan they are ink.
-OUTSIDE = {"white_concrete": (222, 226, 226), "light_gray_concrete": (158, 158, 150), "polished_diorite": (192, 193, 194),
+OUTSIDE = {k: tuple(int(v[i:i + 2], 16) for i in (0, 2, 4)) for k, v in PALETTE.items()} | {
+    "podzol": (110, 80, 45), "water": (62, 108, 196), "coarse_dirt": (119, 85, 59), "moss_block": (89, 109, 45), "short_grass": (120, 170, 90), "fern": (90, 140, 60),
+    "poppy": (214, 48, 44), "dandelion": (246, 214, 62), "oak_leaves": (74, 122, 52), "grass_block": (124, 170, 86), "polished_andesite": (132, 135, 134),
+    "polished_andesite_slab": (132, 135, 134), "andesite": (136, 136, 137), "andesite_slab": (136, 136, 137), "stone_brick_slab": (122, 121, 122),
+    "polished_deepslate": (74, 74, 77), "polished_deepslate_slab": (74, 74, 77), "polished_diorite_slab": (192, 193, 194), "diorite": (189, 188, 189),
+    "diorite_slab": (189, 188, 189), "smooth_quartz": (236, 230, 223), "smooth_quartz_slab": (236, 230, 223), "smooth_stone_slab": (160, 160, 160),
+    "iron_block": (220, 220, 220), "cobblestone": (127, 127, 127), "cut_sandstone": (218, 207, 160), "cherry_planks": (226, 178, 172), "stripped_spruce_wood": (115, 89, 52),
+    "stripped_spruce_log": (115, 89, 52), "glass": (150, 190, 205), "blue_stained_glass": (51, 76, 178), "gray_stained_glass": (76, 76, 76), "spruce_fence": (114, 84, 48),
+    "spruce_slab": (114, 84, 48), "iron_bars": (110, 114, 113), "yellow_concrete": (240, 175, 21), "red_concrete": (142, 32, 32), "blue_concrete": (44, 46, 143),
+    "orange_concrete": (224, 97, 0), "blue_terracotta": (74, 59, 91), "red_wool": (160, 39, 34), "white_wool": (233, 236, 236), "blue_wool": (53, 57, 157),
+    "green_wool": (84, 109, 27), "red_nether_brick_wall": (150, 24, 24), "birch_door": (216, 200, 150), "light_gray_wool": (142, 142, 134),
+    "stripped_oak_wood": (177, 144, 86), "red_terracotta": (143, 61, 47), "gray_wool": (63, 68, 72), "bricks": (151, 98, 83), "stripped_jungle_log": (172, 133, 85),
+    "dark_oak_planks": (67, 43, 20), "warped_fence": (43, 105, 99), "mangrove_fence": (118, 54, 48), "glass_pane": (150, 190, 205), "light_blue_concrete": (36, 137, 199),
+    "stripped_jungle_wood": (172, 133, 85), "bookshelf": (117, 95, 59), "oak_stairs": (162, 131, 79), "birch_fence": (192, 175, 121), "oak_log": (109, 85, 51),
+    "white_concrete": (222, 226, 226), "light_gray_concrete": (158, 158, 150), "polished_diorite": (192, 193, 194),
            "smooth_stone": (178, 178, 176), "white_terracotta": (214, 190, 172), "stone_bricks": (150, 146, 142)}
 
 
-def grid(path):
-    """A wall is a wall in these pictures, and a floor a floor, whatever finish.py made them of."""
+def grid(path, real=False):
+    """A wall is a wall in these pictures, and a floor a floor, whatever finish.py made them of. Not in a `real` one."""
     names, ids, rows, plain = [""], {}, [], {}
-    if (Path(path).parent / "plain.csv").exists():
+    if not real and (Path(path).parent / "plain.csv").exists():
         with open(Path(path).parent / "plain.csv") as fh:
             next(fh)
             plain = {tuple(r[:3]): r[3:] for r in (line.rstrip("\r\n").split(",") for line in fh)}
@@ -150,6 +166,8 @@ def main():
         img = Image.fromarray(part).resize((part.shape[1] * a.scale, part.shape[0] * a.scale), Image.NEAREST)
         ImageDraw.Draw(img).text((8, 8), f"{name}  (feet at y={y})", fill=(0, 0, 0))
         img.save(a.build / f"plan_{name}.png")
+    if "views" in report:                                    # from outside, what it is made of
+        g, names, colour = grid(a.build / "blocks.csv", real=True)
     for i, n in enumerate(names):
         colour[i] = OUTSIDE.get(n, colour[i])
     if "views" in report:

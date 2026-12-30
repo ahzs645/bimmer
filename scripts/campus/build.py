@@ -403,13 +403,16 @@ class Builder:
             ramp, (low, high) = np.any(mine, 0), [self.table[h] for h in layer.falls[i // 3]]
             if not ramp.any():
                 continue
+            layer.half[mine[1] & (layer.level == high)] = False       # the floor above is drawn over it: already up there
             box = np.argwhere(ramp).min(0) - 1, np.argwhere(ramp).max(0) + 1
             foot = ndimage.binary_dilation(mine[0] if mine[0].any() else mine[1])
             for q in map(tuple, np.argwhere(ramp & layer.walls).tolist()):
                 if all(ramp[q[0] + a, q[1] + b] or layer.walls[q[0] + a, q[1] + b] for a, b, _ in st.DIRS):
                     layer.walls[q] = False
                     layer.wall.pop(q, None)
-            heap = [(0.0, tuple(q), None) for q in np.argwhere(mine[2] & ~layer.walls & (layer.level == high)).tolist()]
+            up = ~layer.walls & (layer.level == high)
+            head = mine[2] & up if (mine[2] & up).any() else ndimage.binary_dilation(mine[1]) & ~ramp & up      # so short that no block of it is all the way up
+            heap = [(0.0, tuple(q), None) for q in np.argwhere(head).tolist()]
             came = {}
             while heap:
                 cost, q, prev = heapq.heappop(heap)
@@ -441,7 +444,9 @@ class Builder:
                         elif not layer.walls[n] and layer.level[n] in (low, high):
                             heapq.heappush(heap, (cost + 30, n, q))
             else:
-                self.report.setdefault("ramps_shut", []).append([int(v) for v in np.argwhere(ramp).mean(0)])
+                q = tuple(np.argwhere(ramp)[0].tolist())
+                self.report.setdefault("ramps_shut", []).append(list(q))
+                self.ramps.append((layer.key[0], [(*q, int(low))]))         # the audit asks for it
 
     def tidy(self, layer, wide=60):
         """The outline of the floor and the outline of the walls are two drawings, and never quite agree.
@@ -1787,13 +1792,29 @@ class Builder:
     def rims(self):
         """The edge of a landing that a flight passes close under has no room for a rail over the drop.
         There an iron trapdoor stands open on the landing's own rim: three sixteenths thick, waist high,
-        and no hand can shut it."""
+        and no hand can shut it. It goes on beside the last step of the flight below, where no walk crosses:
+        an end there would catch who comes back up. And it is two high where a step leads down onto it,
+        for one walks off that step over the top of a single one."""
         w = self.world
         sides = self.rim_sides([f for f in self.flights if f not in self.grand])
+        name = lambda r, c, y: w.names[w.block[y - w.y0, r, c]]
+        crossed = {frozenset((tuple(p), tuple(q))) for f in self.flights for way in (f.path, f.second) for p, q in zip(way, way[1:])}
+        rim = dict.fromkeys(sides)
         for (r, c, y), i in sides:
+            a, b, _ = st.DIRS[i]
+            for m in ((i + 1) % 4, (i + 3) % 4):
+                (n, q), after = (((r + k * st.DIRS[m][0], c + k * st.DIRS[m][1]), (r + k * st.DIRS[m][0] + a, c + k * st.DIRS[m][1] + b)) for k in (1, 2))
+                if w.kind(*n, y) == "air" and w.kind(*n, y - 1) in ("floor", "landing") and "_stairs" not in name(*n, y - 1) \
+                        and w.kind(*q, y) == "air" and any(f"facing={st.DIRS[k][2]}," in name(*q, y - 1) for k in ((i + 1) % 4, (i + 3) % 4)) \
+                        and "_stairs" in name(*q, y - 1) and frozenset(((*n, y), (*q, y))) not in crossed \
+                        and all(w.kind(*k, y) == "air" and w.kind(*k, y - 1) in ("floor", "landing") for k in after):      # one walks round it there
+                    rim[(*n, y), i] = None
+                if "_stairs" in name(*n, y) and w.kind(r, c, y + 1) == "air":
+                    rim[(r, c, y + 1), i] = None
+        for (r, c, y), i in rim:
             w.block[y - w.y0, r, c] = w.id(f"minecraft:iron_trapdoor[facing={st.DIRS[(i + 2) % 4][2]},half=bottom,open=true,"
                                            "powered=false,waterlogged=false]")
-        self.report["rims"] = len(sides)
+        self.report["rims"] = len(rim)
 
     def drawn_rails(self):
         """The cells of the `rails` of straight.json, each with the height of the higher floor beside it."""

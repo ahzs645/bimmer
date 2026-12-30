@@ -60,6 +60,9 @@ BLOCKS = {
     "smooth_stone_slab": "stone_slab", "andesite_slab": "stone_slab", "stone_slab": "stone_slab", "stone_brick_slab": "hewn_stone_slab",
     "polished_deepslate_slab": "slate_slab", "stone_brick_stairs": "hewn_stone_stairs", "polished_deepslate_stairs": "slate_stairs",
     "deepslate_brick_stairs": "slate_stairs", "stone_stairs": "stone_stairs", "cobblestone_stairs": "cobblestone_stairs",
+    # Out of doors: gravel walks, brick, panels, stall lines and hydrants.
+    "diorite": "limestone", "diorite_slab": "limestone_slab", "polished_diorite_slab": "limestone_slab", "polished_andesite_slab": "stone_slab",
+    "smooth_sandstone": "sandstone", "cut_sandstone": "sandstone", "cherry_planks": "pink_terracotta", "red_nether_brick_wall": "cobblestone_low_wall",
     "smooth_quartz_stairs": "limestone_stairs", "smooth_quartz_slab": "limestone_slab", "quartz_stairs": "limestone_stairs",
 }
 SAME = set("""dirt coarse_dirt gravel clay stone bedrock cobblestone glass glass_pane bookshelf ladder water campfire chest calcite sand

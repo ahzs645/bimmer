@@ -27,6 +27,7 @@ from scipy import ndimage
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import audit  # noqa: E402
+import shells  # noqa: E402
 import under  # noqa: E402
 
 RULES = Path(__file__).resolve().parents[2] / "campus" / "materials.json"
@@ -399,6 +400,64 @@ class Finish:
                         w.add(at, rule["tree"])
 
 
+def outside(world, here, lo, path):
+    """The outside of the walls, and the roofs, as PGMaps has them from photos: brick, panels, siding.
+
+    A block is one material all round, so the outside also shows on the inner face of an outside wall.
+    What a rule of materials.json has painted, a pier or a wall that a room shares, keeps that."""
+    if not path.exists():
+        return {}
+    d = np.load(path)
+    rules, heights, codes, plan = json.loads(str(d["outside"])), json.loads(str(d["heights"])), list(d["codes"]), d["plan"]
+    walls = world.among(WALL | {"light_gray_concrete"})
+    # The open air: what the sky reaches, and no place of the plan.
+    air = np.array([k == 0 or audit.kind_of(b)[0] in (audit.AIR, audit.RAIL) for k, b in enumerate(world.names)])[world.block] & (here == 0)
+    label, _ = ndimage.label(air)
+    top = label[:, -1][label[:, -1] > 0]                               # up here is sky, and here and there a tree
+    air = label == np.bincount(top).argmax()
+    pad = np.pad(air, 1)
+    beside = {s: pad[1 + s[0]:pad.shape[0] - 1 + s[0], 1:-1, 1 + s[1]:pad.shape[2] - 1 + s[1]] & walls for s in SIDES}
+    over = pad[1:-1, 2:, 1:-1]
+    q = np.argwhere(np.any(list(beside.values()), 0) | walls & over)
+    x, z = q[:, 0] + lo[0], q[:, 2] + lo[2]
+    ok = (x < plan.shape[2]) & (z < plan.shape[1])
+    q, x, z = q[ok], x[ok], z[ok]
+    code, px, pz = plan[:, z, x]
+    ok = ~np.isnan(code)
+    q, code, px, pz = q[ok], code[ok].astype(int), px[ok], pz[ok]
+    side = np.any([b[tuple(q.T)] for b in beside.values()], 0)
+    top = over[tuple(q.T)]
+    seen = np.zeros(len(q), bool)                                     # from indoors: also a room's wall or its ceiling
+    for a, b, c in ((1, 0, 0), (-1, 0, 0), (0, 0, 1), (0, 0, -1), (0, -1, 0)):
+        at = np.clip(q + (a, b, c), 0, np.array(here.shape) - 1)
+        seen |= here[tuple(at.T)] > 0
+    kind = np.where(side & top, "edge", np.where(side, "wall", "roof")).astype(object)
+    white = world.among(WALL)[tuple(q.T)]
+    wanted, taken = np.full(len(q), "", object), white & seen | (kind == "roof") & seen
+    for i, name in enumerate(codes):
+        mine = code == i
+        up, y = np.array(heights[name], float).T
+        order = np.argsort(y, kind="stable")
+        up, y = np.maximum.accumulate(up[order]), y[order]
+        level = q[:, 1] + lo[1] + .5
+        h = np.interp(level, y, up) + np.maximum(level - y[-1], 0) + np.minimum(level - y[0], 0)
+        for b in (b for b in rules if b["model"] == name):
+            own = mine & ~taken & (shells.covers(b["outline"], px, pz) if b["outline"] else True)
+            for p in b["parts"]:
+                hit = own & (wanted == "") & np.isin(kind, p["on"]) & (h >= p.get("from", -99)) & (h < p.get("to", 999))
+                if "area" in p:
+                    hit &= shells.covers(p["area"], px, pz)
+                wanted[hit] = p["material"]
+            for k, v in b["faces"].items():
+                wanted[own & (wanted == "") & (kind == k)] = v
+            taken = taken | own
+    # Windows are glass already: a wall that PGMaps has as glass stays a wall, in the frame's grey.
+    wanted[np.array(["glass" in w for w in wanted])] = ""
+    for name in sorted(set(wanted) - {""}):
+        world.turn(q[wanted == name], name)
+    return {k: int(((wanted != "") & (kind == k)).sum()) for k in ("wall", "edge", "roof")}
+
+
 def main():
     out = Path(sys.argv[1])
     under.undo(out)
@@ -412,7 +471,9 @@ def main():
                     world.block[q] = world.id(state(world.names[world.block[q]], plain)) if plain else 0
         world.settle()
     was = world.block.copy()
-    tally = Finish(world, places, json.loads(RULES.read_text())).run()
+    rooms = Finish(world, places, json.loads(RULES.read_text()))
+    tally = rooms.run()
+    tally |= {f"outside {k}": n for k, n in outside(world, rooms.here, world.lo, out / "plan.npz").items()}
     for f in ("base.csv", "blocks.csv"):
         world.write(out / f)
     # What each block is, whatever it is made of now: the plan pictures are drawn from this.

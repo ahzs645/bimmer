@@ -33,8 +33,8 @@ corrected first, and the blocks are laid out from the corrected plan.
 | 3 | `snap.py` | **Puts walls on whole blocks.** Each wall run gets one integer. All storeys are solved together, so walls stay stacked, and no room or corridor may close. |
 | 4 | `stairs.py` | **Re-plans every stair** (below). |
 | 5 | `build.py`, `square.py`, `fronts.py`, `garden.py` | Squares what is still slanted ([below](#no-warp-snap-to-straight)), then floors, walls, doors, stairs, lifts, rails, windows, seating, lamps, ground. Writes `blocks.csv` like the rest of this repo. |
-| 6 | `grounds.py`, `outdoors.py`, `trees.py` | **Lays the whole site** on the LiDAR ground ([below](#the-ground-the-slopes-and-everything-between-the-buildings)). |
-| 7 | `finish.py`, `campus/materials.json` | **Says what the rooms are made of** ([below](#materials)). |
+| 6 | `grounds.py`, `drawn.py`, `shells.py`, `outdoors.py`, `trees.py` | **Lays the whole site** on the LiDAR ground ([below](#the-ground-the-slopes-and-everything-between-the-buildings)). |
+| 7 | `finish.py`, `campus/materials.json`, `campus/outside.json` | **Says what the rooms are made of** ([below](#materials)), and the [outside walls](#the-outside-of-the-buildings). |
 | 8 | `under.py` | **Fills the ground** down to bedrock, fences the edge, and digs the tunnel and the dungeon ([below](#under-the-campus)). |
 | 9 | `audit.py`, `walker/` | Proves you can walk it (below). |
 
@@ -175,7 +175,7 @@ level with the door, and now the low floor counts. The round room lies 0.3 m dow
 whole block here, which gives it headroom under the stairs.
 
 Two more stand out of doors: at the west door of Neyoh and at the loading dock of 03. The plans do not
-have them, but PGMaps has since placed both from photos ([below](#lights-shelters-and-the-loading-bay)).
+have them, but PGMaps has since placed both from photos ([below](#lights-shelters-and-small-things)).
 
 ### Materials
 
@@ -279,11 +279,11 @@ because two rails that touch only at their tips let a player through. A rail tha
 would block a door or part one place from another is taken away again.
 A landing one block up from the floor gets one too: step off it, and the only way
 back is a jump.
-The campus has about 2,600 blocks of rail, 306 of them corner posts. In 13 places no rail
+The campus has about 2,200 blocks of rail in its main part, 264 of them corner posts. In 14 places no rail
 fits: it would stand in the headroom of a stair or in the way. Minecraft takes no health for a fall of three.
 Where a landing has another flight close under its edge, `rims()` stands an open iron trapdoor on
 the landing's own rim: three sixteenths thick, waist high, out of the way of the heads below, and no hand can
-shut it. The search for a stairwell also prefers a layout that has no such edge (`unguarded()`), and a well that
+shut it. It is two high where a step leads down onto it, and goes on beside the last step of the flight below. The search for a stairwell also prefers a layout that has no such edge (`unguarded()`), and a well that
 ends up with one is searched again, shy of any landing that would hang over the next flight (`hangs()` in `stairs.py`).
 
 Slots between a landing and a wall are floored over, and holes beside a flight
@@ -357,19 +357,52 @@ from the 1 m LiDAR survey, or from PGMaps' and OpenStreetMap's lines laid on it.
 | What | From | How sure |
 |---|---|---|
 | Height of the ground | LidarBC bare-earth model, 1 m, July 2024 | measured |
-| 57 walking paths | PGMaps' revised network | drawn, checked by PGMaps |
-| Roads and car parks | OpenStreetMap, PGMaps' lots | drawn; bay markings are approximate |
-| About 6,700 trees | tops of the LiDAR canopy | place and height measured, **kind guessed from the height** |
-| 15 buildings without plans (residences, childcare, bioenergy, maintenance and others) | LiDAR roofs | outline and height measured, **empty inside** |
+| 125 walking paths | PGMaps' revised network | drawn, checked by PGMaps |
+| Roads, car parks, stall lines, crossings, beds, ponds | PGMaps' traced areas; OpenStreetMap where nothing is traced ([below](#the-ground-as-it-was-traced)) | drawn from air photos by PGMaps |
+| About 6,400 trees | tops of the LiDAR canopy | place and height measured, **kind guessed from the height** |
+| Eight buildings without plans (residences, childcare, bioenergy, maintenance and others) | PGMaps' `outside/` ([below](#the-outside-of-the-buildings)) | walls, roofs and windows measured, turned square, **empty inside** |
 | The bridge | LiDAR surface over the bare earth | deck measured, parapet assumed |
-| Street lights, shelters, two ramps, the loading bay of 03 | PGMaps' `outdoor-pieces.json` and `loading-bay.json` ([below](#lights-shelters-and-the-loading-bay)) | place and size from PGMaps, which has them from photos and the survey; the blocks are ours |
+| Street lights, shelters, steps, ramps, fences, the loading bay of 03 and small things | PGMaps' `outdoor-pieces.json`, `loading-bay.json` and others ([below](#lights-shelters-and-small-things)) | place and size from PGMaps, which has them from photos and the survey; the blocks are ours |
 | Fire circle | PGMaps' courtyard: its place, and the two ways in between the benches | laid level with the path beside it; the slope runs round it |
 
 `lidar.py` reads the survey once and keeps what the campus needs in
 `campus/source/lidar.npz` (0.7 MB). `make campus-lidar` repeats it if a new
 survey comes out. The build itself never needs the network.
 
-### Lights, shelters and the loading bay
+### The ground as it was traced
+
+PGMaps has traced every road, car park, walk, crossing, flower bed and pond as an area. `drawn.py` lays those
+areas down cell by cell. An older centre line is only used where nothing was traced near it, such as in the woods.
+
+| What | Built as |
+|---|---|
+| Roads and car parks | polished deepslate, at their true width |
+| About 1,700 stall lines | one block of polished diorite wide, square to the grid if they are within 20 degrees of it. Lines that nobody painted are left out |
+| Crossings | white stripes, every other block |
+| Walks, plazas, gravel | andesite, polished andesite, diorite |
+| Flower beds and garden plots | podzol with ferns, poppies and dandelions |
+| Ponds | water, level, one block deep, with level banks |
+
+### The outside of the buildings
+
+PGMaps measured the outsides from the LiDAR survey and from photos. It comes in two parts.
+
+**Buildings without floor plans** (`shells.py`): both residences, childcare, the power plant, bioenergy, facilities
+management, maintenance and the lab shed. They used to be plain boxes. Each is now turned square to the grid about its
+own middle, filled up to its real roofs, hollowed out, and given its windows and doors. That order leaves no hole,
+however the measured parts meet. Wings at an odd angle keep it. They are **empty inside and have no way in**,
+since nobody drew the inside. The dome north of the campus stands off our map. Were PGMaps to know nothing of a
+building, the LiDAR box would still come.
+
+**Buildings with floor plans** (`finish.py`, last step): the outside walls are brick, panels, siding or stone, by
+building, place and height. `campus/outside.json` says which block stands for which of PGMaps' 101 materials. Change
+it and run `make campus-materials`. Three limits:
+
+* A block is one material all round, so an outside wall shows the same on the inside of the room.
+* Flat roofs stay as they are, since the same block is the ceiling below.
+* Canopies, roof plant and lettering on these buildings are not built.
+
+### Lights, shelters and small things
 
 `outdoors.py` builds what PGMaps has placed between the buildings. Each thing takes whole blocks, stands
 square to the grid, and goes to the nearest free place. The ground under it is one level, and a path
@@ -377,15 +410,17 @@ leads to every floor one can walk on. New pieces of the same kinds come in with 
 
 | What | How it is built |
 |---|---|
-| 153 street lights, of twelve kinds | iron poles with sea lanterns, 4 to 18 blocks high as measured; those in car parks on a stone foot. Six more stand off our map. Eight courtyard lamps are in both of PGMaps' lists, and built once |
+| 167 street lights, of fourteen kinds | iron poles with sea lanterns, 4 to 18 blocks high as measured; those in car parks on a stone foot. Nine more stand off our map or have no room |
+| Outdoor steps | Nine of PGMaps' 21 flights as half-block steps with their rails. The other twelve touch a building or a wall that stands a little elsewhere here: there the walk goes up as a steep path |
+| Two garden bridges | spruce planks with a hump and rails; the ground goes on beside them |
 | Bus shelter | timber and glass, a bench, and a twisted roof made of half blocks between its four measured corners |
 | Two bike shelters, by the bus loop and by 08 | green posts under smoked glass; lockers at the bus loop |
 | Garden entrance, shed, gazebo, office trailer | the entrance has its deck and the gazebo is open; the huts are closed and **empty inside** |
 | Rotary pavilion, arbour, sculpture | the garden's walks go on under the first two |
 | Loading bay of 03 | a yard two blocks under floor 1, a ramp and steps up to it, and closed dock gates. The door between the docks opens |
-| Ramp at the west door of Neyoh | it rises 0.4 m in life, so here it is one half-block step, two wide, with its teal rail |
-
-Not built yet: PGMaps' garden walls and benches. Its eleven outdoor flights are steep path here, not steps.
+| Ramp at the west door of Neyoh | it rises 0.3 m in life, so here it is one half-block step, two wide, with a rail |
+| Yard fences | iron bars or boards on the lawn only, open at each gate and wherever a road or a walk goes through |
+| Small things | 23 hydrants, 17 benches, 12 stop signs, 6 help phones, 5 flag poles, 5 power poles, 4 entrance signs, boulders, bushes, hedges, low garden walls, and 14 raised beds. They stand on the lawn, never on a way; the raised beds also on gravel |
 
 ### How a slope becomes blocks
 
@@ -402,13 +437,12 @@ Not built yet: PGMaps' garden walls and benches. Its eleven outdoor flights are 
 4. **Surface.** Paths are andesite, roads deepslate, and stretches too steep for
    half blocks are stone brick steps.
 5. **Doors.** Each outside door and outdoor stair gets the easiest walk to the
-   nearest path. 70 are joined. Eleven open onto closed courtyards, where there is
-   no way out but through the building.
+   nearest path. All 89 are joined.
 
 ### How steep the paths really are
 
 Measured along each path on the LiDAR ground, over 8 metres at a time. Up to 5%
-is easy going. Up to 8.3% (1 in 12) is as steep as a ramp may be. 29 of the 57
+is easy going. Up to 8.3% (1 in 12) is as steep as a ramp may be. 82 of the 125
 paths never go beyond that.
 
 **An estimate, not an access survey.** The ground's height cannot show a kerb, a
@@ -416,67 +450,135 @@ handrail or a single step, and beside a retaining wall or an outdoor stair it is
 smeared. Values over 20% are mostly such places. Do not plan a step-free route
 from this table.
 
-<details><summary>All 57 paths</summary>
+<details><summary>All 125 paths</summary>
 
 | Path | Metres | Lowest to highest, m | Up to 5%, % of length | Up to 8.3% | Steeper | Steepest, % |
 |---|---|---|---|---|---|---|
-| Trail 08 | 1816 | 39.8 | 71 | 23 | 6 | over 20 |
-| Trail 04 | 508 | 5.3 | 94 | 6 | 0 | 7 |
-| Trail 02 | 337 | 6.9 | 96 | 4 | 0 | 6 |
-| Trail 10 | 313 | 1.5 | 100 | 0 | 0 | 4 |
-| building 8 to busloop 2nd floor | 219 | 4.0 | 95 | 3 | 2 | over 20 |
-| Trail 15 | 188 | 1.4 | 100 | 0 | 0 | 3 |
-| Trail 05 | 158 | 8.9 | 48 | 36 | 16 | over 20 |
-| Campus Ring Road · west approach | 143 | 6.9 | 28 | 69 | 3 | 11 |
-| Trail 01 | 118 | 4.9 | 57 | 18 | 25 | 13 |
-| Campus Ring Road · north drive | 118 | 5.3 | 64 | 18 | 18 | 12 |
-| Trail 18 | 110 | 0.8 | 90 | 6 | 4 | 10 |
-| Trail 03 | 108 | 5.4 | 52 | 18 | 30 | 20 |
-| Trail 09 | 104 | 4.0 | 76 | 14 | 10 | 16 |
-| Trail 07 | 98 | 5.1 | 49 | 16 | 36 | 11 |
-| Library · north walk | 96 | 7.6 | 98 | 0 | 2 | over 20 |
-| Trail 14 | 94 | 2.0 | 100 | 0 | 0 | 4 |
+| Trail 08 | 1815 | 40.4 | 68 | 24 | 7 | over 20 |
+| UNBC Connector · from Lot C | 693 | 13.4 | 79 | 6 | 15 | over 20 |
+| Trail 04 | 507 | 5.4 | 94 | 6 | 0 | 7 |
+| Trail 02 | 338 | 6.9 | 98 | 2 | 0 | 5 |
+| Trail 10 | 314 | 1.6 | 100 | 0 | 0 | 3 |
+| building 8 to busloop 2nd floor | 219 | 1.8 | 97 | 3 | 0 | 7 |
+| Pond · south trail | 202 | 2.7 | 85 | 4 | 11 | over 20 |
+| Trail 15 | 185 | 1.4 | 100 | 0 | 0 | 4 |
+| University Way · creek trail | 180 | 2.4 | 92 | 8 | 0 | 7 |
+| Keyoh Residence · lane | 174 | 8.1 | 59 | 6 | 35 | 15 |
+| Campus Ring Road · west approach | 161 | 6.8 | 31 | 62 | 6 | 9 |
+| Pond · north trail | 154 | 4.7 | 74 | 9 | 16 | over 20 |
+| Trail 05 | 152 | 9.0 | 47 | 35 | 18 | over 20 |
+| Botanical garden · labyrinth | 144 | 2.1 | 100 | 0 | 0 | 4 |
+| Botanical garden · labyrinth loop | 132 | 0.8 | 100 | 0 | 0 | 3 |
+| Sport Centre · south sidewalk | 126 | 3.5 | 93 | 7 | 0 | 7 |
+| Pond · east trail | 124 | 3.9 | 34 | 61 | 5 | 9 |
+| Trail 01 | 121 | 4.9 | 56 | 16 | 28 | 13 |
+| Trail 03 | 118 | 5.3 | 60 | 29 | 11 | over 20 |
+| Trail 18 | 115 | 0.3 | 100 | 0 | 0 | 2 |
+| Campus Ring Road · north drive | 114 | 5.3 | 62 | 19 | 19 | 12 |
+| Botanical garden · entrance path | 113 | 3.8 | 81 | 15 | 4 | 8 |
+| Community garden · road edge | 109 | 4.8 | 59 | 27 | 14 | 9 |
+| Trail 09 | 105 | 3.6 | 76 | 14 | 10 | 18 |
+| Trail 07 | 94 | 5.2 | 43 | 23 | 34 | 12 |
+| Trail 14 | 94 | 2.1 | 100 | 0 | 0 | 4 |
+| Neyoh Residence · worn track to the crossing | 93 | 3.0 | 86 | 9 | 5 | 10 |
+| Library · north walk | 91 | 6.5 | 98 | 0 | 2 | over 20 |
+| Pond · trail to University Way | 91 | 8.1 | 7 | 31 | 62 | 15 |
 | Agora · cafeteria walk | 82 | 0.8 | 100 | 0 | 0 | 2 |
-| efl to building 4 | 66 | 9.5 | 43 | 3 | 53 | over 20 |
-| Trail 17 | 65 | 1.9 | 100 | 0 | 0 | 4 |
-| Teaching Lab · west sidewalk | 59 | 1.2 | 77 | 12 | 12 | 12 |
+| Compost garden · parking path | 76 | 1.7 | 94 | 6 | 0 | 6 |
+| Teaching Lab · west sidewalk | 68 | 1.3 | 87 | 0 | 13 | 12 |
+| efl to building 4 | 65 | 9.5 | 45 | 7 | 48 | over 20 |
+| David Douglas garden · west walk | 64 | 0.7 | 93 | 7 | 0 | 5 |
+| Botanical garden · pond path | 61 | 1.2 | 100 | 0 | 0 | 5 |
+| Trail 17 | 60 | 1.6 | 100 | 0 | 0 | 4 |
+| Bioenergy Plant · steps | 60 | 4.0 | 85 | 4 | 12 | over 20 |
 | Teaching Lab · round drive | 58 | 0.6 | 100 | 0 | 0 | 2 |
-| Residence Court · north sidewalk | 57 | 5.2 | 16 | 32 | 52 | 17 |
-| Bioenergy · east sidewalk | 57 | 2.5 | 60 | 16 | 24 | 16 |
-| Northern Medical · east approach | 49 | 0.8 | 100 | 0 | 0 | 5 |
-| Agora · courtyard walk | 45 | 5.3 | 84 | 0 | 16 | over 20 |
+| Residence Court · north gravel path | 53 | 5.1 | 0 | 52 | 48 | 18 |
+| Botanical garden · east path | 53 | 1.1 | 91 | 9 | 0 | 7 |
+| Library · court walk | 51 | 0.1 | 100 | 0 | 0 | 1 |
+| David Douglas garden · ramp | 49 | 2.7 | 24 | 62 | 14 | 10 |
+| UNBC Connector · into the tree farm | 49 | 2.1 | 71 | 14 | 14 | 15 |
+| Bioenergy · east sidewalk | 48 | 2.3 | 67 | 10 | 24 | 15 |
+| David Douglas garden · pond walk | 48 | 0.3 | 100 | 0 | 0 | 3 |
+| Northern Medical · east approach | 47 | 0.9 | 100 | 0 | 0 | 3 |
+| University Way · south crossing | 46 | 0.2 | 100 | 0 | 0 | 2 |
+| Agora · courtyard walk | 45 | 5.3 | 89 | 0 | 11 | over 20 |
 | Sport Centre · southwest sidewalk | 43 | 0.7 | 100 | 0 | 0 | 4 |
-| East parking sidewalk | 41 | 1.8 | 76 | 24 | 0 | 5 |
+| East parking sidewalk | 42 | 1.6 | 100 | 0 | 0 | 5 |
+| Lot A · north sidewalk | 42 | 1.1 | 100 | 0 | 0 | 4 |
 | Agora · round outdoor stairs | 41 | 5.5 | 35 | 6 | 59 | over 20 |
-| Agora · east plaza | 40 | 1.4 | 100 | 0 | 0 | 4 |
-| East parking connector | 35 | 2.0 | 29 | 71 | 0 | 8 |
-| Research Laboratory · north entrance | 33 | 0.4 | 100 | 0 | 0 | 4 |
+| Agora · east plaza | 40 | 1.6 | 100 | 0 | 0 | 4 |
+| Sport Centre · east door | 39 | 0.7 | 100 | 0 | 0 | 4 |
+| East parking connector | 34 | 2.0 | 7 | 93 | 0 | 7 |
+| Research Laboratory · north entrance | 34 | 0.4 | 100 | 0 | 0 | 4 |
 | Multi Purpose Lounge · north entrance | 33 | 0.5 | 100 | 0 | 0 | 3 |
-| Trail 06 | 31 | 0.8 | 92 | 8 | 0 | 5 |
-| Sport Centre · parking approach | 31 | 0.8 | 100 | 0 | 0 | 5 |
-| Northern Medical · south approach | 31 | 0.5 | 100 | 0 | 0 | 4 |
+| Bus loop · south path | 33 | 1.4 | 69 | 31 | 0 | 6 |
+| Research Laboratory · plaza ramp | 33 | 0.5 | 92 | 8 | 0 | 5 |
+| Agora · plaza to south walk | 32 | 0.7 | 100 | 0 | 0 | 4 |
+| Library · court stairs | 32 | 5.3 | 15 | 0 | 85 | over 20 |
+| Northern Medical · south approach | 30 | 0.4 | 100 | 0 | 0 | 3 |
+| Northern Medical · east corner | 30 | 2.0 | 25 | 25 | 50 | 12 |
 | McCaffray Hall · west entrance | 30 | 0.8 | 100 | 0 | 0 | 3 |
-| Keyoh Residence · east approach | 28 | 2.4 | 55 | 0 | 45 | over 20 |
-| Neyoh Residence · north walk | 27 | 2.4 | 50 | 10 | 40 | over 20 |
-| Neyoh Residence · south approach | 26 | 0.4 | 100 | 0 | 0 | 3 |
-| Library · southeast entrance | 26 | 0.9 | 80 | 20 | 0 | 6 |
-| Northern Medical · east corner | 25 | 2.0 | 11 | 22 | 67 | 14 |
-| Agora · straight outdoor stairs | 23 | 5.1 | 0 | 0 | 100 | over 20 |
-| Teaching and Learning · basement entrance | 21 | 1.2 | 29 | 43 | 29 | 9 |
-| pathway to distribution parking lot | 20 | 1.1 | 0 | 100 | 0 | 7 |
-| Agora · north vestibule | 20 | 4.0 | 43 | 43 | 14 | over 20 |
-| Multi Purpose Lounge · south entrance | 18 | 0.9 | 100 | 0 | 0 | 4 |
-| to parking lot c | 17 | 0.6 | 60 | 40 | 0 | 7 |
-| Childcare Centre · main approach | 16 | 0.6 | 60 | 40 | 0 | 6 |
-| Student Centre · upper west walk | 16 | 0.5 | 100 | 0 | 0 | 4 |
-| Lot A · east sidewalk | 15 | 1.1 | 0 | 25 | 75 | 11 |
-| Maintenance · east approach | 14 | 1.6 | 50 | 0 | 50 | 19 |
-| Trail 19 | 12 | 1.4 | 0 | 0 | 100 | 15 |
-| Childcare Centre · southeast sidewalk | 11 | 0.7 | 0 | 100 | 0 | 7 |
+| Sport Centre · south door | 30 | 0.5 | 100 | 0 | 0 | 4 |
+| David Douglas garden · entrance walk | 30 | 0.5 | 100 | 0 | 0 | 4 |
+| Sport Centre · parking approach | 28 | 0.7 | 100 | 0 | 0 | 4 |
+| Trail 06 | 27 | 0.9 | 60 | 40 | 0 | 6 |
+| Pond · south trail to University Way | 27 | 2.3 | 0 | 10 | 90 | 10 |
+| Library · southeast entrance | 26 | 0.9 | 89 | 11 | 0 | 6 |
+| Conference Centre · bus loop path | 26 | 1.1 | 60 | 40 | 0 | 7 |
+| Sport Centre · south lot crossing | 26 | 0.2 | 100 | 0 | 0 | 2 |
+| Teaching Lab · court walk | 25 | 0.3 | 100 | 0 | 0 | 3 |
+| Neyoh Residence · south approach | 24 | 0.4 | 100 | 0 | 0 | 3 |
+| Agora · south walk | 23 | 0.9 | 88 | 12 | 0 | 5 |
+| Botanical garden · west entrance | 23 | 0.8 | 100 | 0 | 0 | 5 |
+| Teaching Laboratory · steps by Building 10 | 23 | 5.2 | 38 | 0 | 62 | over 20 |
+| Student Centre · upper west walk | 22 | 0.5 | 100 | 0 | 0 | 3 |
+| Teaching and Learning · basement entrance | 22 | 1.2 | 38 | 62 | 0 | 8 |
+| Agora · straight outdoor stairs | 22 | 5.1 | 0 | 0 | 100 | over 20 |
+| Neyoh Residence · north walk | 21 | 1.0 | 29 | 71 | 0 | 7 |
+| Agora · north vestibule | 20 | 4.5 | 14 | 71 | 14 | over 20 |
+| Keyoh Residence · back door | 19 | 0.1 | 100 | 0 | 0 | 1 |
+| Multi Purpose Lounge · south entrance | 18 | 0.4 | 100 | 0 | 0 | 4 |
+| Geoffrey R. Weller Library · northwest door | 18 | 2.5 | 17 | 0 | 83 | over 20 |
+| Research Laboratory · Rotunda ramp | 18 | 0.4 | 100 | 0 | 0 | 5 |
+| pathway to distribution parking lot | 17 | 0.8 | 40 | 60 | 0 | 6 |
+| David Douglas garden · alpine path | 17 | 0.6 | 60 | 40 | 0 | 7 |
+| Sport Centre · southeast door | 17 | 0.6 | 100 | 0 | 0 | 4 |
+| Teaching Lab · court to the plaza | 17 | 0.1 | 100 | 0 | 0 | 1 |
+| Sport Centre · southeast exit | 16 | 0.3 | 100 | 0 | 0 | 2 |
+| Keyoh Residence · east approach | 15 | 2.8 | 0 | 0 | 100 | over 20 |
+| Lot A · north crossing | 15 | 0.5 | 100 | 0 | 0 | 4 |
+| Campus Ring Road · residence crossing | 15 | 0.4 | 100 | 0 | 0 | 3 |
+| Library · east entrance | 14 | 1.1 | 25 | 25 | 50 | 10 |
+| Teaching and Learning · west stair tower | 14 | 0.1 | 100 | 0 | 0 | 1 |
+| Lot A · east sidewalk | 13 | 1.0 | 0 | 33 | 67 | 10 |
+| Lot A · middle crossing | 13 | 0.3 | 100 | 0 | 0 | 3 |
+| Neyoh Residence · office door | 13 | 1.6 | 33 | 33 | 33 | 16 |
+| to parking lot c | 12 | 0.3 | 100 | 0 | 0 | 1 |
+| Library · north entrance | 12 | 1.5 | 0 | 0 | 100 | 17 |
+| Ceremonial Road · north crossing | 12 | 0.1 | 100 | 0 | 0 | 1 |
+| Neyoh Residence · east walk | 12 | 0.1 | 100 | 0 | 0 | 0 |
+| Trail 19 | 11 | 1.6 | 0 | 0 | 100 | 19 |
+| Maintenance · east stairs | 11 | 1.5 | 50 | 0 | 50 | 16 |
 | Teaching Lab · east entrance | 11 | 0.0 | 100 | 0 | 0 | 1 |
 | Teaching and Learning · south entrance | 11 | 0.1 | 100 | 0 | 0 | 0 |
-| Library · east entrance | 10 | 0.9 | 0 | 0 | 100 | 10 |
-| Library · north entrance | 7 | 1.2 | 0 | 0 | 100 | 17 |
+| Facilities Management · front door | 11 | 0.0 | 100 | 0 | 0 | 0 |
+| Childcare Centre · main approach | 10 | 1.0 | 0 | 0 | 100 | 11 |
+| Lot A · middle path | 10 | 0.3 | 100 | 0 | 0 | 2 |
+| Lot A · south path | 10 | 0.3 | 100 | 0 | 0 | 2 |
+| Lot B · west path | 10 | 0.6 | 100 | 0 | 0 | 3 |
+| Pond · bench | 10 | 0.2 | 100 | 0 | 0 | 2 |
+| Conference Centre · north door | 10 | 0.2 | 100 | 0 | 0 | 2 |
+| Childcare Centre · southeast sidewalk | 9 | 0.6 | 0 | 100 | 0 | 6 |
+| Research Laboratory · Rotunda steps | 9 | 0.4 | 0 | 100 | 0 | 5 |
+| Teaching and Learning · east stair tower | 8 | 0.0 | 100 | 0 | 0 | 0 |
+| Lot B · north entrance | 8 | 0.2 | 100 | 0 | 0 | 2 |
+| University Way · gravel pullout | 8 | 0.4 | 100 | 0 | 0 | 5 |
+| Keyoh Residence · steps by the bins | 8 | 0.8 | 0 | 0 | 100 | 9 |
+| Rotary Pavilion | 7 | 0.1 | 100 | 0 | 0 | 1 |
+| Conference Centre · south door | 6 | 0.0 | 100 | 0 | 0 | 1 |
+| Residence Parking Lot · way in on foot | 5 | 0.1 | 100 | 0 | 0 | 1 |
+| Lab Parking · accessible stalls | 4 | 0.1 | 100 | 0 | 0 | 2 |
+| Teaching Lab · west door | 3 | 0.1 | 100 | 0 | 0 | 2 |
 
 </details>
 
@@ -566,16 +668,16 @@ the middle. It may not jump.
 | Ramps walked from end to end | 14 of 14 |
 | Blocks of ground to be seen inside a building | none |
 | Lift ladders climbed | 29 of 29 |
-| Routes from the lawn and ramps, both ways | 571 of 571 |
-| Paths joined to each other and walkable, 11 of them under the campus | 102 of 102 |
-| Places along the edge where one could get past the fence | none of 3902 |
+| Routes from the lawn and ramps, both ways | 627 of 627 |
+| Paths joined to each other and walkable, 11 of them under the campus | 136 of 136 |
+| Places along the edge where one could get past the fence | none of 3907 |
 | Room stops of the source reached | 1020 of 1020 |
-| Doors one can get to | 2243 of 2243 |
+| Doors one can get to | 2247 of 2247 |
 | Parts of rooms, of three blocks or more, that nobody can get to | one, a strip of six blocks behind the tiers of 07-212 |
-| Rooms entered, those without a number included | 1544 of 1551 |
+| Rooms entered, those without a number included | 1544 of 1550 |
 | Doorways with a wall, earth or a drop on one side | none |
-| Junctions of the walking network | 4800 of 4801; the last is drawn on a roof of 14 |
-| Steps of that network that go as straight here as in the source | 3635 of 3635 |
+| Junctions of the walking network | 4803 of 4803 |
+| Steps of that network that go as straight here as in the source | 3632 of 3632 |
 
 Every stair PGMaps names (87 stops in the three buildings) has a built flight.
 Another `SCALE` is built and walked by the same command, and stops if it fails.
@@ -584,7 +686,7 @@ Another `SCALE` is built and walked by the same command, and stops if it fails.
 program on [ghast-physics](https://github.com/Crefax/Ghast). That is other code than
 prismarine's, for the newest version of the game (26.4 instead of 1.20.4), and its authors compare
 it with recordings of the real game. In it every door starts shut, and the visitor clicks the one
-in the way. Result: all 97 stairs, 29 ladders and 571 routes, both ways, and all 2,256 careless walks.
+in the way. Result: all 97 stairs, 29 ladders and 627 routes, both ways, and all 2,256 careless walks.
 With a block put across 12 stairs picked at random, it names those 12 and no other. It needs
 `cargo` and is not part of `make campus`.
 
@@ -698,6 +800,10 @@ nudged 378 of 1,206 rooms by a block. On the update of 22 December 2026:
 | Blocks that changed | 25,629 | 179 |
 | Pieces that changed | nearly all | 10 of 65 |
 
+The update of 29 December 2026, to PGMaps `301f8e200`, brought the outsides of the buildings, traced ground, outdoor steps
+and small things (see [above](#the-ground-as-it-was-traced)), and a new format for the floors of 14 and 11. A ramp that the build finds no way down now fails
+the check; before, it only left the list.
+
 The update of 24 December 2026, to PGMaps `0939e2a6`, was a big one: PGMaps now takes its roofs from the LiDAR
 survey and puts the windows at their measured heights. 90 of 157 pieces changed. It brought new walks east
 of the loop road and south of the residences, and it took the skylights of 05 and 09 away, as PGMaps did.
@@ -728,7 +834,7 @@ follow their rooms even then.
   the round theatre of 06 and the Agora arc.
 * **Stairs are shorter than life**, since they climb at 45 degrees. The rest of
   the well becomes landing.
-* Seven of the 1,551 rooms keep no floor of their own. All are slivers of the drawing,
+* Six of the 1,550 rooms keep no floor of their own. All are slivers of the drawing,
   under one square metre. Small rooms that had lost theirs to a stair or a wall get a cell or
   two and a door back (`cupboards()`).
 * The winter garden between 07 and 05 stands where the plan has nothing. That is the price
@@ -741,8 +847,8 @@ follow their rooms even then.
   picked at random were opened by hand and walked through, four of them at the
   second try. In the game,
   placing or breaking a block beside a stair can bend it into a corner.
-* In 13 places an edge has no rail (see [above](#rails-guards-and-pits)). Of 2,256 careless walks, two
-  of the second walker's went over an edge, and came down on the stair below it.
+* In 14 places an edge has no rail (see [above](#rails-guards-and-pits)). Of 2,256 careless walks, five
+  of the first walker's and seven of the second's went over an edge, onto the stair or floor below, and still arrived.
 * The sports hall has no windows: the source draws none. Both detached buildings stand
   about 15 degrees off their true angle, so that their walls are straight.
 * Outdoor distances are stretched like the rest of the plan, and near a building

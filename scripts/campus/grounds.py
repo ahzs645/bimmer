@@ -38,8 +38,10 @@ from scipy.sparse.csgraph import dijkstra
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import audit  # noqa: E402
+import drawn  # noqa: E402
 import facility  # noqa: E402
 import lidar  # noqa: E402
+import shells  # noqa: E402
 import source  # noqa: E402
 from correct import STEP, Map, fold  # noqa: E402
 from edits import turned  # noqa: E402
@@ -391,7 +393,7 @@ class Grounds:
         self.put_parts(); tick("buildings in place")
         self.shape_ground(); tick("ground")
         self.undrawn(); tick("buildings without plans")
-        self.lines(); self.fire_circle(); self.outdoors.prepare(); self.grade(); tick("paths and roads")
+        self.lines(); self.fire_circle(); self.ponds(); self.outdoors.prepare(); self.grade(); tick("paths and roads")
         self.lay_ground(); self.furniture(); self.outdoors.build(); tick("bridge, lights, shelters and fire circle")
         self.plant(); tick("trees")
         self.fill_holes(); tick("holes")
@@ -402,6 +404,7 @@ class Grounds:
         self.ring = np.full(self.shape, -BIG)                 # feet on the ground a building was finished with
         self.touch = np.zeros(self.shape, bool)               # ground one step from a door or a stair
         self.roof_over = np.full(self.shape, BIG)
+        self.plan = np.full((3, *self.shape), np.nan, "f4")   # which drawing a block belongs to, and where on it
         self.meet = np.full(self.shape, -BIG)                 # the half-block level a path should reach it at
         for part in self.parts.values():
             at = part.cells(part.rows[:, :3])
@@ -446,6 +449,8 @@ class Grounds:
             x, z = np.nonzero(solid | (top >= 0))
             q = part.cells(np.c_[x, np.zeros_like(x), z])
             self.hard[q[:, 2], q[:, 0]] = ~soft[x, z]
+            self.plan[0][q[:, 2], q[:, 0]] = list(self.parts.values()).index(part)
+            self.plan[1:, q[:, 2], q[:, 0]] = np.asarray(part.to_own(self.metres[q[:, 2], q[:, 0]])).T
             self.ring[q[:, 2], q[:, 0]] = np.where(soft[x, z], top[x, z] + part.shift[1], -BIG)
             self.touch[q[:, 2], q[:, 0]] = step[x, z]
             self.meet[q[:, 2], q[:, 0]] = np.where(step[x, z] | up[x, z], 2 * (top[x, z] + part.shift[1]) + up[x, z], -BIG)
@@ -469,11 +474,15 @@ class Grounds:
         self.report["ground_shift"] = [round(float(v), 1) for v in np.percentile(off[ring], [5, 50, 95])]
 
     def undrawn(self):
-        """Buildings the LiDAR sees and PGMaps has no floors for: walls and a roof, nothing invented inside."""
-        s = self.survey
+        """Buildings PGMaps has no floors for, nothing invented inside: as PGMaps has measured their outsides, and
+        any other that the LiDAR sees as walls and a roof."""
+        s, page = self.survey, self.root / source.PAGE
         wall, roof = self.id("minecraft:white_terracotta"), self.id("minecraft:light_gray_concrete")
         self.other = np.zeros(self.shape, np.uint8)
-        self.others = {}
+        self.others, known = {}, np.zeros(self.shape, bool)
+        if (page / "outside").is_dir():
+            known, self.others = shells.build(self, page, self.keep)
+            known = ndimage.binary_dilation(known, iterations=3)
         r, c = np.indices(self.shape)
         for k, angle in s.angle.items():
             i, j = np.nonzero(s.building == k)
@@ -486,7 +495,7 @@ class Grounds:
             here = np.zeros(self.shape, bool)
             here[near] = s.smooth(p, ndimage.gaussian_filter((s.building == k).astype(float), 1.0)) > 0.5
             here = ndimage.binary_opening(ndimage.binary_closing(here, np.ones((5, 5))), np.ones((4, 4)))
-            if here.sum() < 25:
+            if here.sum() < 25 or (here & known).sum() > 0.2 * here.sum():
                 continue
             tall = np.zeros(self.shape)
             fill = np.where(s.building == k, s.roof, np.median(s.roof[s.building == k]))
@@ -503,7 +512,7 @@ class Grounds:
                 self.block[beside + (beside != low):top[y, x], y, x] = wall
                 if beside != low:
                     self.block[foot - 1, y, x] = roof
-            self.other[here] = k
+            self.other[here] = 100 + k
             self.others[k] = dict(blocks=int(here.sum()), height=round(float(np.median(s.roof[s.building == k])), 1),
                                   at=[int(v) for v in at])
             self.soft &= ~here
@@ -536,7 +545,19 @@ class Grounds:
         lot = ndimage.binary_opening(ndimage.binary_closing(self.kind == ROAD, np.ones((3, 3))), np.ones((3, 3)))
         self.kind[lot] = ROAD
         walk = self.near_lines([leg for _, legs in self.paths.values() for leg in legs], WALK)
+        self.lanes = walk.copy()                              # where the walking network runs: nothing is put there
+        ground = drawn.Drawn(page, self.survey.local, self.to_cells, self.shape)
+        self.paint = ground.paint
+        if ground.there:
+            # The traced areas stand, and a line only where nothing traced is near: the same road is up to 3.5 m off.
+            far = ndimage.distance_transform_edt(~ground.driven)
+            self.kind[(far < 7) | (ground.kind > 0)] = 0
+            lots = ndimage.distance_transform_edt(~ground.lots) < 14 if ground.lots.any() else np.zeros(self.shape, bool)
+            self.kind[lots] = 0
+            self.kind = np.where(ground.kind > 0, ground.kind, self.kind).astype(np.uint8)
+            walk &= ndimage.distance_transform_edt(~ground.known) > 1.5
         self.kind[walk & (self.kind == 0)] = PATH
+        self.paint[(self.kind > 0) & (self.paint >= drawn.BED)] = 0
         # The bridge: a road over ground that stays open below it.
         s = self.survey
         deck = s.smooth(self.metres, s.bridge) > 0.3
@@ -586,13 +607,22 @@ class Grounds:
         self.kind[far < 3.5] = PATH
         self.pin[self.round] = 2 * np.rint(self.want_deck[self.start])
 
+    def ponds(self):
+        """Water lies level, at the lowest of its banks, and its banks no lower."""
+        label, n = ndimage.label((self.paint == drawn.POND) & self.soft)
+        for k in range(1, n + 1):
+            here = label == k
+            banks = ndimage.binary_dilation(here, np.ones((3, 3)), iterations=1) & self.soft & (self.kind == 0) & ~self.touch
+            self.pin[banks & (self.pin == -BIG)] = 2 * int(np.rint(np.percentile(self.want[here], 10)))
+            self.keep_clear |= banks
+
     def grade(self):
         soft = self.soft
         pinned = self.pin > -BIG
         self.want, self.want_deck = (np.where(pinned, self.pin / 2, v) for v in (self.want, self.want_deck))
         self.kind[~soft] = 0
         # Every door and stair that meets the ground gets a walk to the nearest path.
-        spots, n = ndimage.label(ndimage.binary_dilation(self.touch, iterations=2) & soft, np.ones((3, 3)))
+        spots, n = ndimage.label(self.touch & soft, np.ones((3, 3)))
         ids = np.full(self.shape, -1)
         ids[soft] = np.arange(soft.sum())
         rows, cols, cost = [], [], []
@@ -657,6 +687,7 @@ class Grounds:
         self.feet, _ = settle(np.rint(ndimage.median_filter(np.rint(self.want), 3)).astype(np.int32), soft, 1, fixed, value)
         self.feet = np.where(self.touch & ~paved & soft, self.ring, self.feet)
         self.feet = np.minimum(self.feet, np.where(self.roof_over < BIG, self.roof_over - 2, BIG))
+        self.bridge &= ~paved | (self.half // 2 - self.feet > 1)       # a deck that lies on the ground is ground
         self.feet = np.where(paved & ~self.bridge, self.half // 2, self.feet)
         around = ndimage.maximum_filter(np.where(paved, self.half, -BIG), 7) - \
             -ndimage.maximum_filter(np.where(paved, -self.half, -BIG), 7)
@@ -684,6 +715,20 @@ class Grounds:
             self.block[y - 1, r, c] = full
             odd = half[r, c] % 2 == 1
             self.block[y[odd], r[odd], c[odd]] = slab
+        dice = (np.arange(self.shape[0])[:, None] * 7919 + np.arange(self.shape[1]) * 104729) % 100
+        for k, (full, slab) in drawn.PAINT.items():
+            on = (kind > 0) & ~self.bridge if slab else (kind == 0) & (self.feet < self.roof_over)
+            r, c = np.nonzero(soft & on & (self.paint == k))
+            y = half[r, c] // 2 if slab else self.feet[r, c]
+            self.block[y - 1, r, c] = self.id(full)
+            if slab:
+                odd = half[r, c] % 2 == 1
+                self.block[y[odd], r[odd], c[odd]] = self.id(slab)
+            elif k == drawn.BED:
+                grow = (dice[r, c] < 36) & (self.block[y, r, c] == 0) & ~self.touch[r, c]
+                for i, name in enumerate(drawn.FLOWERS):
+                    some = grow & (dice[r, c] % len(drawn.FLOWERS) == i)
+                    self.block[y[some], r[some], c[some]] = self.id("minecraft:" + name)
         # A parapet along the bridge, on its own edge beam.
         if self.bridge.any():
             beam, rail = self.id("minecraft:stone_bricks"), self.id("minecraft:stone_brick_wall")
@@ -706,7 +751,7 @@ class Grounds:
         text = (self.root / source.PAGE / "courtyard.ts").read_text()
         part = text[text.index("lampPosts"):text.index("LAMP_HEIGHT")]
         lamps = [tuple(map(float, m)) for m in re.findall(r"\[(-[\d.]+), ([\d.]+)\]", part)]
-        free = self.soft & (self.kind == 0) & ~self.touch & (self.roof_over == BIG) & (self.pin == -BIG)
+        free = self.soft & (self.kind == 0) & ~self.touch & (self.roof_over == BIG) & (self.pin == -BIG) & (self.paint == 0)
         done = 0
         for p in lamps:
             x, z = self.to_cells(self.survey.local(*p))
@@ -756,7 +801,7 @@ class Grounds:
         paved = self.kind > 0
         busy = ndimage.binary_dilation(paved | self.keep_clear) | ndimage.binary_dilation(self.touch, iterations=2) \
             | ndimage.binary_dilation(self.hard | (self.other > 0), iterations=2) | self.bridge
-        ok = self.soft[r, c] & ~busy[r, c]
+        ok = self.soft[r, c] & ~busy[r, c] & (self.block[np.maximum(self.feet[r, c], 0), r, c] == 0)
         r, c, tall = r[ok], c[ok], tall[ok]
         planted = ndimage.distance_transform_edt(~paved)[r, c] < 9
         dice = (r * 7919 + c * 104729) % 100
@@ -906,6 +951,14 @@ class Grounds:
         np.savez_compressed(out / "ground.npz", feet=feet.astype("i2"), kind=self.kind, other=self.other,
                             true=np.where(self.valid, self.true - self.level1 + self.floor1, np.nan).astype("f4"),
                             bridge=self.bridge, trees=self.grown - (0, base, 0, 0, 0))
+        # For the materials of the outside (finish.py): each drawing's metres of height, and the block that is.
+        heights = {}
+        for code, part in self.parts.items():
+            up = {int(h) / 1000: int(y + part.shift[1] - base) for h, y in part.places["levels"].items()}
+            first = 0 if code == "main" else min(up)
+            heights[code] = sorted((h - first, y) for h, y in up.items())
+        np.savez_compressed(out / "plan.npz", plan=self.plan, codes=np.array(list(self.parts)), heights=json.dumps(heights),
+                            outside=json.dumps(shells.outside(self.root / source.PAGE, self.keep)))
         (out / "places.json").write_text(json.dumps(places))
         (out / "stairs.json").write_text(json.dumps(stairs, indent=0))
         (out / "paths.json").write_text(json.dumps(rows, indent=1))

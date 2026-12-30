@@ -25,6 +25,7 @@ from scipy.sparse.csgraph import breadth_first_order, connected_components, dijk
 
 DIRS = {"north": (0, -1), "south": (0, 1), "east": (1, 0), "west": (-1, 0)}
 AIR, SOLID, SLAB, DOOR, LADDER, STAIR, RAIL = 0, 1, 2, 3, 4, 5, 6
+PLATE = 10                                                   # and the side of its cell that an open trapdoor shuts
 
 
 # Blocks a player walks through (or over: a carpet is a sixteenth high).
@@ -40,6 +41,8 @@ def kind_of(name):
             STAIR if body.endswith("_stairs") else SLAB if "type=bottom" in name else
             RAIL if body.endswith(("_bars", "_fence", "_wall", "_pane", "fence_gate")) else
             AIR if OPEN.search(body) or body.endswith("iron_trapdoor") and "open=true" in name else SOLID)
+    if kind == AIR and "trapdoor" in body:                   # it shuts the side it stands on, the one behind it
+        return kind, PLATE + (list(DIRS).index(name.split("facing=")[1].split(",")[0].rstrip("]")) ^ 1)
     return kind, 1 + list(DIRS).index(name.split("facing=")[1].split(",")[0].rstrip("]")) if kind == STAIR else 0
 
 
@@ -99,14 +102,19 @@ def flood(K, F, graph=False):
         A.append(a[ok])
         B.append(b[ok])
     tall = up(free, 2)
+    plate = (F >= PLATE) & (K == AIR)
     for i, d in enumerate(DIRS.values()):
+        shut, back = (plate & (F == PLATE + k) for k in (i, i ^ 1))
+        shut, back = shut | up(shut, 1), back | up(back, 1)
         p, q = pair(d, 0)
-        link(ids[p], ids[q], full[p] & full[q])
-        link(ids[p], ids[q], half[p] & half[q])
-        link(ids[p], ids[q], full[p] & half[q] & tall[p])
+        clear = ~(shut[p] | back[q])
+        link(ids[p], ids[q], full[p] & full[q] & clear)
+        link(ids[p], ids[q], half[p] & half[q] & clear)
+        link(ids[p], ids[q], full[p] & half[q] & tall[p] & clear)
         p, q = pair(d, 1)
-        link(ids[p], ids[q], full[p] & full[q] & tall[p] & (foot[q] == i + 1))
-        link(ids[p], ids[q], half[p] & full[q])
+        clear = ~(shut[p] | back[q])
+        link(ids[p], ids[q], full[p] & full[q] & tall[p] & (foot[q] == i + 1) & clear)
+        link(ids[p], ids[q], half[p] & full[q] & clear)
     p, q = pair((0, 0), 1)
     link(ids[p], ids[q], full[p] & full[q] & (K[p] == LADDER))
     a, b = np.concatenate(A), np.concatenate(B)
@@ -338,10 +346,10 @@ def main():
     torn = [(p["id"], p["name"], int(sum(label[tuple(c)] != main_piece for c in p["cells"])), len(p["cells"])) for p in paths
             if any(label[tuple(c)] != main_piece for c in p["cells"])]
     result["paths"] = dict(total=len(paths), torn=torn)
-    # Down each ramp from cell to cell, by half blocks and no stair block.
+    # Down each ramp from cell to cell, by half blocks and no stair block. One cell alone: the build found no way down it.
     ramps, both = places.get("ramps", []), links + links.T
     broken_ramps = [(r["name"], r["storey"], r["cells"][0]) for r in ramps
-                    if any(number[tuple(p)] < 0 or number[tuple(q)] < 0 or not both[number[tuple(p)], number[tuple(q)]] for p, q in zip(r["cells"], r["cells"][1:]))
+                    if len(r["cells"]) < 2 or any(number[tuple(p)] < 0 or number[tuple(q)] < 0 or not both[number[tuple(p)], number[tuple(q)]] for p, q in zip(r["cells"], r["cells"][1:]))
                     or any(K[tuple(p)] not in (AIR, SLAB, DOOR) for p in r["cells"])]
     result["ramps"] = dict(total=len(ramps), broken=broken_ramps)
     # Real walks for the physics engine: from the grass to every stair and to

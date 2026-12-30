@@ -46,7 +46,7 @@ y,z,x,n,block
 2,14,46,1,grass_block[snowy=false]
 3,0,0,13,dirt
 3,0,13,16,grass_block[snowy=false]
-3,1,3,11,dirt
+3,1,4,10,dirt
 3,1,14,15,grass_block[snowy=false]
 3,2,7,7,dirt
 3,2,14,16,grass_block[snowy=false]
@@ -75,7 +75,7 @@ y,z,x,n,block
 3,13,46,1,"spruce_fence[east=false,north=false,south=true,west=true,waterlogged=false]"
 3,14,46,1,"spruce_fence[east=true,north=true,south=false,west=false,waterlogged=false]"
 4,0,0,13,grass_block[snowy=false]
-4,1,3,11,grass_block[snowy=false]
+4,1,4,10,grass_block[snowy=false]
 4,2,7,7,grass_block[snowy=false]
 4,3,10,5,grass_block[snowy=false]
 4,4,13,3,grass_block[snowy=false]
@@ -110,10 +110,10 @@ y,z,x,n,block
 4,13,46,1,"spruce_fence[east=false,north=false,south=true,west=true,waterlogged=false]"
 4,14,46,1,"spruce_fence[east=true,north=true,south=false,west=false,waterlogged=false]"
 5,0,0,1,"spruce_fence[east=true,north=true,south=false,west=false,waterlogged=false]"
-5,0,1,2,"spruce_fence[east=true,north=false,south=false,west=true,waterlogged=false]"
-5,0,3,1,"spruce_fence[east=false,north=false,south=true,west=true,waterlogged=false]"
-5,1,3,1,"spruce_fence[east=true,north=true,south=false,west=false,waterlogged=false]"
-5,1,4,3,"spruce_fence[east=true,north=false,south=false,west=true,waterlogged=false]"
+5,0,1,3,"spruce_fence[east=true,north=false,south=false,west=true,waterlogged=false]"
+5,0,4,1,"spruce_fence[east=false,north=false,south=true,west=true,waterlogged=false]"
+5,1,4,1,"spruce_fence[east=true,north=true,south=false,west=false,waterlogged=false]"
+5,1,5,2,"spruce_fence[east=true,north=false,south=false,west=true,waterlogged=false]"
 5,1,7,1,"spruce_fence[east=false,north=false,south=true,west=true,waterlogged=false]"
 5,2,7,1,"spruce_fence[east=true,north=true,south=false,west=false,waterlogged=false]"
 5,2,8,2,"spruce_fence[east=true,north=false,south=false,west=true,waterlogged=false]"
@@ -137,10 +137,10 @@ y,z,x,n,block
 5,8,28,2,"spruce_fence[east=true,north=false,south=false,west=true,waterlogged=false]"
 5,8,30,1,"spruce_fence[east=false,north=false,south=false,west=true,waterlogged=false]"
 6,0,0,1,"spruce_fence[east=true,north=true,south=false,west=false,waterlogged=false]"
-6,0,1,2,"spruce_fence[east=true,north=false,south=false,west=true,waterlogged=false]"
-6,0,3,1,"spruce_fence[east=false,north=false,south=true,west=true,waterlogged=false]"
-6,1,3,1,"spruce_fence[east=true,north=true,south=false,west=false,waterlogged=false]"
-6,1,4,3,"spruce_fence[east=true,north=false,south=false,west=true,waterlogged=false]"
+6,0,1,3,"spruce_fence[east=true,north=false,south=false,west=true,waterlogged=false]"
+6,0,4,1,"spruce_fence[east=false,north=false,south=true,west=true,waterlogged=false]"
+6,1,4,1,"spruce_fence[east=true,north=true,south=false,west=false,waterlogged=false]"
+6,1,5,2,"spruce_fence[east=true,north=false,south=false,west=true,waterlogged=false]"
 6,1,7,1,"spruce_fence[east=false,north=false,south=true,west=true,waterlogged=false]"
 6,2,7,1,"spruce_fence[east=true,north=true,south=false,west=false,waterlogged=false]"
 6,2,8,2,"spruce_fence[east=true,north=false,south=false,west=true,waterlogged=false]"

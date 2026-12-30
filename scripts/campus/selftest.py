@@ -19,6 +19,7 @@ from pathlib import Path
 
 import numpy as np
 import shapely as sh
+from scipy import ndimage
 from shapely import affinity
 
 HERE = Path(__file__).resolve().parent
@@ -37,7 +38,9 @@ import fronts  # noqa: E402
 import square  # noqa: E402
 import layout  # noqa: E402
 import grounds  # noqa: E402
+import drawn  # noqa: E402
 import outdoors  # noqa: E402
+import shells  # noqa: E402
 import pieces  # noqa: E402
 import source  # noqa: E402
 import stairs as st  # noqa: E402
@@ -541,7 +544,7 @@ def outdoors_stand():
     def lawn():
         g = types.SimpleNamespace(root=Path("/nowhere"), shape=(n, n), level1=low, lamps=[], report={}, names=[""], ids={"": 0})
         for k, v in dict(want=float(low), kind=0, touch=False, hard=False, soft=True, keep_clear=False, bridge=False, valid=True,
-                         roof_over=outdoors.BIG, pin=-outdoors.BIG).items():
+                         roof_over=outdoors.BIG, pin=-outdoors.BIG, paint=0, feet=low).items():
             setattr(g, k, np.full((n, n), v))
         g.block, g.air = np.zeros((60, n, n), int), np.zeros((60, n, n), bool)
         g.id = types.MethodType(grounds.Grounds.id, g)
@@ -567,10 +570,64 @@ def outdoors_stand():
     o.pieces = dict(ramps=[dict(id="up", foot=[20.5, 40], head=[30.5, 41], width=2, rise=1.6, rail="teal")],
                     lights=[dict(kind="road", at=[60.5, 60.5], toward=90)])
     o.prepare(); o.build()
+    # Steps up a bank of three blocks, half a block at a time, with a rail on both sides, and a bridge with a hump.
+    h, p = lawn()
+    h.want = np.clip(low + (np.arange(n) - 30) / 2, low, low + 3) * np.ones((n, 1))
+    p.pieces = dict(stairs=[dict(id="bank", foot=[31, 40.5], head=[36, 40.5], width=2, steps=18, rail="grey")],
+                    bridges=[dict(id="hump", **{"from": [30.5, 60.5], "to": [38.5, 60.5]}, width=2, rise=1)])
+    p.prepare(); p.build()
+    for z in (40, 60):
+        up = h.pin[z][h.pin[z] > -outdoors.BIG]
+        good &= len(up) > 6 and np.abs(np.diff(up)).max() <= 1
+    good &= p.report["flights"] == ["bank"] and p.report["bridges"] == ["hump"] and h.pin[40].max() == 2 * low + 6
+    # A yard with a fence: no gap but its gate, and none on a road through it.
+    y, q = lawn()
+    y.kind[:, 40:43] = 1
+    q.things = dict.fromkeys(q.things) | dict(closed=dict(areas=[dict(floor="outdoors", ring=[[20, 20], [50, 20], [50, 50], [20, 50]],
+                                                                       fence=dict(kind="mesh", height=2, gates=[dict(at=[20, 35], width=3)]))]))
+    q.fences()
+    around = np.array([[b.startswith("minecraft:iron_bars") for b in y.names][k] for k in y.block[low].ravel()]).reshape(n, n)
+    walk = ndimage.label(~around & (np.arange(n)[:, None] >= 0), np.ones((3, 3)))[0]
+    good &= not around[y.kind > 0].any() and walk[35, 35] == walk[0, 0] and around.sum() > 100 and not around[34:36, 19:21].any()
     way = [int(g.pin[z, x]) for x, z in ((x, z) for z in [o.ramps[0]["cells"][0][2]] for x in range(o.ramps[0]["cells"][0][0], o.ramps[0]["cells"][-1][0] + 1))]
     lamp = np.argwhere(g.block == g.ids["minecraft:sea_lantern"])
     good &= way[0] == 2 * low and way[-1] == 2 * low + 3 and set(np.diff(way)) <= {0, 1} and "warped_fence" in "".join(g.names)
     return bool(good and len(lamp) == 1 and lamp[0][0] == low + 10 and lamp[0][2] == 61)
+
+
+def shell_closed():
+    """A house that PGMaps measured only from outside: closed all round, hollow, a window in it, and square to the grid."""
+    a = np.radians(9)
+    group = dict(id="house", name="", building="99", on="site", origin=[40, 40], along=[np.cos(a), np.sin(a)], parts=[
+        dict(shape="block", what="walls", ring=[[-9, -5], [9, -5], [9, 5], [-9, 5]], material="wall", **{"from": 0, "to": 6}),
+        dict(shape="face", what="roof", material="grey-shingles", faces=[[[-9.5, -5.5, 5.8], [9.5, -5.5, 5.8], [9.5, 0, 9], [-9.5, 0, 9]],
+                                                                        [[-9.5, 5.5, 5.8], [9.5, 5.5, 5.8], [9.5, 0, 9], [-9.5, 0, 9]]]),
+        dict(shape="face", what="gable", material="wall", faces=[[[s, -5, 6], [s, 5, 6], [s, 0, 9]] for s in (-9, 9)]),
+        dict(shape="panes", what="window", line=[[9, 5], [-9, 5]], material="window-glass", panes=[[4, 6, 1, 3]], out=0)])
+    blocks = {"wall": "minecraft:diorite", "grey-shingles": "minecraft:stone_bricks", "window-glass": "minecraft:glass"}
+    s = shells.Shell([group], lambda p: np.asarray(p, float), blocks, 0).lay()
+    _, v, slabs = s.volume()
+    ground = v[1] > 0
+    r, c = np.nonzero(ground)
+    v = np.where(ndimage.binary_erosion(v > 0, np.ones((3, 3, 3))), 0, v)
+    v = np.concatenate([np.where(ground, 1, 0)[None], v, np.zeros_like(v[:1])])      # what it stands on, and the sky
+    open_ = ndimage.label(v == 0)[0]
+    glass = v == s.names.index("window-glass")
+    return ground.sum() == (np.ptp(r) + 1) * (np.ptp(c) + 1) == 180 and open_[4][s.d // 2, s.w // 2] not in (0, open_[-1][0, 0]) \
+        and glass.sum() == 4 and slabs.any()
+
+
+def ground_traced(tmp):
+    """Areas as PGMaps traces them: a lot with its lines, a walk that ends at the road, a crossing, a bed beside a walk."""
+    box = lambda x0, z0, x1, z1: dict(type="Polygon", coordinates=[[[x0, z0], [x1, z0], [x1, z1], [x0, z1], [x0, z0]]])          # noqa: E731
+    (tmp / "campus-roads.json").write_text(json.dumps(dict(features=[dict(geometry=box(*q), properties=dict(kind=k)) for k, q in (
+        ("walk", (0, 28, 60, 30)), ("road", (20, 0, 28, 60)), ("parking", (32, 0, 56, 20)), ("bed", (0, 26, 12, 29)), ("crossing", (20, 40, 28, 43)))])))
+    (tmp / "campus-site.json").write_text(json.dumps(dict(origin=[0, 0], unit=1, metres=[1, 1], stalls=[
+        dict(lot="A", lines=[[x, 2, x + .4, 8] for x in range(34, 54, 3)] + [[33, 9, 33, 12]], unpainted=[7])])))
+    d = drawn.Drawn(tmp, lambda lng, lat: np.c_[lng, lat], lambda p: np.asarray(p, float), (60, 60))
+    stripes = d.paint[41, 20:28] == drawn.STRIPE
+    return d.kind[29, 24] == drawn.ROAD and d.kind[29, 5] == drawn.PATH and d.paint[27, 5] == drawn.BED and d.kind[27, 5] == 0 \
+        and stripes.sum() == 4 and (d.paint == drawn.LINE).sum() == 7 * 6 and d.kind[50, 50] == 0
 
 
 def ramp_read():
@@ -653,7 +710,10 @@ def main():
     good = check(ladder_works(), "a shaft too tight for stairs gets a ladder") & grounds_hold() & rules_hold() & corner_squared() & detours_seen() & joints_close() & walls_square() & rooms_shut()
     with tempfile.TemporaryDirectory() as tmp:
         good &= plan_amended(Path(tmp)) & edits_survive(Path(tmp)) & earth_kept(Path(tmp)) & other_game(Path(tmp)) & either_game(Path(tmp))
-    good &= check(outdoors_stand(), "shelters, a ramp and a light stand level and open")
+    good &= check(outdoors_stand(), "shelters, a ramp, steps, a bridge, a fence and a light stand level and open")
+    good &= check(shell_closed(), "a building known only from outside is closed, hollow and square")
+    with tempfile.TemporaryDirectory() as tmp:
+        good &= check(ground_traced(Path(tmp)), "traced roads, stalls, crossings and beds lie where they were traced")
     good &= check(footing_laid(), "a wall over a lower lawn goes on down into it")
     good &= check(ramp_read(), "a sloping floor in the plan is read as a ramp")
     with tempfile.TemporaryDirectory() as tmp:

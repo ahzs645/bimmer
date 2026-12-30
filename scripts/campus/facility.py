@@ -46,36 +46,35 @@ def frame(place):
 
 def read(root, code):
     root = Path(root)
-    floors = {f["id"]: f for f in json.loads((root / PAGE / "facility-floors.json").read_text())["floors"]}
     details = json.loads((root / PAGE / "facility-cells.json").read_text())
     place = json.loads((root / PAGE / "floor-placement.json").read_text())["facilities"][code]
     lifts_up = place["elevations"]
     ground = min(lifts_up.values())
     bases = {k: int(round((v - ground) * 1000)) for k, v in lifts_up.items()}
 
-    def quads(v, omit=()):
-        q = np.array(v, float).reshape(-1, 4, 2) / 10
-        return [p for i, t in enumerate(q) if i not in omit
-                for p in sh.get_parts(sh.make_valid(sh.Polygon(t))) if p.geom_type == "Polygon" and p.area > 1e-4]
+    def outline(piece):
+        """The first ring, less the others. In millimetres."""
+        shape = sh.Polygon()
+        for ring in piece["rings"]:
+            shape = shape.symmetric_difference(sh.make_valid(sh.Polygon(np.array(ring, float).reshape(-1, 2) / 1000)))
+        return shape
 
-    def triangles(v, unit, omit=()):
-        t = np.array(v, float).reshape(-1, 3, 2) / unit
-        return [sh.Polygon(p) for i, p in enumerate(t) if i not in omit and sh.Polygon(p).area > 1e-6]
+    def pieces(list_of):
+        return [p for piece in list_of for p in sh.get_parts(outline(piece)) if p.geom_type == "Polygon" and p.area > 1e-4]
     storeys = {}
     for key, base in bases.items():
-        plan, more = floors[key], details[key]
+        more = details[key]
         name = key.split("-")[1]
         steps = more["steps"]
-        fill = triangles(plan["fill"], 10, set(steps["omit"])) + triangles(steps["fill"], 1000) \
-            + triangles(more.get("passages") or [], 1000)
+        fill = pieces(more["floor"])
         whole = sh.union_all([p.buffer(0.02) for p in fill])
+        if base == 0:                                         # nothing is under the lowest floor: a slot in it is no stairwell
+            fill += [hole for p in sh.get_parts(whole) for hole in map(sh.Polygon, p.interiors) if hole.area < 6]
         out = dict(storey=name, levels=[base], glass=[], seats=[], rails=[], rooms={},
                    slabs=[(base, "floor", p) for p in merge(fill, 0.02)])
-        # The drawings' walls are 100 mm lines: give them a body to line up with.
-        out["walls"] = [(base, p) for p in merge(quads(plan["walls"], set(more.get("omitWalls") or []))
-                                                 + quads(more["walls"]), 0.02)]
+        out["walls"] = [(base, p) for p in merge(pieces(more["walls"]), 0.02)]
         out["doors"] = []
-        for a, b, c, d in np.array(plan["doors"] + more["doors"], float).reshape(-1, 4) / 10:
+        for a, b, c, d in np.array(more["doors"], float).reshape(-1, 4) / 1000:
             span = np.array([c - a, d - b])
             if not 0.5 < np.hypot(*span) < 6:
                 continue
@@ -85,9 +84,7 @@ def read(root, code):
             out["doors"].append((base, sh.LineString([(a, b), (c, d)]).buffer(0.12, cap_style="flat"),
                                  "door" if both else "exterior"))
         for i, cell in enumerate(more["cells"]):
-            shape = sh.Polygon()
-            for ring in cell["rings"]:
-                shape = shape.symmetric_difference(sh.make_valid(sh.Polygon(np.array(ring, float).reshape(-1, 2) / 1000)))
+            shape = outline(cell)
             out["rooms"][cell.get("number") or f"{key} {cell['use']} {i}"] = (base, shape)
             out["slabs"] += [(base, USES.get(cell["use"], "other"), p) for p in sh.get_parts(shape)
                              if p.geom_type == "Polygon"]

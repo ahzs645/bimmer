@@ -3,7 +3,7 @@
 
     fetch.py [PGMaps folder or git address] [--ref REF] [--to campus/source]
 
-Copies only what source.py and facility.py read (about 7 MB), under the same
+Copies only what source.py and facility.py read (about 9 MB), under the same
 paths, and writes SOURCE.json: which commit, and a checksum of every file. So
 the campus builds from a plain clone of this repository, and `git diff` shows
 exactly when the source moved. PGMaps itself is never written to.
@@ -24,11 +24,13 @@ FILES = [PAGE + n for n in (
     "floor-details-B.bin", "floor-details-1.bin", "floor-details-2.bin", "floor-details-3.bin",
     "floor-details-4.bin", "campus-stats.bin", "campus-exterior.bin", "sport-exterior.bin", "lab-exterior.bin", "campus-ground.bin",
     "campus-ground.json", "fifth-plans.bin", "fifth-stairs.bin", "fifth-alignment.json",
-    "unbc-187676.geojson", "floor-placement.json", "entrances.json", "facility-floors.json",
-    "facility-cells.json", "campus-paths.json", "trails.json", "unbc-roads.geojson", "unbc-187677.geojson",
+    "unbc-187676.geojson", "floor-placement.json", "entrances.json", "facility-cells.json", "campus-paths.json", "trails.json", "unbc-roads.geojson", "unbc-187677.geojson",
     "unbc-187629.geojson", "courtyard.ts")] + [
     "scripts/indoor-maps/visitor.zip", "scripts/indoor-maps/photo_roofs.py", "LICENSE"]
-NEWER = ["scripts/indoor-maps/lidar_roofs.py", PAGE + "outdoor-pieces.json", PAGE + "loading-bay.json"]          # PGMaps has them since 24 December 2026
+# What came later, where the commit has it. A name that ends in / is all the .json files of a folder.
+NEWER = ["scripts/indoor-maps/lidar_roofs.py"] + [PAGE + n for n in (
+    "outdoor-pieces.json", "loading-bay.json", "outside/", "building-materials.json", "campus-roads.json", "campus-site.json",
+    "campus-gardens.json", "campus-scenery.json", "campus-marks.json", "outdoor-seats.json", "closed-areas.json")]
 
 
 def git(folder, *args, text=True):
@@ -47,8 +49,9 @@ def fetch(where, ref, to):
         ref = ref or "HEAD"
         commit, date = git(repo, "log", "-1", "--format=%H %cI", ref).split()
         # Read everything before writing anything: a renamed file stops here.
-        there = set(git(repo, "ls-tree", "--name-only", commit, "scripts/indoor-maps/", PAGE).split())
-        files = FILES + [f for f in NEWER if f in there]
+        there = set(git(repo, "ls-tree", "--name-only", commit, "scripts/indoor-maps/", PAGE, PAGE + "outside/").split())
+        newer = [g for f in NEWER for g in (sorted(t for t in there if t.startswith(f) and t.endswith(".json")) if f.endswith("/") else [f])]
+        files = FILES + [f for f in newer if f in there]
         data = {f: git(repo, "show", f"{commit}:{f}", text=False) for f in files}
     old = json.loads((to / "SOURCE.json").read_text()) if (to / "SOURCE.json").exists() else {}
     sums = {f: hashlib.sha256(b).hexdigest() for f, b in data.items()}
@@ -56,10 +59,10 @@ def fetch(where, ref, to):
     for f in changed:
         (to / f).parent.mkdir(parents=True, exist_ok=True)
         (to / f).write_bytes(data[f])
-    for f in NEWER:
-        if f not in files:
-            (to / f).unlink(missing_ok=True)
-    if changed or not old:
+    gone = [f for f in old.get("files", {}) if f not in files]
+    for f in gone:                                            # PGMaps took it away, or nothing here reads it any more
+        (to / f).unlink(missing_ok=True)
+    if changed or gone or not old:
         (to / "SOURCE.json").write_text(json.dumps(dict(
             repository=ADDRESS, commit=commit, date=date, files=sums), indent=1) + "\n")
     return commit, date, changed

@@ -1,0 +1,20 @@
+{
+ "about": "Which block stands for which of PGMaps' outside materials (building-materials.json). scripts/campus/shells.py and finish.py read this; CAMPUS.md, 'The outside of the buildings', explains it. A material that is not here gets the block nearest to its colour.",
+ "blocks": {
+  "buff-block": "smooth_sandstone", "pale-buff-block": "cut_sandstone", "grey-block": "diorite", "pale-block": "diorite", "pale-brick": "polished_diorite",
+  "ribbed-concrete": "light_gray_concrete", "concrete": "smooth_stone", "precast-band": "stripped_spruce_wood[axis=y]", "steps": "smooth_stone", "pavers": "polished_andesite",
+  "pink-panel": "white_terracotta", "peach-panel": "white_terracotta", "stucco": "white_terracotta", "pink-boards": "cherry_planks", "grey-tile": "polished_diorite",
+  "pale-panel": "calcite", "silver-panel": "iron_block", "silver-corrugated": "iron_block", "pale-ribbed": "calcite", "blue-ribbed": "clay",
+  "white-panel": "white_concrete", "white-smooth": "white_concrete", "white-trim": "white_concrete", "pale-frame": "white_concrete", "white-membrane": "smooth_quartz",
+  "fieldstone": "cobblestone", "grey-rock": "cobblestone", "pale-rock": "andesite",
+  "wood": "jungle_planks", "glulam": "jungle_planks", "wood-dark": "spruce_planks", "pale-timber": "birch_planks", "pale-timber-upright": "birch_planks", "timber-slats": "jungle_planks",
+  "green-boards": "warped_planks", "green-metal": "dark_prismarine", "green-frame": "dark_prismarine", "teal-metal": "prismarine_bricks", "teal-frame": "prismarine_bricks",
+  "rust-boards": "terracotta", "dark-red-boards": "mangrove_planks", "oxide-steel": "mangrove_planks", "red-frame": "mangrove_planks",
+  "charcoal-metal": "cyan_terracotta", "slate-ribbed": "polished_andesite", "grey-siding": "polished_diorite", "grey-siding-dark": "polished_andesite", "taupe-boards": "light_gray_terracotta",
+  "black-cap": "gray_concrete", "dark-metal": "cyan_terracotta", "louvres": "light_gray_terracotta", "dark-louvres": "cyan_terracotta", "soffit-slats": "light_gray_terracotta",
+  "grey-shingles": "stone_bricks", "grey-seams": "polished_andesite", "pale-seams": "polished_diorite", "dark-seams": "polished_deepslate", "membrane": "polished_diorite", "smooth-membrane": "polished_diorite", "gravel": "andesite", "planting": "moss_block",
+  "window-glass": "glass", "green-glass": "glass", "curtain-wall": "glass", "curtain-pane": "glass", "skylight-glass": "glass", "skylight-pane": "glass", "greenhouse-glass": "glass", "greenhouse-pane": "glass", "greenhouse-glass-clear": "glass", "clear-ribs": "glass", "clear-smooth": "glass",
+  "blue-glass": "light_blue_stained_glass", "dark-blue-glass": "blue_stained_glass", "dark-glass": "gray_stained_glass", "shaded-glass": "gray_stained_glass",
+  "roller-door": "iron_block", "pale-door": "light_gray_concrete", "blue-door": "blue_terracotta", "red-door": "red_concrete", "safety-yellow": "yellow_concrete", "solar-cells": "blue_concrete", "white-fabric": "white_wool", "green-fabric": "green_wool", "bronze-rail": "brown_terracotta"
+ }
+}

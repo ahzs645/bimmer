@@ -44,8 +44,8 @@ y,z,x,n,block
 3,57,51,21,tree:spruce
 4,57,40,21,tree:spruce
 3,59,49,21,tree:spruce
-6,49,11,24,tree:spruce
-5,54,27,18,tree:spruce
+6,49,12,24,tree:spruce
+5,54,28,18,tree:spruce
 4,56,34,23,tree:spruce
 5,53,22,20,tree:spruce
 4,61,43,21,tree:spruce
@@ -97,7 +97,7 @@ y,z,x,n,block
 7,104,22,3,tree:spruce
 6,109,35,4,tree:birch
 8,103,11,3,tree:birch
-6,109,30,3,tree:spruce
+6,109,31,3,tree:birch
 7,106,16,3,tree:birch
 7,107,20,4,tree:spruce
 8,104,7,3,tree:birch
@@ -122,7 +122,7 @@ y,z,x,n,block
 5,10,69,3,air
 5,11,3,1,air
 5,11,69,3,air
-5,12,68,3,air
+5,12,69,2,air
 5,13,68,2,air
 5,19,66,2,air
 5,20,66,2,air
@@ -139,7 +139,6 @@ y,z,x,n,block
 6,10,3,1,air
 6,10,69,2,air
 6,11,69,1,air
-6,12,68,1,air
 6,20,66,1,air
 6,21,66,1,air
 6,22,66,1,air
@@ -149,7 +148,7 @@ y,z,x,n,block
 7,9,69,2,air
 7,10,69,2,air
 7,11,69,2,air
-7,12,68,3,air
+7,12,69,2,air
 7,19,66,1,air
 7,20,66,2,air
 7,21,66,2,air
@@ -179,7 +178,7 @@ y,z,x,n,block
 9,9,69,2,air
 9,10,69,2,air
 9,11,69,2,air
-9,12,68,2,air
+9,12,69,1,air
 9,19,66,1,air
 9,20,66,2,air
 9,21,66,2,air
@@ -208,7 +207,7 @@ y,z,x,n,block
 11,10,45,1,"birch_leaves[distance=1,persistent=true,waterlogged=false]"
 11,10,69,2,air
 11,11,69,2,air
-11,12,68,2,air
+11,12,69,1,air
 11,20,66,1,air
 11,21,66,2,air
 11,22,66,1,air
@@ -229,7 +228,6 @@ y,z,x,n,block
 13,10,45,1,"birch_leaves[distance=1,persistent=true,waterlogged=false]"
 13,10,69,2,air
 13,11,69,1,air
-13,12,68,1,air
 13,20,66,1,air
 13,21,66,1,air
 13,22,66,1,air

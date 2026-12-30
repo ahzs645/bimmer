@@ -152,11 +152,11 @@ def main():
     data = dict(
         size=[g.shape[0], g.shape[2]], shift=[-low[0], BASE_Y - low[1], -low[2]], floors=FLOORS, buildings=NAMES,
         spawn=report["spawn"], rooms=rooms, spots=spots, paths=walks(places, rows, ground), slopes=share,
-        undrawn=[dict(at=v["at"], height=v["height"]) for v in report["undrawn"].values()],
+        undrawn=[dict(at=v["at"], height=v["height"]) for v in report["undrawn"].values() if "at" in v],
         stairs=[[s["id"], *s["path"][0], s["path"][-1][1] - s["path"][0][1]] for s in stairs["stairs"] if s["option"] != "lift"],
         count=dict(blocks=report["blocks"], trees=report["trees"]["birch"] + report["trees"]["spruce"],
                    stairs=audit["stairs"]["total"], rooms=audit["rooms"]["reached"], paths=audit["paths"]["total"] - len(below),
-                   undrawn=len(report["undrawn"]), size=report["size"]),
+                   undrawn=sum("at" in v for v in report["undrawn"].values()), size=report["size"]),
         source=json.loads((HERE.parent.parent / "campus/source/SOURCE.json").read_text())["date"][:10])
     downloads = []
     if not a.no_downloads:
