@@ -59,6 +59,7 @@
   "src/pages/dev-indoor-maps/door-looks.json": "acd1efd271c6d5db4f2cde1de6bcbfdf3ed18116aa207d8d003563914618a546",
   "src/pages/dev-indoor-maps/room-names.json": "982be678f88b32149531950fb03125240a1f8da457e48fa0e52ee02e496e5e6c",
   "src/pages/dev-indoor-maps/room-windows.json": "4aabd4c106195f482428dd72036a921bbb966401136037ddf9aca75a848546d3",
-  "src/pages/dev-indoor-maps/lift-doors.json": "f74a1dd6aa8c3049b7927466c0badb8c375c2e70bed0627c03c91bb94f7860f1"
+  "src/pages/dev-indoor-maps/lift-doors.json": "f74a1dd6aa8c3049b7927466c0badb8c375c2e70bed0627c03c91bb94f7860f1",
+  "src/pages/dev-indoor-maps/room-offices.json": "c11a173407f3dd13a7ca9dbacb8433bbcd869cf193a444ccc9737b26bd539fbc"
  }
 }

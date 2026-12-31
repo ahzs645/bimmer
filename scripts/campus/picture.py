@@ -10,6 +10,7 @@ own colours by use.
 from __future__ import annotations
 
 import argparse
+import csv
 import json
 from pathlib import Path
 
@@ -56,6 +57,11 @@ OUTSIDE = {k: tuple(int(v[i:i + 2], 16) for i in (0, 2, 4)) for k, v in PALETTE.
     "stripped_oak_wood": (177, 144, 86), "red_terracotta": (143, 61, 47), "gray_wool": (63, 68, 72), "bricks": (151, 98, 83), "stripped_jungle_log": (172, 133, 85),
     "dark_oak_planks": (67, 43, 20), "warped_fence": (43, 105, 99), "mangrove_fence": (118, 54, 48), "glass_pane": (150, 190, 205), "light_blue_concrete": (36, 137, 199),
     "stripped_jungle_wood": (172, 133, 85), "bookshelf": (117, 95, 59), "oak_stairs": (162, 131, 79), "birch_fence": (192, 175, 121), "oak_log": (109, 85, 51),
+    # What halls.py measures indoors.
+    "acacia_door": (168, 91, 50), "spruce_door": (107, 81, 49), "warped_door": (43, 105, 99), "birch_slab": (192, 175, 121), "dark_oak_slab": (67, 43, 20),
+    "clay": (161, 166, 179), "cyan_concrete": (21, 119, 136), "cyan_terracotta": (87, 91, 91), "dark_prismarine": (52, 92, 76), "gray_concrete": (55, 58, 62),
+    "iron_trapdoor": (203, 202, 202), "smooth_sandstone": (224, 214, 170), "stripped_birch_log": (197, 176, 118), "stripped_mangrove_log": (120, 54, 48),
+    "stripped_oak_log": (177, 144, 86), "tuff": (108, 109, 103), "white_stained_glass": (225, 228, 230), "orange_terracotta": (161, 83, 37),
     "white_concrete": (222, 226, 226), "light_gray_concrete": (158, 158, 150), "polished_diorite": (192, 193, 194),
            "smooth_stone": (178, 178, 176), "white_terracotta": (214, 190, 172), "stone_bricks": (150, 146, 142)}
 
@@ -66,7 +72,7 @@ def grid(path, real=False):
     if not real and (Path(path).parent / "plain.csv").exists():
         with open(Path(path).parent / "plain.csv") as fh:
             next(fh)
-            plain = {tuple(r[:3]): r[3:] for r in (line.rstrip("\r\n").split(",") for line in fh)}
+            plain = {tuple(r[:3]): [r[3], r[4].removeprefix("minecraft:").split("[")[0]] for r in csv.reader(fh)}
     with open(path) as fh:
         next(fh)
         for line in fh:

@@ -8,7 +8,8 @@ Run it again after a change of the rules (make campus-materials): it starts from
 The build knows shapes and uses one plain material for each. This stage reads
 campus/materials.json, written from photos of the real rooms, and swaps blocks for others
 of the same shape: a full block for a full block, a stair for a stair, a door for a door,
-a bar for a fence. So nothing that was walked and measured before moves.
+a bar for a fence. So nothing that was walked and measured before moves. What PGMaps measured
+indoors comes after that, from halls.py, with columns, lockers and ceilings where there is room.
 
 Every air cell indoors belongs to a place: a room, or the hallway of the building whose
 rooms are nearest. A wall takes the material of the hallway on one side of it before that
@@ -27,6 +28,7 @@ from scipy import ndimage
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import audit  # noqa: E402
+import halls  # noqa: E402
 import shells  # noqa: E402
 import under  # noqa: E402
 
@@ -467,12 +469,16 @@ def main():
         with open(out / "plain.csv", newline="") as fh:
             for x, y, z, now, plain in list(csv.reader(fh))[1:]:
                 q = tuple((np.array([int(x), int(y), int(z)]) - world.lo).tolist())
-                if bare(world.names[world.block[q]]) == now:
+                if not now and not world.block[q]:                      # taken away
+                    world.add(q, plain)
+                elif bare(world.names[world.block[q]]) == now:
                     world.block[q] = world.id(state(world.names[world.block[q]], plain)) if plain else 0
         world.settle()
     was = world.block.copy()
-    rooms = Finish(world, places, json.loads(RULES.read_text()))
+    rules, stairs = json.loads(RULES.read_text()), json.loads((out / "stairs.json").read_text())["stairs"]
+    rooms = Finish(world, places, rules)
     tally = rooms.run()
+    tally |= halls.dress(world, rooms, was, places, stairs, out, rules.get("measured"))
     tally |= {f"outside {k}": n for k, n in outside(world, rooms.here, world.lo, out / "plan.npz").items()}
     for f in ("base.csv", "blocks.csv"):
         world.write(out / f)
@@ -482,7 +488,8 @@ def main():
         rows = csv.writer(fh)
         rows.writerow(["x", "y", "z", "now", "plain"])
         for (x, y, z), a, b in zip((q + world.lo).tolist(), world.block[tuple(q.T)].tolist(), was[tuple(q.T)].tolist()):
-            rows.writerow([x, y, z, bare(world.names[a]), bare(world.names[b])])
+            a, b = world.names[a], world.names[b]
+            rows.writerow([x, y, z, bare(a), bare(b) if b and a and state(a, bare(b)) == b else b])      # its state too, if that is lost
     print("materials", dict(sorted(tally.items())))
 
 

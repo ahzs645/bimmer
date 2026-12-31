@@ -10,6 +10,8 @@ from __future__ import annotations
 import gzip
 import json
 import struct
+import pickle
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -35,6 +37,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 import play  # noqa: E402
 import finish  # noqa: E402
 import fronts  # noqa: E402
+import fetch  # noqa: E402
+import halls  # noqa: E402
 import square  # noqa: E402
 import layout  # noqa: E402
 import grounds  # noqa: E402
@@ -678,6 +682,51 @@ def finished(out, tmp):
         and not any("oak_door" in b for b in now.values())
 
 
+def measured(out, tmp):
+    """What PGMaps measured indoors lands where its room was carried to: a carpet, a blue wall, a pane in the wall, a door's
+    colour, lockers and a column; and a column before a door is left out."""
+    places = json.loads((out / "places.json").read_text())
+    for r in places["inside"]:
+        r["number"] = "07-" + r["number"]
+    hall = dict(id="wing", origin=[0, 0], along=[1, 0], across=[0, 1], extent=[0, 26, 2, 12], floors={"1": 0}, parts=[
+        dict(shape="floor", material="hall-carpet", height=.03, areas=[[11, 23, 2.8, 7]]),
+        dict(shape="wall", material="blue-wall", line=[[14.6, 7.1], [16, 7.1]], **{"from": 0, "to": 2.8}),
+        dict(shape="box", material="red-glulam", boxes=[[13.8, 14.2, 4.8, 5.2, 0, 3.4], [9.8, 10.2, 6.4, 6.8, 0, 3.4]])])
+    source = {"indoor-halls": dict(halls=[hall]), "door-leaves": [dict(floor="1", at=[2, 7.1], look="blue")],
+              "locker-banks": [dict(floor="1", a=[10.8, 6.85], b=[12, 6.85])],
+              "room-windows": dict(styles=dict(timber=dict(low=.1, high=2.1, frame="timber-rail")), floors={"1": [[6.7, 7.1, 7.9, 7.1, "timber"]]}, lids={})}
+    maps = dict(main=pickle.loads((out / "settle.pkl").read_bytes()))
+    (tmp / "halls.pkl").write_bytes(pickle.dumps(dict(source=source, maps=maps)))
+    stairs = json.loads((out / "stairs.json").read_text())["stairs"]
+    world, rules = finish.World(out / "blocks.csv", places), json.loads(finish.RULES.read_text())
+    was = world.block.copy()
+    done = halls.dress(world, finish.Finish(world, places, dict(rules=[])), was, places, stairs, tmp, rules["measured"])
+    for f in ("places.json", "stairs.json"):
+        shutil.copy(out / f, tmp / f)
+    world.write(tmp / "blocks.csv")
+    now, at = pieces.read_blocks(tmp / "blocks.csv"), halls.Carry(maps, places["origin"])
+    y = places["levels"]["0"]
+
+    def there(x, z, up, name):
+        """Is this block within one of where the plan has it?"""
+        a, b = np.floor(at("1", [x, z])[0]).astype(int).tolist()
+        return any(name in now.get((a + i, y + up, b + k), "") for i in (-1, 0, 1) for k in (-1, 0, 1))
+    door = [c for c, b in now.items() if "_door" in b]
+    missing = [k for k in ("floor", "wall", "glass", "door", "lockers", "column") if not done.get(f"measured {k}")]
+    return check(not missing and there(20, 5, -1, "light_gray_wool") and there(15.3, 7.1, 1, "light_blue_concrete") and there(7.3, 7.1, 1, ":glass")
+                 and there(2, 7.1, 1, "warped_door") and there(11.4, 6.85, 1, "iron_trapdoor") and there(14, 5, 1, "stripped_jungle_log"),
+                 f"what was measured indoors lies where its room is {missing or ''}") \
+        & check(not any("stripped_jungle" in now.get((x + a, y + 1, z + b), "") for x, _, z in door for a, b in halls.SIDES), "no column stands before a door") \
+        & check(audit(tmp)[0] == 0, "and everything is still reached")
+
+
+def offices_read():
+    """A room is the office with the fewest rooms, and no person is copied. A name of the map's own goes first."""
+    found = json.loads(fetch.offices(json.dumps(dict(people=[dict(name="Someone", rooms=["1"])], groups=[
+        dict(name="Faculty", rooms=[dict(room="1"), dict(room="2")]), dict(name="Desk", rooms=[dict(room="1")])]))))
+    return found == {"1": "Desk", "2": "Faculty"}
+
+
 def check(ok, what):
     print(("ok    " if ok else "FAIL  ") + what)
     return ok
@@ -714,6 +763,7 @@ def main():
     good &= check(shell_closed(), "a building known only from outside is closed, hollow and square")
     with tempfile.TemporaryDirectory() as tmp:
         good &= check(ground_traced(Path(tmp)), "traced roads, stalls, crossings and beds lie where they were traced")
+    good &= check(offices_read(), "whose office a room is comes without the people in it")
     good &= check(footing_laid(), "a wall over a lower lawn goes on down into it")
     good &= check(ramp_read(), "a sloping floor in the plan is read as a ramp")
     with tempfile.TemporaryDirectory() as tmp:
@@ -739,6 +789,7 @@ def main():
         good &= check(corner_seen(out), "a sealed corner of a room is noticed")
         with tempfile.TemporaryDirectory() as other:
             good &= check(finished(out, Path(other)), "other materials, the same shapes")
+            good &= measured(out, Path(other))
         walker = HERE.parents[1] / "walker"
         if (walker / "node_modules").is_dir():
             for extra in ([], ["--tour", out / "tours.json"]):

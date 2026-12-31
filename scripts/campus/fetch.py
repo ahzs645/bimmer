@@ -33,10 +33,21 @@ NEWER = ["scripts/indoor-maps/lidar_roofs.py"] + [PAGE + n for n in (
     "campus-gardens.json", "campus-scenery.json", "campus-marks.json", "outdoor-seats.json", "closed-areas.json",
     "indoor-halls.json", "indoor-materials.json", "locker-banks.json", "door-leaves.json", "door-looks.json", "room-names.json",
     "room-windows.json", "lift-doors.json")]
+DIRECTORY, OFFICES = PAGE + "campus-directory.json", PAGE + "room-offices.json"
 
 
 def git(folder, *args, text=True):
     return subprocess.run(["git", "-C", str(folder), *args], check=True, capture_output=True, text=text).stdout
+
+
+def offices(directory):
+    """Of the campus directory only which office, service or club has a room, the one with the fewest rooms.
+    The people in it are left where they are."""
+    at = {}
+    for g in json.loads(directory).get("groups", []):
+        for r in g.get("rooms", []):
+            at.setdefault(r["room"], []).append((len(g["rooms"]), g["name"]))
+    return (json.dumps({k: min(v)[1] for k, v in sorted(at.items())}, indent=0, ensure_ascii=False) + "\n").encode()
 
 
 def fetch(where, ref, to):
@@ -55,6 +66,8 @@ def fetch(where, ref, to):
         newer = [g for f in NEWER for g in (sorted(t for t in there if t.startswith(f) and t.endswith(".json")) if f.endswith("/") else [f])]
         files = FILES + [f for f in newer if f in there]
         data = {f: git(repo, "show", f"{commit}:{f}", text=False) for f in files}
+        if DIRECTORY in there:
+            files, data[OFFICES] = files + [OFFICES], offices(git(repo, "show", f"{commit}:{DIRECTORY}", text=False))
     old = json.loads((to / "SOURCE.json").read_text()) if (to / "SOURCE.json").exists() else {}
     sums = {f: hashlib.sha256(b).hexdigest() for f, b in data.items()}
     changed = [f for f in files if old.get("files", {}).get(f) != sums[f]]

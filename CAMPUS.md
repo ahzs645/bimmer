@@ -181,8 +181,8 @@ have them, but PGMaps has since placed both from photos ([below](#lights-shelter
 
 The build makes every wall and floor of one plain block. `finish.py` then swaps blocks for others
 of the same shape, by the rules in `campus/materials.json`. All it adds is glass over
-some rails and branches high under a roof, so what was proved about walking still holds. The
-audit and the walkers run after it all the same.
+some rails, branches high under a roof and [what PGMaps measured indoors](#measured-indoors), so what was
+proved about walking mostly still holds. The audit and the walkers run after it all the same.
 
 A rule says where (`building`, `storey`, `use`, `rooms`; `hall` is every hallway) and what:
 
@@ -208,6 +208,38 @@ The last rule that fits wins, surface by surface. `seen` says how we know.
 
 A floor block is also the ceiling of the storey below, so a wooden ceiling shows only where
 nobody walks above it.
+
+### Measured indoors
+
+PGMaps has measured thirty-odd halls, windows, lockers and doors from photos. `halls.py`, called by `finish.py` after
+the rules above, puts them on our rooms. A point of the plan is carried to its block with the same map and the same
+nudge as the walls of its room (`settle.pkl` of each part, `halls.pkl` of the site), so it lands in the room it was
+measured in. Which block stands for which material is the table `measured` in `campus/materials.json`.
+
+| From | What it becomes |
+|---|---|
+| Floors, slate bands, carpets, linoleum | Floor blocks. A cell takes what covers most of it; a strip narrower than a block is one block wide. Between measured bands the guessed ones of `materials.json` go |
+| Walls, panels, piers, the blue wall | Wall blocks, where a wall of ours is within one block of the line. An outside wall keeps its outside |
+| Glass and the windows between rooms | Glass in the wall that is there, if one can look through it: a room on both sides, or the sky. Never an opening |
+| Glass screens round the stairs 06-309 and 06-318 | The drawing has them as rows of doors. Those become glass, but for a door that is the only way to a strip of floor behind it, or a junction of the walking network |
+| Columns | The pillar that stands there takes the material. Where there is none, a new one, if there is room |
+| Hung ceilings | A layer of blocks or top slabs, never less than three blocks over the floor, and none near a stair |
+| Lockers of storey 1 | Open iron trapdoors on the wall, two high: three sixteenths of a block, so a way two wide stays two wide. The map does not know their colour, and neither do we: steel is a guess. Rustcraft has nothing like them, so they are missing there |
+| Teal lockers and the black rack of 06, storey 3 | Blocks, two high. Where there is no room the wall itself takes the colour, and shows it on its other side too |
+| Benches and tables | Half blocks |
+| The rows of the Canfor Theatre | A cell under a seat is light, an aisle dark. There is no seat to sit on: a row is one block deep, and a seat would shut it |
+| Doors that a photo shows | Birch; `acacia_door` for a glazed one, as it has the most glass of those a hand can open; `warped_door` for blue; `spruce_door` for brown |
+| No floor over a stair (07-236, storey 3) | The hole is open again, with a rail at its edge |
+
+What is new in the way must pass `Room` first: around it, every place that was reached is still reached, ways two
+blocks wide still hang together, and no door, step, ramp or junction is beside or under it. What does not pass is left out, and
+`finish.py out/campus -v` counts it.
+
+**Names.** The rooms take PGMaps' own names (`room-names.json`), and a plain "Office" the name of the office, service or
+club that is in it. `fetch.py` takes only that from the campus directory, into `room-offices.json`, and none of the people.
+
+**Not built:** windows beside a door that are narrower than the block the door stands in; the sloping timber struts, lamps, signs
+and rails thinner than a block; railings in the colours measured (the rules above have them already).
 
 ### Stairs: a solution for every case
 

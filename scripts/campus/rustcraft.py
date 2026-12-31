@@ -64,6 +64,7 @@ BLOCKS = {
     # Out of doors: gravel walks, brick, panels, stall lines and hydrants.
     "diorite": "calcite", "diorite_slab": "limestone_slab", "polished_diorite_slab": "limestone_slab", "polished_andesite_slab": "stone_slab",
     "smooth_sandstone": "limestone", "cut_sandstone": "limestone", "cherry_planks": "white_terracotta",
+    "stripped_birch_log": "willow_planks", "stripped_mangrove_log": "red_terracotta",
     "birch_planks": "willow_planks", "jungle_planks": "larch_planks", "stripped_jungle_log": "larch_planks", "stripped_spruce_log": "spruce_planks",
     "iron_block": "tin_block", "gray_concrete": "polished_gloomrock", "cyan_terracotta": "quay_stone", "red_nether_brick_wall": "cobblestone_low_wall",
     "smooth_quartz_stairs": "limestone_stairs", "smooth_quartz_slab": "limestone_slab", "quartz_stairs": "limestone_stairs",
