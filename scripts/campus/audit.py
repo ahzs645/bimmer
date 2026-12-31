@@ -494,7 +494,7 @@ def main():
         for r in result["earth"]:
             print("  earth", *r)
     return bool(result["stairs"]["unsolved"] or result["stairs"]["cut_off"] or apart or broken or lost or torn or blind or result["traps"]
-                or result["drafts"] or result["earth"] or broken_ramps or lost_shells or not len(outside))
+                or result["drafts"] or result["earth"] or broken_ramps or astray or lost_shells or not len(outside))
 
 
 if __name__ == "__main__":

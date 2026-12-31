@@ -358,9 +358,9 @@ gate of the bookstore. `fronts.py` closes them once everything else stands:
 * Halls, stairwells, the cafeteria, the round theatre, the open floors of building 14 and
   niches beside a hallway stay as open as they are drawn.
 
-`audit.py` counts what is left on the line `closed`. On the campus 1,342
-rooms have walls and doors all round. In 30 a doorway is left where no
-door fits, and 26 are open to the hall, as drawn.
+`audit.py` counts what is left on the line `closed`. On the campus 1,670
+rooms have walls and doors all round. In 31 a doorway is left where no
+door fits, and 19 are open to the hall, as drawn.
 
 ### Glass roofs
 
@@ -791,23 +791,25 @@ the middle. It may not jump.
 
 | | Whole site |
 |---|---|
-| Stairs walked up and down | 97 of 97 |
-| The same, both lanes, steering badly | 2256 of 2256 walks, on the 94 wide ones |
+| Stairs walked up and down | 109 of 109 |
+| The same, both lanes, steering badly | 2544 of 2544 walks, on the 106 wide ones |
 | Rooms the open air gets into with every door shut | none |
 | Holes to fall into and not get out of | none |
-| Ramps walked from end to end | 14 of 14 |
+| Ramps and sloping flights outdoors, walked from end to end | 33 of 33 |
+| Main entrances of PGMaps that lead straight out of doors | 26 of 26 |
+| Outside doors and rooms of the buildings nobody drew | 337 leaves, 321 rooms, all of them |
 | Blocks of ground to be seen inside a building | none |
 | Lift ladders climbed | 29 of 29 |
-| Routes from the lawn and ramps, both ways | 627 of 627 |
+| Routes from the lawn, ramps and entrances, both ways | 1089 of 1089 |
 | Paths joined to each other and walkable, 11 of them under the campus | 136 of 136 |
 | Places along the edge where one could get past the fence | none of 3907 |
 | Room stops of the source reached | 1020 of 1020 |
-| Doors one can get to | 2247 of 2247 |
-| Parts of rooms, of three blocks or more, that nobody can get to | one, a strip of six blocks behind the tiers of 07-212 |
-| Rooms entered, those without a number included | 1544 of 1550 |
+| Doors one can get to | 2585 of 2585 |
+| Parts of rooms, of three blocks or more, that nobody can get to | none |
+| Rooms entered, those without a number included | 1865 of 1871 |
 | Doorways with a wall, earth or a drop on one side | none |
 | Junctions of the walking network | 4803 of 4803 |
-| Steps of that network that go as straight here as in the source | 3632 of 3632 |
+| Steps of that network that go as straight here as in the source | 3634 of 3634 |
 
 Every stair PGMaps names (87 stops in the three buildings) has a built flight.
 Another `SCALE` is built and walked by the same command, and stops if it fails.
@@ -816,7 +818,7 @@ Another `SCALE` is built and walked by the same command, and stops if it fails.
 program on [ghast-physics](https://github.com/Crefax/Ghast). That is other code than
 prismarine's, for the newest version of the game (26.4 instead of 1.20.4), and its authors compare
 it with recordings of the real game. In it every door starts shut, and the visitor clicks the one
-in the way. Result: all 97 stairs, 29 ladders and 627 routes, both ways, and all 2,256 careless walks.
+in the way. Result: all 109 stairs, 29 ladders and 1,089 routes, both ways, and all 2,544 careless walks.
 With a block put across 12 stairs picked at random, it names those 12 and no other. It needs
 `cargo` and is not part of `make campus`.
 
@@ -965,7 +967,7 @@ follow their rooms even then.
   the round theatre of 06 and the Agora arc.
 * **Stairs are shorter than life**, since they climb at 45 degrees. The rest of
   the well becomes landing.
-* Six of the 1,550 rooms keep no floor of their own. All are slivers of the drawing,
+* Six of the 1,871 rooms keep no floor of their own. All are slivers of the drawing,
   under one square metre. Small rooms that had lost theirs to a stair or a wall get a cell or
   two and a door back (`cupboards()`).
 * The winter garden between 07 and 05 stands where the plan has nothing. That is the price
@@ -973,7 +975,7 @@ follow their rooms even then.
   are over 30 % larger than drawn.
 * The physics are prismarine's copy of the game's, not the game itself. Nobody
   has yet walked this world in Minecraft itself. In the browser game of the web
-  page, all 97 stairs were climbed and come down again in first person, with the
+  page, all 109 stairs were climbed and come down again in first person, with the
   walk key and a hand that wavers, and nobody got stuck. 30 doors
   picked at random were opened by hand and walked through, four of them at the
   second try. In the game,
@@ -982,8 +984,8 @@ follow their rooms even then.
 * What PGMaps draws and this does not build: the lettering of signs, thin frames and pergolas, most free-standing
   columns, and the glass of 111 of 310 windows inside, where our wall stands elsewhere.
 * The insides of the eight buildings nobody drew are made up. Their outsides and most of their doors are measured.
-* Of 2,256 careless walks, five
-  of the first walker's and seven of the second's went over an edge, onto the stair or floor below, and still arrived.
+* Of 2,544 careless walks, four
+  of the first walker's and five of the second's went over an edge, onto the stair or floor below, and still arrived.
 * The sports hall has no windows: the source draws none. Both detached buildings stand
   about 15 degrees off their true angle, so that their walls are straight.
 * Outdoor distances are stretched like the rest of the plan, and near a building
