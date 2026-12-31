@@ -382,6 +382,13 @@ across one walked down to the ground floor and up again. So each step of the sou
 is also measured here (`detours` in `audit.py`). One that takes more than one and a half
 times its length and 14 steps is opened as well, and the audit lists what is left.
 
+And a door that is reached may still lead nowhere. PGMaps keeps a list of the main ways into the buildings
+(`approaches.json`), each with a point inside, the doors and a point outside. In our world nine of them ended
+at a blank wall: straightened, the outside wall stood a block or more in front of the doors that belong to it, and every
+check passed, since one came to those doors from inside. `ways_out()` in `build.py` walks each one from inside. If the open air is not
+reached in about the length of the way, the wall ahead gets doors, two wide where there is room. The ground
+comes up to meet them, or a landing and steps lead down to it. `audit.py` walks them all again on the finished world, on the line `entrances`.
+
 ## The ground, the slopes and everything between the buildings
 
 `grounds.py` puts the three buildings PGMaps has floors for on one site of
@@ -850,7 +857,7 @@ By hand: unzip `unbc-campus.zip` into the `saves` folder of the game (`~/.local/
 `~/Library/Application Support/rustcraft` on a Mac) and pick `unbc-campus`. To play it together:
 `rustcraft-server --world unbc-campus`. The web page has the zip too.
 
-* Rustcraft has other blocks. `rustcraft.py` names the nearest one in shape and colour for each of ours (85 kinds in all) and stops
+* Rustcraft has other blocks. `rustcraft.py` names the nearest one in shape and colour for each of ours (99 are listed) and stops
   if a block has none. Stairs stay stairs, doors doors. Chests are empty and spawners are missing there.
   Its trapdoors are of wood, so lockers and the thin rims at the stairs are too, and there a hand can fold them away.
 * **It does not run on our web page.** Rustcraft has a browser version, but that one only joins a running
@@ -971,7 +978,11 @@ follow their rooms even then.
   picked at random were opened by hand and walked through, four of them at the
   second try. In the game,
   placing or breaking a block beside a stair can bend it into a corner.
-* In 14 places an edge has no rail (see [above](#rails-guards-and-pits)). Of 2,256 careless walks, five
+* Walls outside are one block thick, so three in five of their faces show the outside material indoors.
+* What PGMaps draws and this does not build: the lettering of signs, thin frames and pergolas, most free-standing
+  columns, and the glass of 111 of 310 windows inside, where our wall stands elsewhere.
+* The insides of the eight buildings nobody drew are made up. Their outsides and most of their doors are measured.
+* Of 2,256 careless walks, five
   of the first walker's and seven of the second's went over an edge, onto the stair or floor below, and still arrived.
 * The sports hall has no windows: the source draws none. Both detached buildings stand
   about 15 degrees off their true angle, so that their walls are straight.

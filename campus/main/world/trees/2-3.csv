@@ -35,7 +35,9 @@ y,z,x,n,block
 8,78,2,6,tree:birch
 8,77,29,9,tree:spruce
 8,81,29,10,tree:spruce
+5,117,16,12,tree:spruce
 5,121,15,12,tree:birch
+5,120,23,14,tree:spruce
 5,122,30,12,tree:spruce
 5,124,29,12,tree:spruce
 4,80,108,1,air

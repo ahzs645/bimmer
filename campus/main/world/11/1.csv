@@ -457,7 +457,7 @@ y,z,x,n,block
 4,7,31,1,white_concrete
 4,7,43,1,calcite
 4,8,3,12,calcite
-4,8,15,1,light_gray_concrete
+4,8,15,1,white_concrete
 4,8,17,4,white_concrete
 4,8,24,1,white_concrete
 4,8,31,1,white_concrete
@@ -569,7 +569,7 @@ y,z,x,n,block
 4,18,27,5,white_concrete
 4,18,43,1,calcite
 4,19,6,3,calcite
-4,19,9,1,light_gray_concrete
+4,19,9,1,white_concrete
 4,19,43,1,"birch_door[facing=east,half=lower,hinge=left,open=false,powered=false]"
 4,20,9,1,calcite
 4,20,10,13,white_concrete
@@ -646,7 +646,7 @@ y,z,x,n,block
 5,7,31,1,white_concrete
 5,7,43,1,calcite
 5,8,3,12,calcite
-5,8,15,1,light_gray_concrete
+5,8,15,1,white_concrete
 5,8,17,4,white_concrete
 5,8,24,1,white_concrete
 5,8,31,1,white_concrete
@@ -758,7 +758,7 @@ y,z,x,n,block
 5,18,27,5,white_concrete
 5,18,43,1,calcite
 5,19,6,3,calcite
-5,19,9,1,light_gray_concrete
+5,19,9,1,white_concrete
 5,19,43,1,"birch_door[facing=east,half=upper,hinge=left,open=false,powered=false]"
 5,20,9,1,calcite
 5,20,10,13,white_concrete
@@ -833,7 +833,7 @@ y,z,x,n,block
 6,7,31,1,white_concrete
 6,7,43,1,calcite
 6,8,3,12,calcite
-6,8,15,1,light_gray_concrete
+6,8,15,1,white_concrete
 6,8,17,4,white_concrete
 6,8,24,1,white_concrete
 6,8,31,1,white_concrete
@@ -948,7 +948,7 @@ y,z,x,n,block
 6,18,35,1,"lantern[hanging=true,waterlogged=false]"
 6,18,43,1,calcite
 6,19,6,3,calcite
-6,19,9,1,light_gray_concrete
+6,19,9,1,white_concrete
 6,19,43,1,calcite
 6,20,9,1,calcite
 6,20,10,13,white_concrete

@@ -2243,7 +2243,8 @@ class Builder:
             mm = int(known[np.abs(known - 1000 * e["height"]).argmin()])
             xz = np.array([(e["x"], e["z"]), *e.get("via", [])], float)
             q = np.floor(self.layer_at(mm).settle(self.map.on(str(e["floor"])).forward(xz))).astype(int)
-            out.append((e["room"], self.table[mm], (int(q[0][1]), int(q[0][0])), tuple(int(v) for v in q[min(e.get("sill", 1), len(q) - 1)][::-1])))
+            sill = min(e.get("sill", 1), len(q) - 1)               # the point just outside the door; the one before is inside
+            out.append((e["room"], self.table[mm], *(tuple(int(v) for v in q[k][::-1]) for k in (max(sill - 1, 0), sill))))
         return out
 
     def ways_out(self, reach=9, deep=5):
@@ -2261,8 +2262,8 @@ class Builder:
             i = y - w.y0
             return 0 <= q[0] < label.shape[1] and 0 <= q[1] < label.shape[2] and label[i, q[0], q[1]] == main
 
-        def firm(q, y):                                  # out there: a floor, or ground no lower than a step
-            return w.kind(*q, y - 1) != "air" or self.ground[q] >= y - 1
+        def firm(q, y):                                  # out there: a floor, or ground that grounds.py can bring up to it
+            return w.kind(*q, y - 1) != "air" or self.ground[q] >= y - 3
 
         def through(q, d, y):
             """From here straight ahead into the open: the blocks passed, and those of them that are wall."""
@@ -2329,6 +2330,18 @@ class Builder:
                         w.put(*p, h - 1, LANDING, "floor")
                     if w.kind(*p, h + 2) == "air":
                         w.put(*p, h + 2, WALL_OUT, "wall")
+            for _, wall in lanes:                        # the lawn lies lower: a landing, and steps down to it
+                p = wall[-1][0] + dr, wall[-1][1] + dc
+                if w.kind(*p, h - 1) != "air" or self.ground[p] > h - 2:
+                    continue
+                w.put(*p, h - 1, LANDING, "floor")
+                for n in range(1, 5):
+                    p = p[0] + dr, p[1] + dc
+                    if w.kind(*p, h - n) != "air" or self.ground[p] > h - n:
+                        break
+                    w.put(*p, h - n, STEP.format(next(f for a, b, f in st.DIRS if (a, b) == (-dr, -dc))), "floor")
+                    if w.kind(*p, h - n - 1) == "air":
+                        w.put(*p, h - n - 1, LANDING, "floor")
             cells = sorted(wall[-1] for _, wall in lanes)
             self.hang(cells, h, 0 if dc else 1)
             self.door_cells.append((0, 0, "entrance", (cells, h)))
@@ -2421,7 +2434,11 @@ class Builder:
                         continue
                     if abs(ground[r0, c0] - y) < (6 if kind == "exterior" else 3.5):
                         pins.append((r0, c0, y))
-        for _, y, _, (r0, c0) in self.entrances():
+        for _, y, a, b in self.entrances():
+            step = np.array(b, float) - a
+            step /= max(np.abs(step).max(), 1)
+            r0, c0 = next((tuple(np.rint(b + step * k).astype(int).tolist()) for k in range(6)          # the first bit of ground before it
+                           if not built[tuple(np.clip(np.rint(b + step * k).astype(int), 0, np.array(self.shape) - 1))]), b)
             if 0 <= r0 < self.shape[0] and 0 <= c0 < self.shape[1] and not built[r0, c0] and abs(ground[r0, c0] - y) < 6:
                 pins.append((r0, c0, y))
         if pins:

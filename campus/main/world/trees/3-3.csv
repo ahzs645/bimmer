@@ -7,8 +7,10 @@ y,z,x,n,block
 0,24,44,16,tree:spruce
 0,33,42,20,tree:spruce
 0,40,41,19,tree:spruce
+5,1,38,1,air
 5,1,40,1,air
 5,43,2,1,air
+6,1,38,1,air
 6,1,40,1,air
 6,43,2,1,air
 7,39,6,1,"birch_leaves[distance=1,persistent=true,waterlogged=false]"
