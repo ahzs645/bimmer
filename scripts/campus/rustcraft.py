@@ -89,6 +89,8 @@ def translate(state, memo={}):                                                  
         wood = wood if wood != "oak" or body.startswith("oak") else "spruce"
         name = "door" if wood == "oak" else f"{wood}_door"
         name = ("open_" if props.get("open") == "true" else "") + name + ("_top" if props.get("half") == "upper" else "")
+    elif body.endswith("_trapdoor"):                    # lockers and rims: open, it stands where a shut door would
+        name = ("open_" if props.get("open") == "true" else "") + "willow_trapdoor"
     elif body.endswith(("_fence", "_fence_gate")) and name is None:
         name = "fence"
     elif name is None and (body.startswith("stripped_") or body.endswith("_wood")):
