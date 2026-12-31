@@ -43,6 +43,7 @@ import halls  # noqa: E402
 import square  # noqa: E402
 import layout  # noqa: E402
 import grounds  # noqa: E402
+import insides  # noqa: E402
 import drawn  # noqa: E402
 import outdoors  # noqa: E402
 import shells  # noqa: E402
@@ -671,6 +672,74 @@ def inside_its_own():
     return now[2, 2:4, 3:6].all() and now.sum() == 6
 
 
+def shell_entered(tmp):
+    """Houses measured only from outside. A door that is drawn, two wide, opens on a level sill, and three rows of windows
+    make three storeys with a corridor, rooms and stairs. Without a drawn door the one that is made is on the side of the
+    path. Their outsides keep their look but for the doors, and the audit walks all of it, and fails for a door bricked up."""
+    n, low, good = 80, 12, True
+    blocks = {"wall": "minecraft:bricks", "window-glass": "minecraft:glass"}
+
+    def house(storeys, door):
+        rows = [[s, s + 1.4, 3 * k + 1, 3 * k + 2.4] for k in range(storeys) for s in range(3, 40, 5)]
+        parts = [dict(shape="block", what="walls", ring=[[-22, -8], [22, -8], [22, 8], [-22, 8]], material="wall", **{"from": -3, "to": 3 * storeys + 2}),
+                 dict(shape="panes", what="windows", look="glass", line=[[22, 8], [-22, 8]], material="window-glass", panes=rows, out=0),
+                 dict(shape="panes", what="windows", look="glass", line=[[-22, -8], [22, -8]], material="window-glass", panes=rows, out=0)]
+        if door:
+            parts.append(dict(shape="panes", what="Doors at the front", look="door", line=[[22, -8], [22, 8]], material="wall", panes=[[7, 9, 0, 2.2]], out=0))
+        s = shells.Shell([dict(id="house", name="", building="99", on="site", origin=[40, 40], along=[1, 0], parts=parts)],
+                         lambda p: np.asarray(p, float), blocks, 0).lay()
+        y0, v, _ = s.volume()
+        y0 += low
+        full = np.zeros((60, *v.shape[1:]), bool)
+        full[y0:y0 + len(v)] = v > 0
+        g = types.SimpleNamespace(shape=(n, n), level1=low, names=["", "minecraft:bricks", "minecraft:grass_block"],
+                                  ids={"": 0, "minecraft:bricks": 1, "minecraft:grass_block": 2})
+        for k, w in dict(want=float(low), soft=True, touch=False, meet=-outdoors.BIG, ring=0, roof_over=outdoors.BIG, other=0).items():
+            setattr(g, k, np.full((n, n), w))
+        base = full.any(0)
+        here = np.s_[s.z0:s.z0 + base.shape[0], s.x0:s.x0 + base.shape[1]]
+        g.block, g.air = np.zeros((60, n, n), int), np.zeros((60, n, n), bool)
+        g.block[1:low] = 2
+        g.block[(slice(None), *here)] = np.where(full & ~ndimage.binary_erosion(full, np.ones((3, 3, 3))), 1, g.block[(slice(None), *here)])
+        g.soft[here], g.other[here] = ~base, base
+        g.id = types.MethodType(grounds.Grounds.id, g)
+        g.near_path = lambda x, z: abs(z - 10)                     # a path along the north
+        before = g.block.copy()
+        made = insides.Inside(g, s, full, base, full.argmax(0), low, "99").build()
+        g.hidden = np.zeros_like(g.air)
+        g.hidden[(slice(None), *here)] = ndimage.binary_erosion(full, np.ones((3, 3, 3)))
+        return g, made, before
+
+    def seen(g, made, shut=()):
+        """What the audit says of it."""
+        y, z, x = np.nonzero(g.block)
+        k = np.array([checks.kind_of(b) if b else (0, 0) for b in g.names])
+        rows = {(a, b, c): g.names[g.block[b, c, a]] for a, b, c in zip(x.tolist(), y.tolist(), z.tolist())}
+        rows.update({tuple(q): "minecraft:bricks" for q in shut})
+        lines = [f'{a},{b},{c},"{q}"' for (a, b, c), q in rows.items()]
+        (tmp / "blocks.csv").write_text("x,y,z,block\n" + "\n".join(lines) + "\n")
+        start = [2, low, 2]
+        empty = dict(nodes=[start], edges=[], rooms=[], inside=[], spaces=[], ramps=[], doors=[], origin=start, levels={}, paths=[])
+        (tmp / "places.json").write_text(json.dumps(dict(empty, shells=[dict(made, id="house")])))
+        (tmp / "stairs.json").write_text(json.dumps(dict(stairs=made["stairs"], lifts=[], unsolved=[])))
+        return audit(tmp)
+    for storeys, door in ((1, True), (3, True), (1, False)):
+        g, made, before = house(storeys, door)
+        report = made["report"]
+        first = report["doors"][0]
+        good &= report["storeys"] == storeys and first.get("assumed", False) != door and first["at"][1] == low and first["wide"] == 2
+        good &= first["at"][0] >= 60 if door else first["at"][2] < 40
+        good &= len(made["stairs"]) == storeys - 1 and (report["inner_doors"] > 10 if storeys == 3 else report["inner_doors"] == 0)
+        changed = (g.block != before) & ~g.hidden
+        changed[:low] = False
+        good &= all("_door" in g.names[k] for k in np.unique(g.block[changed])) and changed.sum() == 4
+        code, found = seen(g, made)
+        good &= code == 0 and not found["shells"]["lost"] and not found["stairs"]["broken"] + found["stairs"]["cut_off"]
+        code, found = seen(g, made, [q for q in made["doors"][0]])
+        good &= code != 0 and bool(found["shells"]["lost"])
+    return bool(good)
+
+
 def ground_traced(tmp):
     """Areas as PGMaps traces them: a lot with its lines, a walk that ends at the road, a crossing, a bed beside a walk."""
     box = lambda x0, z0, x1, z1: dict(type="Polygon", coordinates=[[[x0, z0], [x1, z0], [x1, z1], [x0, z1], [x0, z0]]])          # noqa: E731
@@ -813,6 +882,8 @@ def main():
     good &= check(canopied(), "a canopy leaves three clear blocks, a column leaves the door, plant stands on the roof")
     good &= check(inside_its_own(), "a wall with earth behind it is the room's own material, an outside face is not")
     good &= check(shell_closed(), "a building known only from outside is closed, hollow and square")
+    with tempfile.TemporaryDirectory() as tmp:
+        good &= check(shell_entered(Path(tmp)), "one can go into it, up its stairs and into its rooms, and a door bricked up is noticed")
     with tempfile.TemporaryDirectory() as tmp:
         good &= check(ground_traced(Path(tmp)), "traced roads, stalls, crossings and beds lie where they were traced")
     good &= check(offices_read(), "whose office a room is comes without the people in it")

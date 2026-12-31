@@ -392,7 +392,7 @@ from the 1 m LiDAR survey, or from PGMaps' and OpenStreetMap's lines laid on it.
 | 125 walking paths | PGMaps' revised network | drawn, checked by PGMaps |
 | Roads, car parks, stall lines, crossings, beds, ponds | PGMaps' traced areas; OpenStreetMap where nothing is traced ([below](#the-ground-as-it-was-traced)) | drawn from air photos by PGMaps |
 | About 6,400 trees | tops of the LiDAR canopy | place and height measured, **kind guessed from the height** |
-| Eight buildings without plans (residences, childcare, bioenergy, maintenance and others) | PGMaps' `outside/` ([below](#the-outside-of-the-buildings)) | walls, roofs and windows measured, turned square, **empty inside** |
+| Eight buildings without plans (residences, childcare, bioenergy, maintenance and others) | PGMaps' `outside/` ([below](#the-outside-of-the-buildings)) | walls, roofs, windows and doors measured, turned square, **everything inside is made up** ([below](#inside-the-buildings-nobody-drew)) |
 | The bridge | LiDAR surface over the bare earth | deck measured, parapet assumed |
 | Street lights, shelters, steps, ramps, fences, the loading bay of 03 and small things | PGMaps' `outdoor-pieces.json`, `loading-bay.json` and others ([below](#lights-shelters-and-small-things)) | place and size from PGMaps, which has them from photos and the survey; the blocks are ours |
 | Fire circle | PGMaps' courtyard: its place, and the two ways in between the benches | laid level with the path beside it; the slope runs round it |
@@ -422,8 +422,8 @@ PGMaps measured the outsides from the LiDAR survey and from photos. It comes in 
 **Buildings without floor plans** (`shells.py`): both residences, childcare, the power plant, bioenergy, facilities
 management, maintenance and the lab shed. They used to be plain boxes. Each is now turned square to the grid about its
 own middle, filled up to its real roofs, hollowed out, and given its windows and doors. That order leaves no hole,
-however the measured parts meet. Wings at an odd angle keep it. They are **empty inside and have no way in**,
-since nobody drew the inside. The dome north of the campus stands off our map. Were PGMaps to know nothing of a
+however the measured parts meet. Wings at an odd angle keep it. Their insides are
+[made up](#inside-the-buildings-nobody-drew), since nobody drew them. The dome north of the campus stands off our map. Were PGMaps to know nothing of a
 building, the LiDAR box would still come.
 
 **Buildings with floor plans** (`finish.py`, last step): the outside walls are brick, panels, siding or stone, by
@@ -463,6 +463,41 @@ The porch by the patio of 05 (mostly) and the small canopy at the office door of
 little further out than in life. The only lettering on these buildings, the words on the glass gable of 07, is too
 fine for blocks. `campus/outside.json` names the materials here too, but these pieces take a new one only with the
 next `make campus`.
+
+### Inside the buildings nobody drew
+
+One can go into all eight. **Everything inside is made up**, by rule, and kept plain (`insides.py`). `report.json`
+says so for each, under `undrawn`. Only the places of the doors and the heights of the windows come from PGMaps.
+
+| What | Rule |
+|---|---|
+| Doors | where PGMaps draws one, at most three blocks along the wall. Two leaves if the drawn one is 1.5 m or wider, on a level sill, with a path to it. The rest of a wide overhead door keeps its look |
+| A house without a door | gets one on the side nearest a path, not in a window. Only the north wing of residence 2 needed that: its door is **assumed** |
+| Floors | one at each door, and one under each row of windows: three or more windows on two sides, or one along half the house. Any other high window lights a hall. At least three blocks from floor to floor |
+| Stairs | two wide, three clear blocks over each step. Several flights turn back over each other in a well of their own |
+| Houses of three storeys or more | a corridor two wide down each straight wing, and rooms of three to seven blocks along it, each with a door. The walls between them avoid the windows. What is left over is open |
+| All others | open floors |
+| Light | a lantern every five blocks, on a bar under a high ceiling. Where a storey is only two blocks clear, a lit panel in the ceiling or the floor |
+
+| Building | Doors outside | Storeys | Rooms and halls | Flights |
+|---|---|---|---|---|
+| Residence 1 | 5 | 4 | 162 | 5 |
+| Residence 2 | 3, one assumed | 4 | 151 | 5 |
+| Bioenergy | 1 | 2 | 2 | 1 |
+| Facilities management | 2 | 2 | 2 | 1 |
+| Power plant | 2 | 1 | 1 | |
+| Maintenance | 5 | 1 | 1 | |
+| Lab shed | 2 | 1 | 1 | |
+| Childcare | 1 | 1 | 1 | |
+
+A residence is really about 2.9 m from floor to floor. That is a slab and two clear blocks here, so its rooms are low.
+Its two straight wings have the corridors; in residence 2 no way through leads from one wing to the other.
+Silos, containers and small sheds beside a building stay shut.
+
+These rooms are a list of their own in `places.json` (`shells`), not mixed with the rooms of the plans. `audit.py` goes
+through each leaf of each of their doors, level, and to every cell of their floors, and fails if one cannot be
+reached. The stairs are in `stairs.json` with the others, so both walkers climb them. Their routes also go to every
+storey, and through every door.
 
 ### Lights, shelters and small things
 

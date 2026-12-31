@@ -33,7 +33,7 @@ COLOUR = {
     "andesite": (196, 192, 184), "andesite_slab": (206, 202, 194), "stone_brick_slab": (178, 168, 160),
     "polished_deepslate": (92, 94, 100), "polished_deepslate_slab": (100, 102, 108), "stone_brick_wall": (120, 120, 120),
     "spruce_leaves": (62, 98, 62), "birch_leaves": (112, 148, 74), "spruce_log": (84, 62, 40), "birch_log": (214, 210, 200),
-    "sea_lantern": (250, 240, 170), "campfire": (240, 120, 40), "smooth_stone_slab": (190, 190, 186),
+    "sea_lantern": (250, 240, 170), "shroomlight": (244, 200, 130), "campfire": (240, 120, 40), "smooth_stone_slab": (190, 190, 186),
 }
 
 
@@ -53,7 +53,7 @@ OUTSIDE = {k: tuple(int(v[i:i + 2], 16) for i in (0, 2, 4)) for k, v in PALETTE.
     "stripped_spruce_log": (115, 89, 52), "glass": (150, 190, 205), "blue_stained_glass": (51, 76, 178), "gray_stained_glass": (76, 76, 76), "spruce_fence": (114, 84, 48),
     "spruce_slab": (114, 84, 48), "iron_bars": (110, 114, 113), "yellow_concrete": (240, 175, 21), "red_concrete": (142, 32, 32), "blue_concrete": (44, 46, 143),
     "orange_concrete": (224, 97, 0), "blue_terracotta": (74, 59, 91), "red_wool": (160, 39, 34), "white_wool": (233, 236, 236), "blue_wool": (53, 57, 157),
-    "green_wool": (84, 109, 27), "red_nether_brick_wall": (150, 24, 24), "birch_door": (216, 200, 150), "light_gray_wool": (142, 142, 134),
+    "green_wool": (84, 109, 27), "red_nether_brick_wall": (150, 24, 24), "birch_door": (216, 200, 150), "spruce_door": (106, 80, 48), "dark_oak_door": (75, 49, 24), "stone_stairs": (126, 126, 126), "light_gray_wool": (142, 142, 134),
     "stripped_oak_wood": (177, 144, 86), "red_terracotta": (143, 61, 47), "gray_wool": (63, 68, 72), "bricks": (151, 98, 83), "stripped_jungle_log": (172, 133, 85),
     "dark_oak_planks": (67, 43, 20), "warped_fence": (43, 105, 99), "mangrove_fence": (118, 54, 48), "glass_pane": (150, 190, 205), "light_blue_concrete": (36, 137, 199),
     "stripped_jungle_wood": (172, 133, 85), "bookshelf": (117, 95, 59), "oak_stairs": (162, 131, 79), "birch_fence": (192, 175, 121), "oak_log": (109, 85, 51),
