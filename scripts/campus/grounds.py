@@ -38,6 +38,7 @@ from scipy.sparse.csgraph import dijkstra
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import audit  # noqa: E402
+import canopies  # noqa: E402
 import drawn  # noqa: E402
 import facility  # noqa: E402
 import lidar  # noqa: E402
@@ -395,6 +396,7 @@ class Grounds:
         self.undrawn(); tick("buildings without plans")
         self.lines(); self.fire_circle(); self.ponds(); self.outdoors.prepare(); self.grade(); tick("paths and roads")
         self.lay_ground(); self.furniture(); self.outdoors.build(); tick("bridge, lights, shelters and fire circle")
+        self.canopies = canopies.build(self, self.root / source.PAGE, self.keep); tick("canopies and roof plant")
         self.plant(); tick("trees")
         self.fill_holes(); tick("holes")
         self.save(); tick("saved")
@@ -958,7 +960,8 @@ class Grounds:
             first = 0 if code == "main" else min(up)
             heights[code] = sorted((h - first, y) for h, y in up.items())
         np.savez_compressed(out / "plan.npz", plan=self.plan, codes=np.array(list(self.parts)), heights=json.dumps(heights),
-                            outside=json.dumps(shells.outside(self.root / source.PAGE, self.keep)))
+                            outside=json.dumps(shells.outside(self.root / source.PAGE, self.keep)),
+                            canopies=self.canopies - (0, base, 0))
         (out / "places.json").write_text(json.dumps(places))
         (out / "stairs.json").write_text(json.dumps(stairs, indent=0))
         (out / "paths.json").write_text(json.dumps(rows, indent=1))

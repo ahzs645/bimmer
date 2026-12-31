@@ -33,7 +33,7 @@ corrected first, and the blocks are laid out from the corrected plan.
 | 3 | `snap.py` | **Puts walls on whole blocks.** Each wall run gets one integer. All storeys are solved together, so walls stay stacked, and no room or corridor may close. |
 | 4 | `stairs.py` | **Re-plans every stair** (below). |
 | 5 | `build.py`, `square.py`, `fronts.py`, `garden.py` | Squares what is still slanted ([below](#no-warp-snap-to-straight)), then floors, walls, doors, stairs, lifts, rails, windows, seating, lamps, ground. Writes `blocks.csv` like the rest of this repo. |
-| 6 | `grounds.py`, `drawn.py`, `shells.py`, `outdoors.py`, `trees.py` | **Lays the whole site** on the LiDAR ground ([below](#the-ground-the-slopes-and-everything-between-the-buildings)). |
+| 6 | `grounds.py`, `drawn.py`, `shells.py`, `outdoors.py`, `canopies.py`, `trees.py` | **Lays the whole site** on the LiDAR ground ([below](#the-ground-the-slopes-and-everything-between-the-buildings)). |
 | 7 | `finish.py`, `campus/materials.json`, `campus/outside.json` | **Says what the rooms are made of** ([below](#materials)), and the [outside walls](#the-outside-of-the-buildings). |
 | 8 | `under.py` | **Fills the ground** down to bedrock, fences the edge, and digs the tunnel and the dungeon ([below](#under-the-campus)). |
 | 9 | `audit.py`, `walker/` | Proves you can walk it (below). |
@@ -396,11 +396,41 @@ building, the LiDAR box would still come.
 
 **Buildings with floor plans** (`finish.py`, last step): the outside walls are brick, panels, siding or stone, by
 building, place and height. `campus/outside.json` says which block stands for which of PGMaps' 101 materials. Change
-it and run `make campus-materials`. Three limits:
+it and run `make campus-materials`. Flat roofs stay as they are, since the same block is the ceiling below.
 
-* A block is one material all round, so an outside wall shows the same on the inside of the room.
-* Flat roofs stay as they are, since the same block is the ceiling below.
-* Canopies, roof plant and lettering on these buildings are not built.
+A block is one material all round, so an outside wall one block thick shows its brick or panels in the room too. Of
+the 25,500 wall faces that the rooms have on outside walls, 39 % belong to blocks that nobody sees from outside:
+earth, a second wall or a floor stands behind them. Those are now the room's own material (`inner` in `finish.py`),
+at no cost. The other 61 % stay, because every way out takes floor. A lining one block thick would have to stand
+in the room. It could go only where the room is four blocks deep there and has no window or door near: 16 % of the
+faces, for 1,190 m2 of floor, 3.5 % of all rooms. 27 % of the faces are in hallways, which would get narrower. We
+did not do that, nor give an outside wall a colour that PGMaps does not have, to please the room behind it.
+
+**What stands out of those buildings** (`canopies.py`): canopies, porches, deep roof edges, sunshades, raised roofs,
+plant rooms, ducts and stacks, from the same measured parts. One rule for all:
+
+* Parts that touch are one thing. It goes with the spot of its building that it is nearest to, turned square with
+  it, and its heights go with the storeys. Where ours are lower than in life, it comes down onto our roof.
+* It is filled in half blocks. Only what is half a block or more in two directions counts. A flat roof becomes a
+  slab at the nearest half block. Open frames and pergolas, railings, letters and thin pipes are left out.
+* Over a roof we build what rises from it, over open ground what hangs there. A long bare wall on a roof is one block
+  high, as the storey it belongs to in life is not in the plans. If less than half of a part would come out, none does.
+* At least three clear blocks stay over all ground, paths and terraces, and nothing goes before a window or on a door.
+  A canopy may move two blocks aside or one up for that. What is still in the way is left out. A flat roof with a door
+  onto it is a roof: things stand on it, but not within two blocks of the door.
+* A column stands only on lawn or paving under something we built, off the paths and away from doors, where the
+  way beside it stays two wide. Thin ones are fence or wall posts.
+* What touches nothing is left out. What is thick is hollow and has no way in, like the set-back top of 03, which
+  has no plan here.
+
+This gives 11,598 blocks, about half of them half blocks: 03's set-back top and teal eaves, 10's curved and V-shaped
+roofs, 14's lobby, two canopies and plant, 04's towers and stacks, 05's vault and glazed walk, 06's three canopies
+and roof edges, 08's piers and 09's sunshade. 21 columns and 30 stacks stand. In life there are many more columns:
+most hold an open frame that is too thin to build, or stand where our wall is.
+The porch by the patio of 05 (mostly) and the small canopy at the office door of 11 lie within our walls, which stand a
+little further out than in life. The only lettering on these buildings, the words on the glass gable of 07, is too
+fine for blocks. `campus/outside.json` names the materials here too, but these pieces take a new one only with the
+next `make campus`.
 
 ### Lights, shelters and small things
 

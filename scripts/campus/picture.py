@@ -57,6 +57,9 @@ OUTSIDE = {k: tuple(int(v[i:i + 2], 16) for i in (0, 2, 4)) for k, v in PALETTE.
     "dark_oak_planks": (67, 43, 20), "warped_fence": (43, 105, 99), "mangrove_fence": (118, 54, 48), "glass_pane": (150, 190, 205), "light_blue_concrete": (36, 137, 199),
     "stripped_jungle_wood": (172, 133, 85), "bookshelf": (117, 95, 59), "oak_stairs": (162, 131, 79), "birch_fence": (192, 175, 121), "oak_log": (109, 85, 51),
     "white_concrete": (222, 226, 226), "light_gray_concrete": (158, 158, 150), "polished_diorite": (192, 193, 194),
+    "cherry_slab": (226, 178, 172), "smooth_sandstone_slab": (223, 214, 170), "cut_sandstone_slab": (218, 207, 160), "cobblestone_slab": (127, 127, 127),
+    "warped_slab": (43, 105, 99), "mangrove_slab": (118, 54, 48), "jungle_slab": (160, 115, 80), "birch_slab": (192, 175, 121), "jungle_fence": (160, 115, 80),
+    "andesite_wall": (136, 136, 137), "diorite_wall": (189, 188, 189),
            "smooth_stone": (178, 178, 176), "white_terracotta": (214, 190, 172), "stone_bricks": (150, 146, 142)}
 
 
