@@ -279,15 +279,17 @@ because two rails that touch only at their tips let a player through. A rail tha
 would block a door or part one place from another is taken away again.
 A landing one block up from the floor gets one too: step off it, and the only way
 back is a jump.
-The campus has about 2,200 blocks of rail in its main part, 264 of them corner posts. In 14 places no rail
-fits: it would stand in the headroom of a stair or in the way. Minecraft takes no health for a fall of three.
+The campus has about 2,200 blocks of rail in its main part, about 260 of them corner posts. In 17 places no rail
+fits: it would stand in the headroom of a stair or in the way. There, too, `rims()` closes the edge itself, so the way along
+it stays as wide as it was. No edge over a drop of two blocks or more is left open, but for the edge of a lawn.
 Where a landing has another flight close under its edge, `rims()` stands an open iron trapdoor on
 the landing's own rim: three sixteenths thick, waist high, out of the way of the heads below, and no hand can
 shut it. It is two high where a step leads down onto it, and goes on beside the last step of the flight below. The search for a stairwell also prefers a layout that has no such edge (`unguarded()`), and a well that
 ends up with one is searched again, shy of any landing that would hang over the next flight (`hangs()` in `stairs.py`).
 
 Slots between a landing and a wall are floored over, and holes beside a flight
-that one could step into and not leave are filled.
+that one could step into and not leave are filled. A strip of floor a whole block under the seats on every side,
+as in 07-212, gets half a block (`low_rows()`): one could step down to it, but only a jump led out.
 
 ### A closed outside
 
@@ -411,16 +413,40 @@ leads to every floor one can walk on. New pieces of the same kinds come in with 
 | What | How it is built |
 |---|---|
 | 167 street lights, of fourteen kinds | iron poles with sea lanterns, 4 to 18 blocks high as measured; those in car parks on a stone foot. Nine more stand off our map or have no room |
-| Outdoor steps | Nine of PGMaps' 21 flights as half-block steps with their rails. The other twelve touch a building or a wall that stands a little elsewhere here: there the walk goes up as a steep path |
+| Outdoor steps | All of PGMaps' 21 flights and the ramp at Neyoh: 19 flights and the ramp by `outdoors.py`, two with the building they belong to ([below](#steps-out-of-doors)) |
 | Two garden bridges | spruce planks with a hump and rails; the ground goes on beside them |
 | Bus shelter | timber and glass, a bench, and a twisted roof made of half blocks between its four measured corners |
 | Two bike shelters, by the bus loop and by 08 | green posts under smoked glass; lockers at the bus loop |
 | Garden entrance, shed, gazebo, office trailer | the entrance has its deck and the gazebo is open; the huts are closed and **empty inside** |
 | Rotary pavilion, arbour, sculpture | the garden's walks go on under the first two |
 | Loading bay of 03 | a yard two blocks under floor 1, a ramp and steps up to it, and closed dock gates. The door between the docks opens |
-| Ramp at the west door of Neyoh | it rises 0.3 m in life, so here it is one half-block step, two wide, with a rail |
 | Yard fences | iron bars or boards on the lawn only, open at each gate and wherever a road or a walk goes through |
 | Small things | 23 hydrants, 17 benches, 12 stop signs, 6 help phones, 5 flag poles, 5 power poles, 4 entrance signs, boulders, bushes, hedges, low garden walls, and 14 raised beds. They stand on the lawn, never on a way; the raised beds also on gravel |
+
+### Steps out of doors
+
+PGMaps gives each flight a foot, a head, a width and the number of its steps, which it counted on photos. It takes 0.15 m
+a step, and so do we: **the height of a flight is assumed, not measured**. The survey's ground is smoothed, and shows many a
+short flight as nearly flat. A flight rises by its steps, or by what the ground climbs if that is more: half a block for
+every 0.5 m, so no jump is needed. Like the ramp, it is two blocks wide or wider, has a level landing at both ends, and gets its rail.
+
+* **With its building.** Residences, childcare and maintenance were turned square to the grid (`shells.py`). A flight
+  at such a front turns and moves with it.
+* **The smallest shift.** If a wall, a door, a roof, water or another thing is in the way there, the whole flight moves to
+  the nearest free place, eight blocks at most. The ground must climb there too, and a walk, a door or a front must
+  be near both ends. It may be only as long as its climb needs, or two wide if it was wider.
+* **One after another.** A flight that starts where another ends goes on from where that one ended here.
+* **Joined.** An end that meets no walk gets one, round the rails and not over the steps.
+* **Closed at a drop.** Where PGMaps has no rail and the ground beside a step lies more than a block lower, an open iron trapdoor
+  closes the edge of the step, as indoors. That is three blocks.
+* **With the building's own steps.** The steps of the dock of 03 are part of its loading bay, and those west of 08 are a stair of `build.py`.
+
+`flights_moved` in `report.json` lists how many blocks each one moved. The furthest are the
+childcare front (4.2) and the ramp at Neyoh (3.6), where the steps and the ramp share a small court. `make campus-check` walks each
+of them both ways, as it does the ramps indoors.
+
+Other steep stretches stay steep paths. PGMaps counts no steps there, and most are trails in the woods or lie
+beside a wall, where the survey smears the ground.
 
 ### How a slope becomes blocks
 
@@ -434,8 +460,8 @@ leads to every floor one can walk on. New pieces of the same kinds come in with 
 3. **Grading.** Paths and roads change by at most half a block from one block to
    the next, and grass by at most one, cutting and filling in equal parts. The
    doors are fixed points. So every path can be walked without a jump.
-4. **Surface.** Paths are andesite, roads deepslate, and stretches too steep for
-   half blocks are stone brick steps.
+4. **Surface.** Paths are andesite, roads deepslate. Steps, and stretches as steep as steps,
+   are stone brick.
 5. **Doors.** Each outside door and outdoor stair gets the easiest walk to the
    nearest path. All 89 are joined.
 
@@ -729,6 +755,7 @@ By hand: unzip `unbc-campus.zip` into the `saves` folder of the game (`~/.local/
 
 * Rustcraft has other blocks. `rustcraft.py` names the nearest one in shape and colour for each of ours (85 kinds in all) and stops
   if a block has none. Stairs stay stairs, doors doors. Chests are empty and spawners are missing there.
+  It has no trapdoor either: the 35 or so edges that an open iron one closes ([above](#rails-guards-and-pits)) stay open there.
 * **It does not run on our web page.** Rustcraft has a browser version, but that one only joins a running
   server. A page on GitHub Pages is files and nothing else. The Minecraft version does play in the browser, as before.
 * `make campus-keep` reads Minecraft saves only. What you build in Rustcraft stays in that world.

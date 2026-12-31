@@ -262,7 +262,7 @@ def other_game(tmp):
                     cells, i = cells + [0] * length, i + 1
             c = (corner + slot) * 16 - lo
             back[tuple(slice(v, v + 16) for v in c)] = np.array(cells, np.uint8).reshape(16, 16, 16)
-    good = check((back == vol).all() and not told["left_out"], f"a world of Rustcraft holds the same {told['blocks']} blocks")
+    good = check((back == vol).all() and set(told["left_out"]) <= rustcraft.NOTHING and sum(told["left_out"].values()) < 3, f"a world of Rustcraft holds the same {told['blocks']} blocks")
     shapes = [b for b in pieces.read_blocks(out / "blocks.csv").values() if "_stairs" in b or "_door" in b]
     return good & check(all(("stairs" in b) == ("stairs" in rustcraft.translate(b)[0]) for b in shapes), "stairs are stairs there, and doors doors")
 
@@ -544,7 +544,7 @@ def outdoors_stand():
     def lawn():
         g = types.SimpleNamespace(root=Path("/nowhere"), shape=(n, n), level1=low, lamps=[], report={}, names=[""], ids={"": 0})
         for k, v in dict(want=float(low), kind=0, touch=False, hard=False, soft=True, keep_clear=False, bridge=False, valid=True,
-                         roof_over=outdoors.BIG, pin=-outdoors.BIG, paint=0, feet=low).items():
+                         roof_over=outdoors.BIG, pin=-outdoors.BIG, meet=-outdoors.BIG, other=0, paint=0, feet=low, true=low).items():
             setattr(g, k, np.full((n, n), v))
         g.block, g.air = np.zeros((60, n, n), int), np.zeros((60, n, n), bool)
         g.id = types.MethodType(grounds.Grounds.id, g)
@@ -567,11 +567,14 @@ def outdoors_stand():
         good &= o.report["shelters"] == [kind] and (names[head] == checks.AIR).all() and (len(z) > 0) == (kind not in ("shed", "trailer", "rotary", "sculpture"))
         good &= not (g.soft & g.hard).any()
     g, o = lawn()
-    o.pieces = dict(ramps=[dict(id="up", foot=[20.5, 40], head=[30.5, 41], width=2, rise=1.6, rail="teal")],
+    g.want = np.clip(low + (np.arange(n) - 30) * .16, low, low + 1.5) * np.ones((n, 1))
+    g.true, g.kind[36:45, 24:28], g.kind[36:45, 43:47] = g.want, 2, 2
+    o.pieces = dict(ramps=[dict(id="up", foot=[30.5, 40], head=[40.5, 41], width=2, rise=1.6, rail="teal")],
                     lights=[dict(kind="road", at=[60.5, 60.5], toward=90)])
     o.prepare(); o.build()
     # Steps up a bank of three blocks, half a block at a time, with a rail on both sides, and a bridge with a hump.
     h, p = lawn()
+    h.kind[36:45, [27, 28, 39, 40, 41]] = 2                 # the walks that its steps join
     h.want = np.clip(low + (np.arange(n) - 30) / 2, low, low + 3) * np.ones((n, 1))
     p.pieces = dict(stairs=[dict(id="bank", foot=[31, 40.5], head=[36, 40.5], width=2, steps=18, rail="grey")],
                     bridges=[dict(id="hump", **{"from": [30.5, 60.5], "to": [38.5, 60.5]}, width=2, rise=1)])
@@ -580,6 +583,7 @@ def outdoors_stand():
         up = h.pin[z][h.pin[z] > -outdoors.BIG]
         good &= len(up) > 6 and np.abs(np.diff(up)).max() <= 1
     good &= p.report["flights"] == ["bank"] and p.report["bridges"] == ["hump"] and h.pin[40].max() == 2 * low + 6
+    good &= flights_find_room(lawn, low)
     # A yard with a fence: no gap but its gate, and none on a road through it.
     y, q = lawn()
     y.kind[:, 40:43] = 1
@@ -593,6 +597,86 @@ def outdoors_stand():
     lamp = np.argwhere(g.block == g.ids["minecraft:sea_lantern"])
     good &= way[0] == 2 * low and way[-1] == 2 * low + 3 and set(np.diff(way)) <= {0, 1} and "warped_fence" in "".join(g.names)
     return bool(good and len(lamp) == 1 and lamp[0][0] == low + 10 and lamp[0][2] == 61)
+
+
+def flights_find_room(lawn, low):
+    """Steps with a wall in their way stand beside it; those at a building that was turned turn with it; the next flight goes on
+    where the last one ended; ground that shows no climb still gets the steps that were counted; and none where no walk leads."""
+    good, run = True, lambda o, name: np.array(next(r["cells"] for r in o.ramps if r["name"] == name))                              # noqa: E731
+    def slope(wall=None):
+        g, o = lawn()
+        g.want = np.clip(low + (np.arange(80) - 30) / 2, low, low + 3) * np.ones((80, 1))
+        g.true, g.kind[30:55, 24:28], g.kind[30:55, 39:43] = g.want, 2, 2
+        if wall:
+            g.soft[wall] = False
+        return g, o
+    bank = dict(id="bank", foot=[31, 40.5], head=[37, 40.5], width=2, steps=18, rail="grey")
+    g, o = slope(np.s_[38:42, 33:36])
+    o.pieces = dict(stairs=[bank])
+    o.prepare()
+    way = run(o, "bank")
+    up = [int(g.pin[z, x]) for x, _, z in way]
+    good &= o.report["flights"] == ["bank"] and 2 <= o.report["flights_moved"]["bank"] <= 4 and all(g.soft[z, x] for x, _, z in way)
+    good &= up[0] == 2 * low and up[-1] == 2 * low + 6 and set(np.diff(up)) <= {0, 1} and len(o.closed) > 8 and not (o.closed & o.lanes)
+    g, o = slope(np.s_[25:60, 29:38])                       # a wall right across the whole bank: no steps, and nothing half done
+    o.pieces = dict(stairs=[bank])
+    o.prepare()
+    good &= list(o.report["flights_without_a_place"]) == ["bank"] and (g.pin == -outdoors.BIG).all() and not o.closed
+    g, o = slope()                                          # the survey has the building askew, the flight at its front too
+    a = np.radians(12)
+    g.survey = types.SimpleNamespace(local=lambda x, z: (x, z))
+    o.shells = [(sh.box(37, 36, 45, 45), lambda p: np.array([41, 40.5]) + (np.asarray(p) - (41, 40.5)) @ np.array([[np.cos(a), -np.sin(a)], [np.sin(a), np.cos(a)]]))]
+    o.fronts = lambda: o.shells
+    askew = lambda x, z: (np.array([41, 40.5]) + (np.array([x, z]) - (41, 40.5)) @ np.array([[np.cos(a), np.sin(a)], [-np.sin(a), np.cos(a)]])).tolist()      # noqa: E731
+    o.pieces = dict(stairs=[dict(bank, foot=askew(31, 40.5), head=askew(37, 40.5))])
+    o.prepare()
+    way = run(o, "bank")
+    good &= {z for _, z in o.lanes} == {40, 41} and way[0, 0] < 31 and "flights_moved" not in o.report
+    g, o = lawn()                                           # flat by the survey, but there are six steps, and four more after a landing
+    g.kind[36:45, 26:30], g.kind[36:45, 41:46] = 2, 2
+    o.pieces = dict(stairs=[dict(id="two", foot=[36.5, 40.5], head=[39, 40.5], width=2, steps=4),
+                            dict(id="one", foot=[32, 40.5], head=[35, 40.5], width=2, steps=6)])
+    o.prepare()
+    one, two = ([int(g.pin[z, x]) for x, _, z in run(o, k)] for k in ("one", "two"))
+    good &= one[-1] - one[0] == 2 and two[-1] - two[0] == 1 and abs(two[0] - one[-1]) <= 1 and o.report["flights"] == ["one", "two"]
+    x, z = max(o.lanes, key=lambda q: (q[1], -q[0]))        # and where the ground beside a step was dug away, its edge is closed
+    g.feet[z + 1, x] = low - 3
+    o.edges()
+    good &= o.report["edges_of_steps"] == 1 and sum("iron_trapdoor[facing=north" in b and q[::2] == (x, z) for q, b in o.blocks.items()) == 1
+    return bool(good)
+
+
+def edges_closed():
+    """A strip of floor a block under the seats on every side gets half a block, and one walks out of it again. And an edge over
+    a drop where no rail had room is closed on the edge itself, the way along it as wide as it was."""
+    def house():
+        w = build.World((12, 12), -8, 8)
+        b = types.SimpleNamespace(world=w, report={}, rows=set(), open_edges=[], flights=[], grand=[])
+        for name in ("low_rows", "open_sides", "rims", "rim_sides"):
+            setattr(b, name, types.MethodType(getattr(build.Builder, name), b))
+        return w, b
+    main = lambda w: (lambda label: label == np.bincount(label[label >= 0]).argmax())(checks.flood(*w.codes()).transpose(1, 2, 0))      # noqa: E731
+    w, b = house()
+    for r, c in np.ndindex(12, 12):
+        w.put(r, c, -1, "minecraft:tuff", "floor")
+        if not (r == 5 and 3 <= c <= 8):
+            w.put(r, c, 0, "minecraft:oak_planks", "floor")
+            b.rows.add((r, c))
+    good = not main(w)[8, 5, 5]
+    b.low_rows()
+    good &= b.report["low_rows"] == 1 and main(w)[8, 5, 3:9].all()
+    w, b = house()
+    for r, c in np.ndindex(12, 12):
+        if r == 5 or c > 8:
+            w.put(r, c, -1, "minecraft:tuff", "floor")
+    b.open_edges = [(5, 4, 0)]
+    before = main(w)[8].sum()
+    b.rims()
+    shut = {(r, c): w.names[w.block[8, r, c]] for r, c in np.argwhere(w.block[8]).tolist()}
+    good &= b.report["rails"]["left open"] == 0 and before == main(w)[8].sum() == 45
+    good &= all(sum("trapdoor" in shut.get(q, "") for q in ((5, c), (4, c), (6, c))) == 2 for c in range(1, 9))      # both sides of the bridge
+    good &= all((8, c) not in shut for c in (10, 11)) and "facing=east" in shut[8, 9]
+    return bool(good)
 
 
 def shell_closed():
@@ -711,6 +795,7 @@ def main():
     with tempfile.TemporaryDirectory() as tmp:
         good &= plan_amended(Path(tmp)) & edits_survive(Path(tmp)) & earth_kept(Path(tmp)) & other_game(Path(tmp)) & either_game(Path(tmp))
     good &= check(outdoors_stand(), "shelters, a ramp, steps, a bridge, a fence and a light stand level and open")
+    good &= check(edges_closed(), "a low strip between seats is raised, and an edge without room for a rail is closed")
     good &= check(shell_closed(), "a building known only from outside is closed, hollow and square")
     with tempfile.TemporaryDirectory() as tmp:
         good &= check(ground_traced(Path(tmp)), "traced roads, stalls, crossings and beds lie where they were traced")

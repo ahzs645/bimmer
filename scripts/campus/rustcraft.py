@@ -73,6 +73,7 @@ SAME = set("""dirt coarse_dirt gravel clay stone bedrock cobblestone glass glass
     terracotta mycelium podzol ice packed_ice blue_ice snow obsidian basalt furnace torch""".split())
 SAME |= {f"{c}_{k}" for c in COLOURS for k in ("wool", "concrete", "terracotta", "stained_glass", "stained_glass_pane", "carpet")} - {"white_wool"}
 SAME |= {f"{w}_{k}" for w in WOODS for k in ("log", "planks", "stairs", "slab", "leaves", "fence_gate")}
+NOTHING = {"iron_trapdoor"}       # no thin plate there that stops anyone: the few edges that one closes (rims() in build.py) stay open
 FULL = {"slab": "", "stone_slab": "polished_stone", "hewn_stone_slab": "hewn_stone", "slate_slab": "polished_slate", "limestone_slab": "limestone"}
 
 

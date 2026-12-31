@@ -359,7 +359,7 @@ class Builder:
         self.lifts(); self.free_doors(); self.reconcile(again=True); self.free_doors()
         self.reconcile(again=True); self.free_doors(); self.pair_doors(); self.tiers(); self.close_slots(); self.fill_traps()
         self.seal(last=True); self.free_doors()
-        fronts.close(self, cover, moved, WALL_IN); self.free_doors(); self.seal(last="again"); self.guards(); self.fill_traps(deep=True); self.rims(); tick("lifts and rails")
+        fronts.close(self, cover, moved, WALL_IN); self.free_doors(); self.seal(last="again"); self.low_rows(); self.guards(); self.fill_traps(deep=True); self.rims(); tick("lifts and rails")
         self.windows(); self.free_doors(); garden.plant(self); self.lamps(); tick("seating, windows and lamps")
         self.save(out); tick("saved")
 
@@ -1708,12 +1708,7 @@ class Builder:
             for i in over:
                 if mount(near[i], y, slab):
                     tally["over the drop"] += 1
-                elif all(walk(m, y) for m, _ in back) and not door and not step and not w.held(*p, y) \
-                        and not self.blocks_way(*p, y) and (*p, y) not in rails:
-                    rails[(*p, y)] = 1
-                    w.put(*p, y, "minecraft:iron_bars", "keep")
-                    tally["narrow"] += 1
-                else:
+                else:                                # rims() closes it on the edge itself
                     tally["left open"] += 1
                     self.open_edges.append((*p, y))
         # Round an outside corner two rails touch only at their tips, and a person fits
@@ -1789,10 +1784,26 @@ class Builder:
                         break
         return out
 
+    def open_sides(self):
+        """The sides on which one still walks off a floor and falls two blocks or more, or on to a ledge that leads nowhere:
+        no rail had room there, or it had to be taken away again. The edge of a lawn may end as it likes."""
+        w, n = self.world, len(self.world.block)
+        label = audit.flood(*w.codes()).transpose(1, 2, 0)[:n]
+        lawn = [i for i, name in enumerate(w.names) if "grass_block" in name]
+        floor = np.isin(w.use, [w.KINDS.index(k) for k in ("floor", "landing", "wall", "roof", "glass")]) & ~np.isin(w.block, lawn)
+        air, listed, out = w.use == w.KINDS.index("air"), set(self.open_edges), []
+        for i, r, c in np.argwhere(floor[:-2] & air[1:-1] & air[2:] & (label[1:-1] == np.bincount(label[label >= 0]).argmax())).tolist():
+            y = i + 1 + w.y0
+            for d, (a, b, _) in enumerate(st.DIRS):
+                if all(w.kind(r + a, c + b, y + k) == "air" for k in (1, 0, -1)) and (w.kind(r + a, c + b, y - 2) == "air" or (r, c, y) in listed):
+                    out.append(((r, c, y), d))
+        return out
+
     def rims(self):
         """The edge of a landing that a flight passes close under has no room for a rail over the drop.
         There an iron trapdoor stands open on the landing's own rim: three sixteenths thick, waist high,
-        and no hand can shut it. It goes on beside the last step of the flight below, where no walk crosses:
+        and no hand can shut it. So does every other edge that was left open: it takes no room from the way
+        along it. It goes on beside the last step of the flight below, where no walk crosses:
         an end there would catch who comes back up. And it is two high where a step leads down onto it,
         for one walks off that step over the top of a single one."""
         w = self.world
@@ -1811,6 +1822,15 @@ class Builder:
                     rim[(*n, y), i] = None
                 if "_stairs" in name(*n, y) and w.kind(r, c, y + 1) == "air":
                     rim[(r, c, y + 1), i] = None
+        taken, left = {q for q, _ in rim}, 0
+        for q, i in self.open_sides():
+            if (q, i) not in rim:
+                if q in taken:                                  # a cell holds one of them: the second hangs across the same edge
+                    q, i = (q[0] + st.DIRS[i][0], q[1] + st.DIRS[i][1], q[2]), (i + 2) % 4
+                left += q in taken
+                rim.update({} if q in taken else {(q, i): None})
+                taken.add(q)
+        self.report.setdefault("rails", {})["left open"] = left
         for (r, c, y), i in rim:
             w.block[y - w.y0, r, c] = w.id(f"minecraft:iron_trapdoor[facing={st.DIRS[(i + 2) % 4][2]},half=bottom,open=true,"
                                            "powered=false,waterlogged=false]")
@@ -2384,6 +2404,21 @@ class Builder:
                         w.put(*q, y - 1, "minecraft:oak_planks", "floor")
                         break
         self.report["tier_columns"] = n
+        self.rows = set(seats)
+
+    def low_rows(self):
+        """A strip of floor between rows of seats, a whole block under them on every side: one steps down to it and
+        does not get back up without a jump. It gets half a block of its own."""
+        w = self.world
+        K, F = w.codes()
+        label = audit.flood(K, F)
+        low = {int(label[c, i, r]) for c, i, r, deep in audit.traps(K, label)
+               if deep == 1 and any((r + a, c + b) in self.rows for a in (-1, 0, 1) for b in (-1, 0, 1))}
+        for c, i, r in np.argwhere(np.isin(label, sorted(low))).tolist():
+            y = i + w.y0
+            if all(w.kind(r, c, y + k) == "air" and not w.held(r, c, y + k) for k in (0, 1, 2)) and K[c, i, r] == audit.AIR:
+                w.put(r, c, y, "minecraft:oak_slab[type=bottom,waterlogged=false]", "floor")
+        self.report["low_rows"] = len(low)
 
     def windows(self):
         """Glaze the walls that face the open air where the source's shell has panes, as high as they
