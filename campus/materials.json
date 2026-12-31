@@ -21,9 +21,35 @@
   {"name": "06: cream walls, olive carpet, a maple runner in the white ceiling, red rails", "seen": "IMG_8806-8935, 9143-9363; storey 1 not seen", "building": ["06"], "wall": "smooth_quartz", "rail": "mangrove_fence", "stairs": "oak_stairs", "landing": "light_gray_concrete", "slab": "oak_slab"},
   {"name": "06, halls", "building": ["06"], "use": ["hall"], "floor": "light_gray_concrete", "ceiling": "white_concrete", "runner": ["stripped_oak_wood", 4]},
   {"name": "06, storey 3: both stairs stand in glass", "seen": "IMG_8856, 8878", "building": ["06"], "storey": ["3"], "use": ["hall"], "screen": "stripped_oak_wood"},
-  {"name": "Landing 06-202: salmon linoleum, blue-grey along the walls", "seen": "IMG_9160", "rooms": ["06-202"], "floor": "white_terracotta", "border": ["clay", 1]},
   {"name": "06, storey 3: blue wall with framed windows", "seen": "IMG_8814-8834, 9327-9363", "storey": ["3"], "between": ["06-342", "06-344", "06-346", "06-348", "06-350", "06-354"], "wall": "light_blue_concrete", "window": "stripped_oak_wood"},
-  {"name": "06, storey 2: maple front of the theatre", "seen": "IMG_9193-9214", "storey": ["2"], "between": ["06-213"], "wall": "stripped_jungle_wood"},
-  {"name": "06, storey 3: lockers across from the blue wall", "seen": "IMG_8806-8812", "storey": ["3"], "wall": "smooth_quartz", "low": "cyan_concrete", "across": ["06-346", "06-348"]}
- ]
+  {"name": "06, storey 2: maple front of the theatre", "seen": "IMG_9193-9214", "storey": ["2"], "between": ["06-213"], "wall": "stripped_jungle_wood"}
+ ],
+ "measured": {
+  "about": "Which block stands for which material of PGMaps' halls (halls.py). By name; `floors`, `ceilings` and `columns` say where one is another block there; `slabs` what a ceiling at half a block is made of. \"\": not drawn.",
+  "blocks": {
+   "hall-tile": "polished_diorite", "pale-floor": "polished_diorite", "polished-floor": "smooth_stone", "slate-band": "tuff", "green-slate": "tuff",
+   "hall-carpet": "light_gray_wool", "corridor-carpet": "light_gray_wool", "grey-carpet": "light_gray_wool", "brown-carpet": "light_gray_concrete", "carpet-strip": "tuff",
+   "lounge-carpet": "white_terracotta", "entrance-carpet": "gray_wool", "lobby-lino": "white_terracotta", "lobby-border": "clay",
+   "plaster": "smooth_quartz", "white-wall": "white_concrete", "cream-wall": "smooth_quartz", "sand-wall": "smooth_sandstone", "pale-green-wall": "smooth_quartz",
+   "grey-blue-wall": "clay", "blue-wall": "light_blue_concrete", "rust-panel": "orange_terracotta", "hall-concrete": "smooth_stone", "grey-stone": "andesite", "pale-base": "smooth_stone",
+   "rubble-stone": "cobblestone", "birch-panel": "birch_planks", "yellow-panel": "stripped_oak_wood", "cedar-boards": "stripped_oak_wood", "light-fir": "birch_planks",
+   "red-glulam": "stripped_jungle_wood", "glulam": "stripped_oak_wood", "timber-rail": "stripped_oak_wood", "plywood-ceiling": "birch_planks", "ceiling-tile": "smooth_quartz",
+   "timber-window": "glass", "teal-window": "glass", "indoor-glass": "glass", "window-glass": "glass", "roof-glass": "glass", "white-steel": "white_stained_glass",
+   "dark-louvres": "cyan_terracotta", "black-cap": "", "theatre-carpet": "gray_wool", "theatre-riser": "gray_wool", "dark-table": "dark_oak_planks",
+   "teal-locker": "cyan_concrete", "black-steel": "gray_concrete", "mat-blue": "blue_terracotta", "safety-yellow": "yellow_concrete"
+  },
+  "walls": {"theatre-riser": ""},
+  "columns": {
+   "hall-concrete": "smooth_stone", "glulam": "stripped_oak_log[axis=y]", "red-glulam": "stripped_jungle_log[axis=y]", "light-fir": "stripped_birch_log[axis=y]",
+   "oxide-steel": "stripped_mangrove_log[axis=y]", "dark-green-steel": "dark_prismarine", "white-steel": "smooth_quartz", "birch-panel": "stripped_birch_log[axis=y]", "timber-rail": "", "grey-steel": ""
+  },
+  "ceilings": {"white-steel": "", "hall-concrete": "", "white-wall": "", "cream-wall": "", "light-fir": "", "birch-panel": "", "roof-glass": "", "indoor-glass": "", "cedar-boards": ""},
+  "slabs": {"birch_planks": "birch_slab", "smooth_quartz": "smooth_quartz_slab"},
+  "frames": {"timber-rail": "stripped_oak_wood", "glass-frame": "smooth_quartz"},
+  "tops": {"birch-panel": "birch_slab", "dark-table": "dark_oak_slab", "hall-concrete": ""},
+  "doors": {"birch": "birch_door", "glazed": "acacia_door", "blue": "warped_door", "brown": "spruce_door"},
+  "lockers": "iron_trapdoor",
+  "raked": {"rooms": ["06-213"], "seat": ["smooth_stone", "smooth_stone_slab"], "carpet": ["polished_deepslate", "polished_deepslate_slab"]},
+  "through": ["cobblestone"]
+ }
 }

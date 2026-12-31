@@ -2519,6 +2519,7 @@ class Builder:
         places["origin"] = [int(v) for v in base]
         places["levels"] = {str(h): int(y - w.y0 - base[1]) for h, y in self.table.items()}
         (out / "places.json").write_text(json.dumps(places))
+        (out / "settle.pkl").write_bytes(pickle.dumps(dict(map=self.map, shifts={l.key: l.shift for l in self.layers})))      # for halls.py
         (out / "stairs.json").write_text(json.dumps(dict(stairs=[r for r in rows if r["option"]],
                                                          unsolved=[r for r in rows if not r["option"]]), indent=0))
         label = {-2200: "B", -1000: "1-low", 0: "1", 1000: "1-high", 3000: "2-gallery", 4400: "2", 7400: "3",

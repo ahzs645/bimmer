@@ -40,6 +40,7 @@ sys.path.insert(0, str(HERE))
 import audit  # noqa: E402
 import drawn  # noqa: E402
 import facility  # noqa: E402
+import halls  # noqa: E402
 import lidar  # noqa: E402
 import shells  # noqa: E402
 import source  # noqa: E402
@@ -959,6 +960,8 @@ class Grounds:
             heights[code] = sorted((h - first, y) for h, y in up.items())
         np.savez_compressed(out / "plan.npz", plan=self.plan, codes=np.array(list(self.parts)), heights=json.dumps(heights),
                             outside=json.dumps(shells.outside(self.root / source.PAGE, self.keep)))
+        self.report["named"] = halls.named(places, self.root / source.PAGE)
+        halls.keep(self, self.root / source.PAGE)
         (out / "places.json").write_text(json.dumps(places))
         (out / "stairs.json").write_text(json.dumps(stairs, indent=0))
         (out / "paths.json").write_text(json.dumps(rows, indent=1))
