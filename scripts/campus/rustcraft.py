@@ -10,7 +10,8 @@ blocks.csv and the earth of under.py, the way `docs/reference/architecture/saves
 
 Its blocks are not Minecraft's. BLOCKS says which one stands for which: always one of the same
 shape, so that every stair and door works, and the one nearest in colour: the same name is often
-another shade there (its light_gray_concrete is Minecraft's smooth stone).
+another shade there (its light_gray_concrete is Minecraft's smooth stone). The mean colours of the
+pictures of both games were compared for this, December 2026.
 """
 from __future__ import annotations
 
@@ -40,14 +41,14 @@ FRONT = {"north": 0, "east": 1, "south": 2, "west": 3}
 
 BLOCKS = {
     "grass_block": "grass", "smooth_stone": "light_gray_concrete", "polished_andesite": "polished_stone", "andesite": "stone",
-    "polished_diorite": "limestone", "smooth_quartz": "wool", "light_gray_concrete": "gray_concrete", "stripped_oak_wood": "larch_planks", "oak_planks": "larch_planks", "stone_bricks": "hewn_stone", "mossy_stone_bricks": "hewn_stone",
+    "polished_diorite": "calcite", "smooth_quartz": "wool", "light_gray_concrete": "gray_concrete", "stripped_oak_wood": "larch_planks", "oak_planks": "larch_planks", "stone_bricks": "hewn_stone", "mossy_stone_bricks": "hewn_stone",
     "polished_deepslate": "polished_slate", "deepslate": "slate", "deepslate_bricks": "slate", "deepslate_tiles": "polished_slate",
-    "chiseled_deepslate": "chiseled_slate", "tuff": "slate", "granite": "red_sandstone", "bricks": "brick_wall",
-    "moss_block": "moss", "mossy_cobblestone": "cobblestone", "warped_planks": "cyan_terracotta", "mangrove_planks": "red_terracotta",
+    "chiseled_deepslate": "chiseled_slate", "tuff": "quay_stone", "granite": "red_sandstone", "bricks": "brick_wall",
+    "moss_block": "moss", "mossy_cobblestone": "cobblestone", "warped_planks": "cyan_concrete", "mangrove_planks": "red_terracotta",
     "waxed_copper_block": "copper_block", "waxed_oxidized_copper": "cyan_terracotta", "gilded_blackstone": "gold_ore",
     "polished_blackstone": "polished_gloomrock", "polished_blackstone_bricks": "polished_gloomrock", "smooth_basalt": "basalt",
     "amethyst_block": "geodestone", "prismarine": "cyan_terracotta", "prismarine_bricks": "light_blue_terracotta",
-    "dark_prismarine": "cyan_concrete", "sea_lantern": "glowcrystal", "shroomlight": "glowcrystal", "brown_mushroom_block": "brown_terracotta",
+    "dark_prismarine": "cyan_concrete", "sea_lantern": "lighthouse_lantern", "shroomlight": "lighthouse_lantern", "brown_mushroom_block": "terracotta",
     "red_mushroom_block": "red_terracotta", "mushroom_stem": "white_terracotta", "bone_block": "limestone", "emerald_block": "green_concrete",
     "white_wool": "wool", "blast_furnace": "lit_furnace", "smoker": "lit_furnace", "spawner": "polished_basalt", "amethyst_cluster": "azure_cluster",
     # Railings: panes of dark glass for bars, and the one fence there is for every wood.
@@ -61,8 +62,10 @@ BLOCKS = {
     "polished_deepslate_slab": "slate_slab", "stone_brick_stairs": "hewn_stone_stairs", "polished_deepslate_stairs": "slate_stairs",
     "deepslate_brick_stairs": "slate_stairs", "stone_stairs": "stone_stairs", "cobblestone_stairs": "cobblestone_stairs",
     # Out of doors: gravel walks, brick, panels, stall lines and hydrants.
-    "diorite": "limestone", "diorite_slab": "limestone_slab", "polished_diorite_slab": "limestone_slab", "polished_andesite_slab": "stone_slab",
-    "smooth_sandstone": "sandstone", "cut_sandstone": "sandstone", "cherry_planks": "pink_terracotta", "red_nether_brick_wall": "cobblestone_low_wall",
+    "diorite": "calcite", "diorite_slab": "limestone_slab", "polished_diorite_slab": "limestone_slab", "polished_andesite_slab": "stone_slab",
+    "smooth_sandstone": "limestone", "cut_sandstone": "limestone", "cherry_planks": "white_terracotta",
+    "birch_planks": "willow_planks", "jungle_planks": "larch_planks", "stripped_jungle_log": "larch_planks", "stripped_spruce_log": "spruce_planks",
+    "iron_block": "tin_block", "gray_concrete": "polished_gloomrock", "cyan_terracotta": "quay_stone", "red_nether_brick_wall": "cobblestone_low_wall",
     "smooth_quartz_stairs": "limestone_stairs", "smooth_quartz_slab": "limestone_slab", "quartz_stairs": "limestone_stairs",
 }
 SAME = set("""dirt coarse_dirt gravel clay stone bedrock cobblestone glass glass_pane bookshelf ladder water campfire chest calcite sand
@@ -82,7 +85,7 @@ def translate(state, memo={}):                                                  
     name, way = BLOCKS.get(body) or (body if body in SAME else None), 0
     wood = next((w for w in ("dark_oak", *WOODS) if body.removeprefix("stripped_").startswith(w + "_")), "oak")
     if body.endswith("_door"):
-        wood = wood if wood != "oak" or body.startswith("oak") else "spruce"
+        wood = "willow" if wood == "birch" else wood if wood != "oak" or body.startswith("oak") else "spruce"     # its birch is brown
         name = "door" if wood == "oak" else f"{wood}_door"
         name = ("open_" if props.get("open") == "true" else "") + name + ("_top" if props.get("half") == "upper" else "")
     elif body.endswith(("_fence", "_fence_gate")) and name is None:

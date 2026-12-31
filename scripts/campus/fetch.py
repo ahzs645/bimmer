@@ -30,7 +30,9 @@ FILES = [PAGE + n for n in (
 # What came later, where the commit has it. A name that ends in / is all the .json files of a folder.
 NEWER = ["scripts/indoor-maps/lidar_roofs.py"] + [PAGE + n for n in (
     "outdoor-pieces.json", "loading-bay.json", "outside/", "building-materials.json", "campus-roads.json", "campus-site.json",
-    "campus-gardens.json", "campus-scenery.json", "campus-marks.json", "outdoor-seats.json", "closed-areas.json")]
+    "campus-gardens.json", "campus-scenery.json", "campus-marks.json", "outdoor-seats.json", "closed-areas.json",
+    "indoor-halls.json", "indoor-materials.json", "locker-banks.json", "door-leaves.json", "door-looks.json", "room-names.json",
+    "room-windows.json", "lift-doors.json")]
 
 
 def git(folder, *args, text=True):
