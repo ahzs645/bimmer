@@ -5,7 +5,7 @@ Laboratory (11), and the ground between them.
 
 - `world/07/2.csv` is building 07, floor 2. `world/ground/`
   is the open ground in tiles, `world/trees/` one line per tree, and
-  `world/undrawn/` the buildings nobody has plans for.
+  `world/undrawn/` the buildings nobody has plans for (their insides are made up).
 - `world/rooms.csv` lists every room and where it is.
 - `edits/` is what people added. **Change this one.** The rest is generated.
 - `layout/` remembers where each wall went, so an update leaves the others alone.

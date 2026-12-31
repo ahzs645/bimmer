@@ -16,7 +16,7 @@ where they stand, then builds everything between them:
    neighbouring cells differ by more than a slab: the whole network is walkable
    without a jump by construction. Every outside door gets a walk to it.
 4. **What stands on it**: trees at their measured place and height, buildings
-   nobody has drawn as plain shapes, the bridge, the fire circle, and street lights,
+   nobody has drawn (shells.py, with an inside of insides.py), the bridge, the fire circle, and street lights,
    shelters, ramps and a loading bay (outdoors.py).
 """
 from __future__ import annotations
@@ -474,12 +474,12 @@ class Grounds:
         self.report["ground_shift"] = [round(float(v), 1) for v in np.percentile(off[ring], [5, 50, 95])]
 
     def undrawn(self):
-        """Buildings PGMaps has no floors for, nothing invented inside: as PGMaps has measured their outsides, and
-        any other that the LiDAR sees as walls and a roof."""
+        """Buildings PGMaps has no floors for: as PGMaps has measured their outsides, with an inside that is made up
+        (insides.py), and any other that the LiDAR sees as walls and a roof, with none."""
         s, page = self.survey, self.root / source.PAGE
         wall, roof = self.id("minecraft:white_terracotta"), self.id("minecraft:light_gray_concrete")
         self.other = np.zeros(self.shape, np.uint8)
-        self.others, known = {}, np.zeros(self.shape, bool)
+        self.others, self.insides, known = {}, [], np.zeros(self.shape, bool)
         if (page / "outside").is_dir():
             known, self.others = shells.build(self, page, self.keep)
             known = ndimage.binary_dilation(known, iterations=3)
@@ -517,16 +517,24 @@ class Grounds:
                                   at=[int(v) for v in at])
             self.soft &= ~here
 
-    def near_lines(self, lines, reach):
-        """Cells within `reach` metres of any of the lines (in metres)."""
-        if not lines:
-            return np.zeros(self.shape, bool)
+    def from_lines(self, lines):
+        """Blocks from every cell to the nearest of the lines (in metres)."""
         q = np.concatenate([self.to_cells(along(*leg)) for leg in lines])
         mark = np.ones(self.shape, bool)
         c = np.floor(q).astype(int)
         ok = (c >= 0).all(1) & (c[:, 0] < self.shape[1]) & (c[:, 1] < self.shape[0])
         mark[c[ok][:, 1], c[ok][:, 0]] = False
-        return ndimage.distance_transform_edt(mark) <= reach * self.scale
+        return ndimage.distance_transform_edt(mark)
+
+    def near_lines(self, lines, reach):
+        """Cells within `reach` metres of any of the lines (in metres)."""
+        return self.from_lines(lines) <= reach * self.scale if lines else np.zeros(self.shape, bool)
+
+    def near_path(self, x, z):
+        """Blocks from a cell to the walking network: for a door that nobody drew."""
+        if not hasattr(self, "path_field"):
+            self.path_field = self.from_lines([(self.survey.local(*a), self.survey.local(*b)) for _, legs in network(self.root)[0].values() for a, b in legs])
+        return self.path_field[z, x]
 
     def lines(self):
         page = self.root / source.PAGE
@@ -941,6 +949,17 @@ class Grounds:
                 name = label if code == "main" else f"{code}-{1 + list(part.report['feet']).index(label)}"
                 views[name] = [int(y + part.shift[1] - base), *map(int, (*box[:, [0, 2]].min(0), *box[:, [0, 2]].max(0)))]
         self.report["spawn"][1] -= base
+        # The buildings without plans, whose insides are made up: a list of their own, so that nobody takes them for rooms of
+        # the plans. The audit asks for every door, stair and room in it, and the walkers go there.
+        lower = lambda cells: [[x, y - base, z] for x, y, z in cells]                                            # noqa: E731
+        for i in self.insides:
+            i["report"]["feet"] = [y - base for y in i["report"]["feet"]]
+            for d in i["report"]["doors"]:
+                d["at"][1] -= base
+        places["shells"] = [dict(id=i["id"], number=i["number"], doors=[lower(d) for d in i["doors"]],
+                                 rooms=[{**r, "cells": lower(r["cells"])} for r in i["rooms"]]) for i in self.insides]
+        stairs["stairs"] += [{**s, "path": lower(s["path"]), "second": lower(s["second"]), "middle": lower(s["middle"])}
+                             for i in self.insides for s in i["stairs"]]
         places["ramps"] += [{**q, "cells": [(x, y - base, z) for x, y, z in q["cells"]]} for q in self.outdoors.ramps]
         self.report["outdoors"] = self.outdoors.report
         rows, places["paths"] = self.walks()

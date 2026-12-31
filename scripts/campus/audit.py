@@ -260,6 +260,30 @@ def ajar(K, places):
     return shut, narrow, wide
 
 
+def shells(places, label, main, number, links):
+    """The buildings whose insides are made up (insides.py): what cannot be walked of them. Each leaf of each door is
+    gone through, level, from one side to the other, and every cell of every room is reached.
+    Returns that, and a walk through each door for the physics engine."""
+    bad, walks = [], []
+    joined = lambda p, q: number[p] >= 0 and number[q] >= 0 and (links[number[p], number[q]] or links[number[q], number[p]])      # noqa: E731
+    for s in places.get("shells", []):
+        for i, door in enumerate(s["doors"], 1):
+            for x, y, z in door:
+                ways = [((x - a, y, z - b), (x, y, z), (x + a, y, z + b)) for a, b in ((1, 0), (0, 1))]
+                way = next((w for w in ways if label[w[1]] == main and joined(w[0], w[1]) and joined(w[1], w[2])), None)
+                if way:
+                    walks.append(dict(id=f"door {s['number']} {i} at {x},{y},{z}", path=[list(p) for p in way]))
+                else:
+                    bad.append((s["id"], "door", [x, y, z]))
+        for r in s["rooms"]:
+            lost = [c for c in r["cells"] if label[tuple(c)] != main]
+            if lost or not r["cells"]:
+                bad.append((s["id"], f"room {r['number']}", *lost[:1]))
+        if not s["doors"] or not s["rooms"]:
+            bad.append((s["id"], "no way in" if not s["doors"] else "no room"))
+    return bad, walks
+
+
 def main():
     out = Path(sys.argv[1])
     K, F, grass = load(out / "blocks.csv")
@@ -269,6 +293,9 @@ def main():
         K[shafts] = AIR
     label, links, number = flood(K, F, graph=True)
     places = json.loads((out / "places.json").read_text())
+    for s in places.get("shells", []):                       # asked for the same as all other rooms and doors, and more: shells()
+        places["inside"] = places["inside"] + s["rooms"]
+        places["doors"] = places["doors"] + s["doors"]
     stairs = json.loads((out / "stairs.json").read_text())
     count = collections.Counter(int(label[tuple(p)]) for p in places["nodes"] if p and label[tuple(p)] >= 0)
     main_piece = count.most_common(1)[0][0]
@@ -352,6 +379,8 @@ def main():
                     if len(r["cells"]) < 2 or any(number[tuple(p)] < 0 or number[tuple(q)] < 0 or not both[number[tuple(p)], number[tuple(q)]] for p, q in zip(r["cells"], r["cells"][1:]))
                     or any(K[tuple(p)] not in (AIR, SLAB, DOOR) for p in r["cells"])]
     result["ramps"] = dict(total=len(ramps), broken=broken_ramps)
+    lost_shells, through = shells(places, label, main_piece, number, links)
+    result["shells"] = dict(total=len(places.get("shells", [])), doors=len(through), rooms=sum(len(s["rooms"]) for s in places.get("shells", [])), lost=lost_shells)
     # Real walks for the physics engine: from the grass to every stair and to
     # rooms spread over every storey.
     outside = np.argwhere(np.pad(grass, ((0, 0), (1, 0), (0, 0)))[:, :-1] & (label == main_piece))
@@ -371,6 +400,9 @@ def main():
                 walks += tours(number, links, c[0], [(f"path {p['id']} {p['name']}", c[-1]),
                                                      (f"path {p['id']} {p['name']}, middle", c[len(c) // 2])])
         walks += [dict(id=f"ramp {r['name']}", path=r["cells"]) for r in ramps if len(r["cells"]) > 1]
+        walks += tours(number, links, start, [(f"building {s['number']} {s['id']}, storey {r['storey']}", tuple(r["cells"][len(r["cells"]) // 2]))
+                                              for s in places.get("shells", []) for r in {r["storey"]: r for r in s["rooms"]}.values()
+                                              if label[tuple(r["cells"][len(r["cells"]) // 2])] == main_piece]) + through
         (out / "tours.json").write_text(json.dumps(dict(tours=walks)))
     (out / "audit.json").write_text(json.dumps(result, indent=1))
     print(f"stairs    {result['stairs']['total']}: unsolved {result['stairs']['unsolved']}, "
@@ -389,6 +421,10 @@ def main():
           f"{len({r[:2] for r in fronts})} are open to the hall")
     if ramps:
         print(f"ramps     {len(ramps) - len(broken_ramps)} of {len(ramps)} walked from end to end {broken_ramps or ''}")
+    if places.get("shells"):
+        n = result["shells"]
+        print(f"shells    {n['total']} buildings nobody drew inside: {n['doors']} door leaves gone through, {n['rooms']} rooms, "
+              f"{len(lost_shells)} places that cannot be reached {lost_shells[:5] or ''}")
     if paths:
         print(f"paths     {len(paths) - len(torn)} of {len(paths)} joined to the buildings without a jump")
     if "-v" in sys.argv:
@@ -420,7 +456,7 @@ def main():
         for r in result["earth"]:
             print("  earth", *r)
     return bool(result["stairs"]["unsolved"] or result["stairs"]["cut_off"] or apart or broken or lost or torn or blind or result["traps"]
-                or result["drafts"] or result["earth"] or broken_ramps or not len(outside))
+                or result["drafts"] or result["earth"] or broken_ramps or lost_shells or not len(outside))
 
 
 if __name__ == "__main__":

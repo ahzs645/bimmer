@@ -1,4 +1,4 @@
-"""The buildings with no floor plans, from the outside: residences, childcare, plants, workshops.
+"""The buildings with no floor plans: residences, childcare, plants, workshops.
 
 PGMaps has measured them in the LiDAR survey and in photos (`outside/*.json`): walls, roofs, windows
 and doors, each in the axes of its own building. Here one becomes blocks in four steps:
@@ -6,7 +6,8 @@ and doors, each in the axes of its own building. Here one becomes blocks in four
 1. It is turned to stand square to the grid, about its middle. Parts within ten degrees of
    square to the rest are made square; a wing that really stands at an angle keeps it.
 2. Everything it encloses is filled, up to and with the roofs, half a block at a time.
-3. It is hollowed out. So it is closed, however the parts met, and empty inside: nobody drew what is in it.
+3. It is hollowed out. So it is closed, however the parts met. Nobody drew what is in it: what one finds
+   there is made up, by insides.py.
 4. Windows and doors go into its outer blocks, as many blocks wide and high as in life, rounded.
 """
 from __future__ import annotations
@@ -18,6 +19,7 @@ import numpy as np
 from scipy import ndimage
 from scipy.spatial import ConvexHull
 
+import insides
 import source
 
 M = "minecraft:"
@@ -47,6 +49,9 @@ class Blocks:
             light = rgb(self.real[name]["light"]) if name in self.real else rgb("9e9e9e")
             self.named[name] = min(PALETTE, key=lambda b: ((rgb(PALETTE[b]) - light) ** 2).sum())
         return M + self.named[name]
+
+    def light(self, name):
+        return rgb(self.real[name]["light"]).mean() if name in self.real else 128
 
 
 def covers(ring, x, z):
@@ -88,7 +93,7 @@ class Shell:
         there = to_cells(o + 5 * along) - to_cells(o - 5 * along)
         square = np.round(np.arctan2(there[1], there[0]) / (np.pi / 2)) * (np.pi / 2)
         self.turn = square - np.arctan2(along[1], along[0])
-        self.o, self.floor1, self.parts = o, floor1, []
+        self.o, self.floor1, self.parts, self.ways = o, floor1, [], []
         for g in groups:
             way = np.arctan2(g["along"][1], g["along"][0]) + self.turn
             near = np.round(way / (np.pi / 2)) * (np.pi / 2)
@@ -98,6 +103,7 @@ class Shell:
             at = self.middle + (c * d[0] - s * d[1], s * d[0] + c * d[1])
             c, s = np.cos(way), np.sin(way)
             self.parts += [(p, at, np.array([[c, s], [s, -c]])) for p in g["parts"] if p.get("only") != "simple" and not g.get("months")]
+            self.ways += [(p, at, np.array([[c, s], [s, -c]])) for p in g["parts"] if insides.is_door(p)]        # a door may be in one of two models only
         ends = np.concatenate([q[:, :2] for p in self.parts for q in self.corners(*p)])
         self.x0, self.z0 = np.floor(ends.min(0)).astype(int) - 2
         self.w, self.d = np.ceil(ends.max(0)).astype(int) + 3 - (self.x0, self.z0)
@@ -385,6 +391,7 @@ def separate(groups, reach=9.0):
 def build(ground, page, keep):
     """Put them all on the site. Returns the cells they cover."""
     g, blocks = ground, Blocks(page, keep)
+    g.insides = []
     covered, report = np.zeros(g.shape, bool), {}
     z, x = np.mgrid[0:g.shape[0], 0:g.shape[1]] + .5
     for number, groups in sorted(groups_of(page).items()):
@@ -446,5 +453,11 @@ def build(ground, page, keep):
             covered[rr[base], cc[base]] = True
             g.soft[rr[base], cc[base]] = False
             q = np.argwhere(base).mean(0) if base.any() else (0, 0)
-            report[some[0]["id"]] = dict(blocks=int(base.sum()), height=int(ys[-1] + 1 - level), at=[int(q[1] + shell.x0), int(q[0] + shell.z0)])
+            here = report[some[0]["id"]] = dict(blocks=int(base.sum()), height=int(ys[-1] + 1 - level), at=[int(q[1] + shell.x0), int(q[0] + shell.z0)])
+            whole = np.zeros((len(g.block), *full.shape[1:]), bool)
+            whole[y0:y0 + len(full)] = full[:len(whole) - y0]
+            made = insides.Inside(g, shell, whole, base, lowest, g.level1 + shift, number).build()
+            if made:
+                here["inside"] = made["report"]
+                g.insides.append(dict(made, id=some[0]["id"]))
     return covered, report
