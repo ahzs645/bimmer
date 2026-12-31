@@ -685,6 +685,31 @@ def edges_closed():
     return bool(good)
 
 
+def entrance_opened():
+    """An outside wall a block in front of the doors one is led in by: it gets doors two wide, one walks out, and a second go does nothing."""
+    w = build.World((40, 20), -4, 8)
+    b = types.SimpleNamespace(world=w, report={}, door_cells=[], hung=set(), shape=(40, 20), ground=np.zeros((40, 20), int),
+                              entrances=lambda: [("front", 0, (6, 3), (6, 9)), ("back", 0, (0, 1), (-9, 1))])
+    b.indoors = lambda: np.broadcast_to((np.arange(12) - 4 < 3)[:, None, None] & (np.arange(20) < 9), w.block.shape)
+    for name in ("ways_out", "hang", "drafts"):
+        setattr(b, name, types.MethodType(getattr(build.Builder, name), b))
+    for r, c in np.ndindex(40, 20):
+        w.put(r, c, -1, "minecraft:dirt", "floor")
+        if c < 9:
+            w.put(r, c, 3, "minecraft:stone", "roof")
+            for y in range(3) if r in (0, 39) or c in (0, 6, 8) else ():
+                w.put(r, c, y, "minecraft:stone", "wall")
+    b.hang([(6, 6), (7, 6)], 0, 0)
+    for c, y in ((6, 0), (6, 1), (8, 0), (8, 1)):          # there is another way in, far away
+        w.drop(37, c, y)
+    good = w.kind(6, 8, 0) == "wall"
+    b.ways_out()
+    good &= b.report["entrances"] == {"front": "doors, 2 wide", "back": "no way"} and b.door_cells[0][3] == ([(6, 8), (7, 8)], 0)
+    was = w.block.copy()
+    b.ways_out()
+    return bool(good) and b.report["entrances"]["front"] == "open" and (w.block == was).all()
+
+
 def shell_closed():
     """A house that PGMaps measured only from outside: closed all round, hollow, a window in it, and square to the grid."""
     a = np.radians(9)
@@ -965,6 +990,7 @@ def main():
     good &= check(outdoors_stand(), "shelters, a ramp, steps, a bridge, a fence and a light stand level and open")
     good &= check(canopied(), "a canopy leaves three clear blocks, a column leaves the door, plant stands on the roof")
     good &= check(inside_its_own(), "a wall with earth behind it is the room's own material, an outside face is not")
+    good &= check(entrance_opened(), "a main way in that ends before the outside wall gets doors in it")
     good &= check(edges_closed(), "a low strip between seats is raised, and an edge without room for a rail is closed")
     good &= check(shell_closed(), "a building known only from outside is closed, hollow and square")
     with tempfile.TemporaryDirectory() as tmp:

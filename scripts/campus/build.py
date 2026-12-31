@@ -359,7 +359,7 @@ class Builder:
         self.lifts(); self.free_doors(); self.reconcile(again=True); self.free_doors()
         self.reconcile(again=True); self.free_doors(); self.pair_doors(); self.tiers(); self.close_slots(); self.fill_traps()
         self.seal(last=True); self.free_doors()
-        fronts.close(self, cover, moved, WALL_IN); self.free_doors(); self.seal(last="again"); self.low_rows(); self.guards(); self.fill_traps(deep=True); self.rims(); tick("lifts and rails")
+        fronts.close(self, cover, moved, WALL_IN); self.free_doors(); self.ways_out(); self.free_doors(); self.seal(last="again"); self.low_rows(); self.guards(); self.fill_traps(deep=True); self.rims(); tick("lifts and rails")
         self.windows(); self.free_doors(); garden.plant(self); self.lamps(); tick("seating, windows and lamps")
         self.save(out); tick("saved")
 
@@ -2234,6 +2234,106 @@ class Builder:
                     self.between.add((int(z), int(x), int(i) + w.y0))
                     there = int(back[there])
 
+    def entrances(self):
+        """The ways in that PGMaps leads people by: (room, height of the floor, the block inside, the block outside)."""
+        known, out = np.array(sorted(self.table)), []
+        for e in self.plan.get("entrances", ()):
+            if "height" not in e:
+                continue
+            mm = int(known[np.abs(known - 1000 * e["height"]).argmin()])
+            xz = np.array([(e["x"], e["z"]), *e.get("via", [])], float)
+            q = np.floor(self.layer_at(mm).settle(self.map.on(str(e["floor"])).forward(xz))).astype(int)
+            out.append((e["room"], self.table[mm], (int(q[0][1]), int(q[0][0])), tuple(int(v) for v in q[min(e.get("sill", 1), len(q) - 1)][::-1])))
+        return out
+
+    def ways_out(self, reach=9, deep=5):
+        """Every entrance leads out of doors. Straightened, an outside wall may stand a block or two in front of the doors
+        it had: who came through them stood before a wall. There it gets doors too, two wide if there is room."""
+        w = self.world
+        kinds, faces = w.codes()
+        kinds[kinds == audit.LADDER] = audit.AIR
+        label = audit.flood(kinds, faces).transpose(1, 2, 0)[:w.block.shape[0]]
+        main = np.bincount(label[label >= 0]).argmax()
+        _, sky, _ = self.drafts()
+        self.report["entrances"] = told = {}
+
+        def on(q, y):
+            i = y - w.y0
+            return 0 <= q[0] < label.shape[1] and 0 <= q[1] < label.shape[2] and label[i, q[0], q[1]] == main
+
+        def firm(q, y):                                  # out there: a floor, or ground no lower than a step
+            return w.kind(*q, y - 1) != "air" or self.ground[q] >= y - 1
+
+        def through(q, d, y):
+            """From here straight ahead into the open: the blocks passed, and those of them that are wall."""
+            way, wall = [], []
+            for n in range(1, deep + 1):
+                p = q[0] + d[0] * n, q[1] + d[1] * n
+                if not (0 <= p[0] < self.shape[0] and 0 <= p[1] < self.shape[1]) or w.held(*p, y) or w.held(*p, y + 1):
+                    return None
+                body = {w.kind(*p, y), w.kind(*p, y + 1)}
+                if body == {"air"} and sky[y - w.y0, p[0], p[1]]:
+                    return (way, wall) if wall and firm(p, y) else None
+                if not body <= {"air", "wall"} or on(p, y):
+                    return None
+                way.append(p)
+                if "wall" in body:
+                    wall.append(p)
+            return None
+
+        for name, y, a, b in self.entrances():
+            near = [(abs(i) + abs(j), (a[0] + i, a[1] + j), y + k) for i in range(-2, 3) for j in range(-2, 3) for k in (0, 1, -1)
+                    if on((a[0] + i, a[1] + j), y + k)]
+            if not near:
+                told[name] = "no floor there"
+                continue
+            _, q, h = min(near, key=lambda v: (v[0] + 2 * abs(v[2] - y), v[1:]))
+            seen, line, out = {(q, h): 0}, [(q, h)], False
+            for q, h in line:                            # a queue: who is not out after a few steps has no way
+                if sky[h - w.y0, q[0], q[1]]:
+                    out = True
+                    break
+                if seen[q, h] < np.hypot(b[0] - a[0], b[1] - a[1]) + reach:
+                    for dr, dc, _ in st.DIRS:
+                        for k in (0, 1, -1):
+                            p = (q[0] + dr, q[1] + dc), h + k
+                            if on(*p) and p not in seen:
+                                seen[p] = seen[q, h] + 1
+                                line.append(p)
+            if out:
+                told[name] = "open"
+                continue
+            to, found = np.array(b, float) - a, []
+            for (q, h), steps in seen.items():
+                for dr, dc, _ in st.DIRS:
+                    if steps > 6 or to @ (dr, dc) < .6 * np.hypot(*to):
+                        continue
+                    one = through(q, (dr, dc), h)
+                    if not one:
+                        continue
+                    aside = abs((q[0] - b[0]) * dc - (q[1] - b[1]) * dr)
+                    for s in (1, -1):
+                        side = q[0] + dc * s, q[1] + dr * s
+                        two = through(side, (dr, dc), h) if on(side, h) else None
+                        two = two if two and len(two[0]) == len(one[0]) and two[1][-1] == (one[1][-1][0] + dc * s, one[1][-1][1] + dr * s) else None
+                        found.append((3 * len(one[1]) + len(one[0]) + steps + 2 * aside - 6 * bool(two), q, (dr, dc), h, [one, two] if two else [one]))
+            if not found:
+                told[name] = "no way"
+                continue
+            _, q, (dr, dc), h, lanes = min(found, key=lambda v: v[:4])
+            for way, wall in lanes:
+                for p in way[:way.index(wall[-1])] + [wall[-1]]:
+                    for k in (0, 1):
+                        w.drop(*p, h + k)
+                    if w.kind(*p, h - 1) not in ("floor", "landing"):
+                        w.put(*p, h - 1, LANDING, "floor")
+                    if w.kind(*p, h + 2) == "air":
+                        w.put(*p, h + 2, WALL_OUT, "wall")
+            cells = sorted(wall[-1] for _, wall in lanes)
+            self.hang(cells, h, 0 if dc else 1)
+            self.door_cells.append((0, 0, "entrance", (cells, h)))
+            told[name] = f"doors, {len(cells)} wide"
+
     def keep_way_out(self, q):
         """Hold the floor that leads from a landing out of the stairwell, so
         the next flight cannot cut the landing off as an island."""
@@ -2321,6 +2421,9 @@ class Builder:
                         continue
                     if abs(ground[r0, c0] - y) < (6 if kind == "exterior" else 3.5):
                         pins.append((r0, c0, y))
+        for _, y, _, (r0, c0) in self.entrances():
+            if 0 <= r0 < self.shape[0] and 0 <= c0 < self.shape[1] and not built[r0, c0] and abs(ground[r0, c0] - y) < 6:
+                pins.append((r0, c0, y))
         if pins:
             pins = np.array(pins)
             mark = np.ones(self.shape, bool)
@@ -2522,7 +2625,8 @@ class Builder:
             x, h, z = feet((r, c, y))
             near = min((abs(p[0] - x) + abs(p[2] - z), k["number"]) for k in inside if k["storey"] == storey for p in k["cells"])
             ramps.append(dict(name=f"by {near[1]}", storey=storey, cells=[feet(p) for p in way]))
-        return dict(nodes=nodes, edges=edges, rooms=rooms, inside=inside, spaces=spaces, ramps=ramps,
+        ways = [dict(name=n, at=feet((*a, y)), out=feet((*b, y))) for n, y, a, b in self.entrances()]
+        return dict(nodes=nodes, edges=edges, entrances=ways, rooms=rooms, inside=inside, spaces=spaces, ramps=ramps,
                     doors=[[feet((*q, y)) for q in cells] for *_, (cells, y) in self.door_cells])
 
     def save(self, out):

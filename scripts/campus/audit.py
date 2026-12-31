@@ -161,6 +161,39 @@ def tours(ids, links, start, goals):
     return out
 
 
+def ways_in(places, K, label, main, number, both, ground, more=14):
+    """The main ways in, each walked from inside to the first place out of doors. A door that is reached from
+    inside only, with a wall before it, is found here: the way out is then the long one, round by another door."""
+    ways, astray = [], []
+    if not places.get("entrances"):
+        return ways, astray
+    x, y, z = np.nonzero(number >= 0)
+    at = np.empty((len(x), 3), int)
+    at[number[x, y, z]] = np.stack([x, y, z], 1)
+    height = K.shape[1] - 1 - (K[:, ::-1] != AIR).argmax(1)               # the highest block of each column
+    free = height[at[:, 0], at[:, 2]] < at[:, 1]
+    if ground.exists():
+        feet = np.load(ground)["feet"]
+        ok = (at[:, 2] < feet.shape[0]) & (at[:, 0] < feet.shape[1])
+        free[ok] |= feet[at[ok, 2], at[ok, 0]] == at[ok, 1]
+    good = label[tuple(at.T)] == main
+    for e in places["entrances"]:
+        far = np.where(good, np.hypot(at[:, 0] - e["at"][0], at[:, 2] - e["at"][2]) + 2 * np.abs(at[:, 1] - e["at"][1]), np.inf)
+        i = int(far.argmin())
+        limit = np.hypot(e["at"][0] - e["out"][0], e["at"][2] - e["out"][2]) + more
+        dist, back = dijkstra(both, directed=False, indices=i, unweighted=True, limit=limit, return_predecessors=True)
+        j = int(np.where(free & good, dist, np.inf).argmin())
+        if far[i] > 5 or not (free[j] and np.isfinite(dist[j])):
+            astray.append((e["name"], e["at"]))
+            continue
+        way = []
+        while j >= 0:
+            way.append(at[j].tolist())
+            j = int(back[j])
+        ways.append(dict(id=f"entrance {e['name']}", path=way))
+    return ways, astray
+
+
 def find(label, main, p, reach=1):
     """The piece a named place belongs to: the main one if it is right there."""
     x, y, z = p
@@ -379,6 +412,8 @@ def main():
                     if len(r["cells"]) < 2 or any(number[tuple(p)] < 0 or number[tuple(q)] < 0 or not both[number[tuple(p)], number[tuple(q)]] for p, q in zip(r["cells"], r["cells"][1:]))
                     or any(K[tuple(p)] not in (AIR, SLAB, DOOR) for p in r["cells"])]
     result["ramps"] = dict(total=len(ramps), broken=broken_ramps)
+    ways, astray = ways_in(places, K, label, main_piece, number, both, out / "ground.npz")
+    result["entrances"] = dict(total=len(places.get("entrances", [])), astray=astray)
     lost_shells, through = shells(places, label, main_piece, number, links)
     result["shells"] = dict(total=len(places.get("shells", [])), doors=len(through), rooms=sum(len(s["rooms"]) for s in places.get("shells", [])), lost=lost_shells)
     # Real walks for the physics engine: from the grass to every stair and to
@@ -399,6 +434,7 @@ def main():
             if len(c) > 1:
                 walks += tours(number, links, c[0], [(f"path {p['id']} {p['name']}", c[-1]),
                                                      (f"path {p['id']} {p['name']}, middle", c[len(c) // 2])])
+        walks += [w for w in ways if len(w["path"]) > 1]
         walks += [dict(id=f"ramp {r['name']}", path=r["cells"]) for r in ramps if len(r["cells"]) > 1]
         walks += tours(number, links, start, [(f"building {s['number']} {s['id']}, storey {r['storey']}", tuple(r["cells"][len(r["cells"]) // 2]))
                                               for s in places.get("shells", []) for r in {r["storey"]: r for r in s["rooms"]}.values()
@@ -421,6 +457,8 @@ def main():
           f"{len({r[:2] for r in fronts})} are open to the hall")
     if ramps:
         print(f"ramps     {len(ramps) - len(broken_ramps)} of {len(ramps)} walked from end to end {broken_ramps or ''}")
+    if places.get("entrances"):
+        print(f"entrances {len(ways)} of {len(ways) + len(astray)} main ways in lead straight out of doors {astray or ''}")
     if places.get("shells"):
         n = result["shells"]
         print(f"shells    {n['total']} buildings nobody drew inside: {n['doors']} door leaves gone through, {n['rooms']} rooms, "

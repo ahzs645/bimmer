@@ -979,6 +979,7 @@ class Grounds:
             for k in ("inside", "spaces", "ramps"):
                 places[k] += [{**r, "cells": move(r["cells"])} for r in part.places.get(k, [])]
             places["doors"] += [move(d) for d in part.places["doors"]]
+            places.setdefault("entrances", []).extend({**e, "at": move([e["at"]])[0], "out": move([e["out"]])[0]} for e in part.places.get("entrances", []))
             for k in stairs:
                 stairs[k] += [{**s, "id": s["id"] if code == "main" else f"{code} {s['id']}", "path": move(s["path"]),
                                "second": move(s.get("second") or []), "middle": line(s.get("middle") or [])}

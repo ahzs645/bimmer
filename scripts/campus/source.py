@@ -507,7 +507,8 @@ def read(root):
     for s, v in lifts.items():
         for name, x, y, z, unsure in v["lifts"]:
             stops[name].append(dict(storey=s, at=(x, z), y=base[s] + y, unsure=bool(unsure)))
-    entrances = json.loads((root / PAGE / "entrances.json").read_text())["candidates"]
+    ways = root / PAGE / "approaches.json"               # the ways in that people are led by; an older map has a few of them
+    entrances = json.loads((ways if ways.exists() else root / PAGE / "entrances.json").read_text())["candidates"]
     return dict(storeys={s["storey"]: s for s in storeys}, graph=read_graph(root),
                 lifts=dict(stops), entrances=entrances,
                 bases={k: v for k, v in BASE_MM.items() if k != "5"}, **outdoors)
