@@ -62,7 +62,7 @@ BLOCKS = {
     "polished_deepslate_slab": "slate_slab", "stone_brick_stairs": "hewn_stone_stairs", "polished_deepslate_stairs": "slate_stairs",
     "deepslate_brick_stairs": "slate_stairs", "stone_stairs": "stone_stairs", "cobblestone_stairs": "cobblestone_stairs",
     # Out of doors: gravel walks, brick, panels, stall lines and hydrants.
-    "diorite": "calcite", "diorite_slab": "limestone_slab", "polished_diorite_slab": "limestone_slab", "polished_andesite_slab": "stone_slab",
+    "diorite": "calcite", "diorite_slab": "stone_slab", "polished_diorite_slab": "stone_slab", "polished_andesite_slab": "stone_slab",
     "smooth_sandstone": "limestone", "cut_sandstone": "limestone", "cherry_planks": "white_terracotta",
     "birch_planks": "willow_planks", "jungle_planks": "larch_planks", "stripped_jungle_log": "larch_planks", "stripped_spruce_log": "spruce_planks",
     "iron_block": "tin_block", "gray_concrete": "polished_gloomrock", "cyan_terracotta": "quay_stone", "red_nether_brick_wall": "cobblestone_low_wall",
@@ -85,7 +85,7 @@ def translate(state, memo={}):                                                  
     name, way = BLOCKS.get(body) or (body if body in SAME else None), 0
     wood = next((w for w in ("dark_oak", *WOODS) if body.removeprefix("stripped_").startswith(w + "_")), "oak")
     if body.endswith("_door"):
-        wood = "willow" if wood == "birch" else wood if wood != "oak" or body.startswith("oak") else "spruce"     # its birch is brown
+        wood = wood if wood != "oak" or body.startswith("oak") else "spruce"
         name = "door" if wood == "oak" else f"{wood}_door"
         name = ("open_" if props.get("open") == "true" else "") + name + ("_top" if props.get("half") == "upper" else "")
     elif body.endswith(("_fence", "_fence_gate")) and name is None:
