@@ -36,6 +36,7 @@ import rustcraft  # noqa: E402
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 import play  # noqa: E402
 import finish  # noqa: E402
+import canopies  # noqa: E402
 import fronts  # noqa: E402
 import fetch  # noqa: E402
 import halls  # noqa: E402
@@ -621,6 +622,55 @@ def shell_closed():
         and glass.sum() == 4 and slabs.any()
 
 
+def canopied():
+    """A house on a lawn, with a door. A canopy goes over the door with three clear blocks under it, a lower one is
+    left out; plant stands on the roof, hollow, a thin bar nowhere; a column stands, but not at the door."""
+    n, low = 44, 20
+    g = types.SimpleNamespace(shape=(n, n), names=[""], ids={"": 0}, report={}, block=np.zeros((60, n, n), int), air=np.zeros((60, n, n), bool),
+                              other=np.zeros((n, n), int), roof_over=np.full((n, n), 99),
+                              **{k: np.zeros((n, n), bool) for k in ("keep_clear", "touch", "lanes")})
+    g.id = types.MethodType(grounds.Grounds.id, g)
+    g.hard = np.zeros((n, n), bool)
+    g.hard[12:28, 12:28] = True
+    g.soft = ~g.hard
+    g.block[:low] = g.id("minecraft:dirt")
+    g.block[low:low + 5, 12:28, 12:28] = g.id("minecraft:stone")
+    g.block[low:low + 4, 13:27, 13:27] = 0
+    g.block[low:low + 2, 27, 20] = [g.id(f"minecraft:oak_door[facing=south,half={h}]") for h in ("lower", "upper")]
+    was = g.block.copy()
+    root = HERE.parents[1] / "campus"
+    c = canopies.Canopies(g, root / "source" / source.PAGE, root / "main")
+    c.heights, c.carried = lambda on: lambda h: low + h, lambda group, items: lambda q: np.asarray(q, float)[..., :2]
+    box = lambda what, *q: dict(shape="box", what=what, material="concrete", boxes=[q])                                  # noqa: E731
+    c.take(dict(id="house", building="99", on="main", parts=[
+        box("canopy", 17, 24, 28, 32, 3.4, 3.7), box("low canopy", 26, 32, 28, 31, 1, 1.3), box("plant", 15, 18, 15, 18, 5, 7),
+        box("post", 17.4, 17.6, 31.4, 31.6, 0, 3.4), box("post", 20.4, 20.6, 28.4, 28.6, 0, 3.4),
+        dict(shape="beam", what="bar", material="concrete", size=[.1, .1], lines=[[[20, 13, 5.5], [26, 13, 5.5]]])]))
+    cells = c.write()
+    new, posts = (g.block != was), np.array([(x, z) for x, _, z in c.posts])
+    lawn = new.copy()
+    lawn[:, posts[:, 1], posts[:, 0]] = False
+    plate = lawn[low + 3, 28:32, 17:24]
+    return len(cells) == new.sum() and plate.sum() == 28 - len({tuple(p) for p in posts.tolist()} & {(x, z) for x in range(17, 24) for z in range(28, 32)}) \
+        and lawn[:, g.soft].sum() == plate.sum() and new[low + 6, 15:18, 15:18].all() and new[:, g.hard].sum() == 17 \
+        and [17, 31] in posts.tolist() and (np.abs(posts - (20, 27)).max(1) > 2).all() and (was[new] == 0).all()
+
+
+def inside_its_own():
+    """An outside wall is the room's own material where earth or another wall is behind it, and only there."""
+    w = finish.World.__new__(finish.World)
+    w.names, w.ids = ["", "minecraft:light_gray_concrete", "minecraft:dirt"], {"": 0, "minecraft:light_gray_concrete": 1, "minecraft:dirt": 2}
+    w.block = np.zeros((9, 6, 9), int)
+    w.block[2:7, 1:5, 2:7] = 1
+    w.block[:2, 1:5] = 2                                  # a bank on the west side as high as the house
+    rooms = finish.Finish.__new__(finish.Finish)
+    rooms.w, rooms.here, rooms.hall, rooms.want = w, np.zeros(w.block.shape, int), np.zeros(2, bool), [{}, dict(wall="minecraft:smooth_quartz")]
+    w.block[3:6, 2:4, 3:6], rooms.here[3:6, 2:4, 3:6] = 0, 1
+    finish.inner(w, rooms)
+    now = np.array(w.names)[w.block] == "minecraft:smooth_quartz"
+    return now[2, 2:4, 3:6].all() and now.sum() == 6
+
+
 def ground_traced(tmp):
     """Areas as PGMaps traces them: a lot with its lines, a walk that ends at the road, a crossing, a bed beside a walk."""
     box = lambda x0, z0, x1, z1: dict(type="Polygon", coordinates=[[[x0, z0], [x1, z0], [x1, z1], [x0, z1], [x0, z0]]])          # noqa: E731
@@ -760,6 +810,8 @@ def main():
     with tempfile.TemporaryDirectory() as tmp:
         good &= plan_amended(Path(tmp)) & edits_survive(Path(tmp)) & earth_kept(Path(tmp)) & other_game(Path(tmp)) & either_game(Path(tmp))
     good &= check(outdoors_stand(), "shelters, a ramp, steps, a bridge, a fence and a light stand level and open")
+    good &= check(canopied(), "a canopy leaves three clear blocks, a column leaves the door, plant stands on the roof")
+    good &= check(inside_its_own(), "a wall with earth behind it is the room's own material, an outside face is not")
     good &= check(shell_closed(), "a building known only from outside is closed, hollow and square")
     with tempfile.TemporaryDirectory() as tmp:
         good &= check(ground_traced(Path(tmp)), "traced roads, stalls, crossings and beds lie where they were traced")

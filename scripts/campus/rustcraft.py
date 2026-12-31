@@ -67,6 +67,9 @@ BLOCKS = {
     "stripped_birch_log": "willow_planks", "stripped_mangrove_log": "red_terracotta",
     "birch_planks": "willow_planks", "jungle_planks": "larch_planks", "stripped_jungle_log": "larch_planks", "stripped_spruce_log": "spruce_planks",
     "iron_block": "tin_block", "gray_concrete": "polished_gloomrock", "cyan_terracotta": "quay_stone", "red_nether_brick_wall": "cobblestone_low_wall",
+    # Canopies and what stands on the roofs.
+    "cherry_slab": "limestone_slab", "smooth_sandstone_slab": "limestone_slab", "cut_sandstone_slab": "limestone_slab", "cobblestone_slab": "stone_slab",
+    "warped_slab": "slate_slab", "mangrove_slab": "acacia_slab", "andesite_wall": "cobblestone_low_wall", "diorite_wall": "hewn_stone_low_wall",
     "smooth_quartz_stairs": "limestone_stairs", "smooth_quartz_slab": "limestone_slab", "quartz_stairs": "limestone_stairs",
 }
 SAME = set("""dirt coarse_dirt gravel clay stone bedrock cobblestone glass glass_pane bookshelf ladder water campfire chest calcite sand

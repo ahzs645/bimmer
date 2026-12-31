@@ -28,6 +28,7 @@ from scipy import ndimage
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import audit  # noqa: E402
+import canopies  # noqa: E402
 import halls  # noqa: E402
 import shells  # noqa: E402
 import under  # noqa: E402
@@ -402,21 +403,42 @@ class Finish:
                         w.add(at, rule["tree"])
 
 
+def open_air(world, here):
+    """What the sky reaches, and no place of the plan."""
+    air = np.array([k == 0 or audit.kind_of(b)[0] in (audit.AIR, audit.RAIL) for k, b in enumerate(world.names)])[world.block] & (here == 0)
+    label, _ = ndimage.label(air)
+    top = label[:, -1][label[:, -1] > 0]                               # up here is sky, and here and there a tree
+    return label == np.bincount(top).argmax()
+
+
+def inner(world, rooms, measured=None):
+    """The walls of a room that are the building's outside wall, but not its face: with earth, another
+    wall or a floor of the building behind them. Nobody sees them from outside, so they are the room's own."""
+    pad = np.pad(open_air(world, rooms.here), 1)
+    shown = np.any([np.roll(pad, s, a)[1:-1, 1:-1, 1:-1] for a in range(3) for s in (-1, 1)], 0)
+    cells, owner = rooms.beside({"light_gray_concrete"})
+    ok = ~shown[tuple(cells.T)]
+    if measured is not None:                                           # what halls.py knows better
+        ok &= ~measured[tuple(cells.T)]
+    cells, wanted = cells[ok], rooms.value(owner[ok], "wall")
+    wanted[wanted == ""] = "minecraft:white_concrete"                  # as a plain wall indoors
+    for name in sorted(set(wanted)):
+        world.turn(cells[wanted == name], name)
+    return {"inner wall": len(cells)}
+
+
 def outside(world, here, lo, path):
     """The outside of the walls, and the roofs, as PGMaps has them from photos: brick, panels, siding.
 
-    A block is one material all round, so the outside also shows on the inner face of an outside wall.
+    A block is one material all round, so the outside also shows on the inner face of an outside wall (not where
+    something stands behind it: see `inner`).
     What a rule of materials.json has painted, a pier or a wall that a room shares, keeps that."""
     if not path.exists():
         return {}
     d = np.load(path)
     rules, heights, codes, plan = json.loads(str(d["outside"])), json.loads(str(d["heights"])), list(d["codes"]), d["plan"]
     walls = world.among(WALL | {"light_gray_concrete"})
-    # The open air: what the sky reaches, and no place of the plan.
-    air = np.array([k == 0 or audit.kind_of(b)[0] in (audit.AIR, audit.RAIL) for k, b in enumerate(world.names)])[world.block] & (here == 0)
-    label, _ = ndimage.label(air)
-    top = label[:, -1][label[:, -1] > 0]                               # up here is sky, and here and there a tree
-    air = label == np.bincount(top).argmax()
+    air = open_air(world, here)
     pad = np.pad(air, 1)
     beside = {s: pad[1 + s[0]:pad.shape[0] - 1 + s[0], 1:-1, 1 + s[1]:pad.shape[2] - 1 + s[1]] & walls for s in SIDES}
     over = pad[1:-1, 2:, 1:-1]
@@ -475,11 +497,15 @@ def main():
                     world.block[q] = world.id(state(world.names[world.block[q]], plain)) if plain else 0
         world.settle()
     was = world.block.copy()
+    away = canopies.away(world, out / "plan.npz")            # they are no ceiling, and have their own materials
     rules, stairs = json.loads(RULES.read_text()), json.loads((out / "stairs.json").read_text())["stairs"]
     rooms = Finish(world, places, rules)
     tally = rooms.run()
+    guess = world.block.copy()
     tally |= halls.dress(world, rooms, was, places, stairs, out, rules.get("measured"))
-    tally |= {f"outside {k}": n for k, n in outside(world, rooms.here, world.lo, out / "plan.npz").items()}
+    measured = world.block != guess
+    tally |= {f"outside {k}": n for k, n in outside(world, rooms.here, world.lo, out / "plan.npz").items()} | inner(world, rooms, measured)
+    world.block[away] = was[away]
     for f in ("base.csv", "blocks.csv"):
         world.write(out / f)
     # What each block is, whatever it is made of now: the plan pictures are drawn from this.
