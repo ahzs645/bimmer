@@ -627,6 +627,14 @@ class Grounds:
             self.pin[banks & (self.pin == -BIG)] = 2 * int(np.rint(np.percentile(self.want[here], 10)))
             self.keep_clear |= banks
 
+    def mark(self, cells):
+        """These cells (x, z) as a mask."""
+        out = np.zeros(self.shape, bool)
+        if len(cells):
+            x, z = np.array(list(cells)).T
+            out[z, x] = True
+        return out
+
     def grade(self):
         soft = self.soft
         pinned = self.pin > -BIG
@@ -637,11 +645,13 @@ class Grounds:
         ids = np.full(self.shape, -1)
         ids[soft] = np.arange(soft.sum())
         rows, cols, cost = [], [], []
+        o = self.outdoors
+        rail = self.mark(o.closed)                            # of steps and decks: no way leads through one
         by_wall = ndimage.binary_dilation(~soft, iterations=1)
         for di, dj in ((0, 1), (1, 0)):
             a, b = (slice(None), slice(None, -1)) if dj else (slice(None, -1), slice(None)), \
                 (slice(None), slice(1, None)) if dj else (slice(1, None), slice(None))
-            ok = soft[a] & soft[b]
+            ok = soft[a] & soft[b] & ~rail[a] & ~rail[b]
             c = 1 + 4 * np.abs(self.want[a] - self.want[b])[ok] + 1.5 * by_wall[a][ok]
             rows += [ids[a][ok], ids[b][ok]]
             cols += [ids[b][ok], ids[a][ok]]
@@ -665,6 +675,29 @@ class Grounds:
                 added[tuple(where[i])] = True
                 i = int(before[i])
         self.kind[added & (self.kind == 0)] = PATH
+        # Then the steps: on from both ends to a walk, and not by the steps themselves. At a front they have arrived.
+        lanes, front = self.mark(o.lanes), ndimage.binary_dilation(self.touch | ~soft)
+        on = np.ones(soft.sum())
+        on[(lanes | rail)[soft]] = 0
+        free = sp.diags(on) @ g @ sp.diags(on)
+        free.eliminate_zeros()
+        joined = 0
+        for end, own in o.ends:
+            here = self.mark(end)
+            piece, count = ndimage.label((self.kind > 0) & ~lanes)
+            size = np.bincount(piece.ravel(), ~here.ravel())
+            size[0] = 0
+            if ((front | ndimage.binary_dilation(lanes & ~self.mark(own))) & here).any() or size[piece[here]].max() >= 12:
+                continue
+            dist, before, _ = dijkstra(free, indices=np.flatnonzero(here[soft]), min_only=True, return_predecessors=True, limit=60)
+            goal = np.flatnonzero((size >= 12)[piece[soft]] & np.isfinite(dist))
+            if len(goal):
+                joined, i = joined + 1, int(goal[dist[goal].argmin()])
+                while i >= 0:
+                    added[tuple(where[i])] = True
+                    i = int(before[i])
+                self.kind[added & (self.kind == 0)] = PATH
+        self.report["steps_joined_to_a_walk"] = joined
         paved = np.flatnonzero(self.kind[soft] > 0)
         dist, before, _ = dijkstra(g, indices=paved, min_only=True, return_predecessors=True)
         for k in range(1, n + 1):
@@ -678,7 +711,7 @@ class Grounds:
             while i >= 0:
                 added[tuple(where[i])] = True
                 i = int(before[i])
-        wide = ndimage.binary_dilation(added, np.ones((3, 3))) & soft & (self.kind == 0) & (~self.touch | added)
+        wide = ndimage.binary_dilation(added, np.ones((3, 3))) & soft & (self.kind == 0) & (~self.touch | added) & ~rail
         self.kind[wide] = PATH
         self.report["doors_and_stairs_outside"] = dict(joined=n - alone, no_way=alone)
         # Half blocks. What a door or stair was built to meet stays as it is.
@@ -703,6 +736,9 @@ class Grounds:
         around = ndimage.maximum_filter(np.where(paved, self.half, -BIG), 7) - \
             -ndimage.maximum_filter(np.where(paved, -self.half, -BIG), 7)
         self.kind[(self.kind == PATH) & (around >= 3)] = STEEP
+        steps = self.mark(o.steps) & (self.kind > 0)
+        self.report["steps_outside"] = int(steps.sum())
+        self.kind[steps] = STEEP
 
     def lay_ground(self):
         soft, half, kind = self.soft, self.half, self.kind

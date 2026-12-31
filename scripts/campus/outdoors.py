@@ -15,15 +15,19 @@ from __future__ import annotations
 import json
 
 import numpy as np
+import shapely as sh
 
+import shells
 import source
-from drawn import GRAVEL, covers_cells
+from drawn import GRAVEL, POND, covers_cells
 
 M = "minecraft:"
 BIG = 10 ** 6
 ROAD, PATH = 1, 2
 AROUND = (("north", 0, -1), ("south", 0, 1), ("east", 1, 0), ("west", -1, 0))
 THIN = ("_fence", "_bars", "_pane")
+STEP = 0.15            # metres a step, as PGMaps takes it: it has counted the steps and not measured them
+REACH = 8              # how far a flight may go from its own place, in blocks
 # Blocks to the lamp, blocks of arm before it, lamps, and whether it stands on a stone foot.
 LIGHTS = dict(road=(10, 0, 1, False), roadDouble=(10, 0, 2, False), lot=(9, 0, 1, True), lotDouble=(10, 0, 2, True),
               mast=(17, 1, 4, True), lab=(7, 1, 1, False), davit=(9, 2, 1, False), short=(5, 0, 1, False),
@@ -69,6 +73,8 @@ class Outdoors:
         self.pieces, self.bay = read("outdoor-pieces.json"), read("loading-bay.json")
         self.things = {k: read(f) for k, f in THINGS.items()}
         self.blocks, self.ramps, self.used, self.report = {}, [], set(), {}
+        self.shells, self.rims, self.ends, self.at = [], {}, [], {}     # turned buildings, rails of decks, landings of steps, how far each head went
+        self.closed, self.lanes, self.steps = set(), set(), set()      # cells with a rail, on a flight or a ramp, and on steps
         self.has_bus = any(s["kind"] == "bus" for s in self.pieces.get("shelters", []))
 
     # -- places --------------------------------------------------------------
@@ -135,50 +141,275 @@ class Outdoors:
         done, off = [], []
         if self.bay:
             self.loading_bay()
-        for r in self.pieces.get("ramps", []):
-            if r["id"] != "building-03-dock-ramp":               # that one is part of the bay
-                self.ramp(r)
-        flights = {r["id"]: self.flight(r) for r in self.pieces.get("stairs", [])}
-        self.report["flights"] = [k for k, v in flights.items() if v]
-        self.report["flights_in_a_building_or_a_wall"] = [k for k, v in flights.items() if not v]
-        self.report["bridges"] = [r["id"] for r in self.pieces.get("bridges", []) if self.bridge(r)]
-        for s in self.pieces.get("shelters", []):
+        shelters, stairs = self.pieces.get("shelters", []), self.pieces.get("stairs", [])
+        in_bay = [r["id"] for r in stairs if self.used and min(np.hypot(x + .5 - p[0], z + .5 - p[1]) for p in [self.spot(r["foot"])] for x, z in self.used) < 1.5]
+
+        def shelter(s):
             make = getattr(self, s["kind"], None)
             (done if make and make(s, self.spot(s["at"]), self.heading(s["at"], s["toward"])) else off).append(s["id"])
+        first = [s for s in shelters if s["kind"] == "pavilion"]     # its deck is what some steps go up to
+        for s in first:
+            shelter(s)
+        self.shells, self.guarded = self.fronts(), np.zeros(g.shape, bool)
+        flights, own = {}, []
+        pieces = [*stairs, *(r for r in self.pieces.get("ramps", []) if r["id"] != "building-03-dock-ramp")]        # that one is in the bay
+        # Those that are at their own place come first, then those that move with a building, and each after the one it goes on from.
+        after = {r["id"]: q for r in pieces for q in pieces if q is not r and np.hypot(*(self.spot(q["head"]) - self.spot(r["foot"]))) < 2.5}
+        deep = lambda r, n=0: deep(after[r["id"]], n + 1) if r["id"] in after and n < 9 else n                                   # noqa: E731
+        for r in sorted(pieces, key=lambda r: (deep(r), self.turned(r) is not None, "steps" not in r)):
+            if r["id"] in in_bay or self.by_the_building(r):
+                own.append(r["id"])
+            else:
+                flights[r["id"]] = self.flight(r, self.at.get(after.get(r["id"], r)["id"]))
+        self.report["flights"] = [k for k, why in flights.items() if not why]
+        self.report["flights_of_a_building"] = own
+        self.report["flights_without_a_place"] = {k: why for k, why in flights.items() if why}
+        self.report["bridges"] = [r["id"] for r in self.pieces.get("bridges", []) if self.bridge(r)]
+        for s in shelters:
+            if s not in first:
+                shelter(s)
         self.report.update(shelters=done, no_place=off)
         for x, z in self.used:
             g.keep_clear[max(z - 2, 0):z + 3, max(x - 2, 0):x + 3] = True
 
-    def ramp(self, r):
-        """A path with a rail on both sides, as high at its head as it was measured over its foot.
-        The ground beside it is banked up to it."""
+    # -- steps and ramps ---------------------------------------------------------
+    def fronts(self):
+        """The buildings that shells.py turns square to the grid: [(outline in metres, metres -> cells, turned with it)]"""
+        g, page, out = self.g, self.g.root / source.PAGE, []
+        if not (page / "outside").is_dir():
+            return out
+        blocks = shells.Blocks(page, g.keep)
+        for groups in shells.groups_of(page).values():
+            for some in shells.separate(groups):
+                s = shells.Shell(some, g.to_cells, blocks, g.floor1, g.scale)
+                hull = sh.union_all([sh.MultiPoint(shells.spots(q)).convex_hull for q in some])
+                c, d = np.cos(s.turn), np.sin(s.turn)
+                out.append((hull, lambda p, s=s, r=np.array([[c, d], [-d, c]]): s.middle + (np.asarray(p) - s.o) @ r))
+        return out
+
+    def turned(self, r):
+        """Foot and head of a flight at a building that was turned square: they turn and move with it. Else None."""
+        if self.shells:
+            at = [np.array(self.g.survey.local(*r[k])) for k in ("foot", "head")]
+            near, k = min((hull.distance(sh.Point(p)), k) for k, (hull, _) in enumerate(self.shells) for p in at)
+            if near < 1:
+                return [self.shells[k][1](p) for p in at]
+        return None
+
+    def lines(self, r, moved):
+        """Where a flight may lie: [(foot, head, what that costs)]. Square to the grid is better, unless that turns it far."""
+        a, b, by = self.spot(r["foot"]), self.spot(r["head"]), self.turned(r)
+        ways, out = ([(*by, 0.0)] if by else []) + [(a, b, 3.0 * bool(by))], []
+        if moved is not None:                                 # it goes on from another one: where that one ended
+            ways = [(a + moved, b + moved, 0.0)]
+        for a, b, cost in ways:
+            long, way = np.hypot(*(b - a)), np.array(self.snap(b - a))
+            turn = np.degrees(np.arccos(min((b - a) @ way / long, 1)))
+            out.append(((a + b) / 2 - way * long / 2, (a + b) / 2 + way * long / 2, cost + turn / 12))
+            if turn > 5:
+                out.append((a, b, cost + 2.5))
+        return sorted(out, key=lambda q: q[2])
+
+    @staticmethod
+    def climb(r, rise, long):
+        """Half blocks over the foot, `s` blocks from it. The landings are where they are in life, if that leaves the
+        steps between them room enough."""
+        marks = r.get("landing") or []
+        x, y = [0.0], [0.0]
+        for q in marks if isinstance(marks, list) else [marks]:
+            x, y = x + [q["from"] * long, q["to"] * long], y + [rise * q["after"] / r["steps"]] * 2
+        x, y = np.array(x + [long]), np.array(y + [rise], float)
+        if (np.diff(y) > np.diff(x) + 1e-6).any():
+            x, y = np.array([0, long]), np.array([0, rise])
+        return lambda s: np.floor(np.interp(s, x, y) + .5).astype(int)
+
+    def place(self, r, a, b, wide, counted, short, on_from):
+        """A flight from a to b as cells and their heights, or why it cannot be there."""
         g = self.g
-        a, b = self.spot(r["foot"]), self.spot(r["head"])
-        way = np.array(self.snap(b - a))
-        long, wide = int(np.rint(abs((b - a) @ way))), max(int(np.rint(r["width"])), 2)
-        box = Box((a + b) / 2, tuple(way), long + 2, wide)            # and a landing of two at the head
-        box.first -= way * 0
-        x, z = box.cell(0, 0)
-        foot = 2 * int(np.rint(np.median([g.want[q[1], q[0]] for q in (box.cell(0, v) for v in range(wide))])))
-        rise = max(int(np.rint(2 * r["rise"])), 1)
-        half = [foot + min(int(np.ceil(rise * u / (long - 1) - 1e-9)) if u else 0, rise) for u in range(long + 2)]
-        for u, h in enumerate(half):
-            for v in range(-1, wide + 1):
-                x, z = box.cell(u, v)
-                if not g.soft[z, x]:
-                    continue
-                lane = 0 <= v < wide
-                if lane:
-                    g.kind[z, x], g.pin[z, x] = PATH, h
-                    g.touch[z, x] = False
-                elif g.kind[z, x] == 0:
-                    g.pin[z, x] = 2 * ((h + 1) // 2)
-                    self.put(x, (h + 1) // 2, z, RAILS[r.get("rail", "grey")])
-                else:
-                    continue
+        long, way = np.hypot(*(b - a)), (b - a) / np.hypot(*(b - a))
+        if np.abs(way).max() > .999:                           # square to the grid: whole rows of whole blocks
+            axis = int(abs(way[1]) > .5)
+            long, a, way = max(np.rint(long), 1), a.copy(), np.rint(way)
+            a[axis], a[1 - axis] = np.rint(a[axis]), np.rint(a[1 - axis] - wide / 2) + wide / 2
+            b = a + way * long
+        for _ in range(2):                                    # the second time as long as its climb needs
+            c = (a + b) / 2
+            half = int(long / 2 + wide / 2 + 6)
+            z, x = np.mgrid[int(c[1]) - half:int(c[1]) + half + 1, int(c[0]) - half:int(c[0]) + half + 1].reshape(2, -1)
+            dx, dz = x + .5 - a[0], z + .5 - a[1]
+            s, off = dx * way[0] + dz * way[1], dz * way[0] - dx * way[1]
+            on = np.abs(off) <= wide / 2 + .05
+            fixed = np.where(g.pin[z, x] > -BIG, g.pin[z, x], np.where(g.touch[z, x], g.meet[z, x], -BIG))
+            ends, levels = [], []
+            for t in (-s, s - long):                          # a level landing at each end, two deep where there is room
+                near, far = on & (t > 0) & (t <= 1), on & (t > 1) & (t <= 2)
+                if not near.any() or not g.soft[z[near], x[near]].all():
+                    return "a wall at its " + ("foot" if not ends else "head")
+                held = np.unique(fixed[near][fixed[near] > -BIG])
+                if len(held) > 1:
+                    return "two heights at one end"
+                if len(held) == 0 or len(np.unique(fixed[far])) == 1 and fixed[far][0] == held[0]:
+                    near |= far if g.soft[z[far], x[far]].all() and np.isin(fixed[far], (-BIG, *held)).all() else False
+                ends.append(near)
+                levels.append((int(held[0]) if len(held) else int(np.rint(2 * np.median(g.want[z[near], x[near]]))), bool(len(held))))
+            (low, foot_held), (high, head_held) = levels
+            ground = high - low
+            rise = ground if foot_held and head_held else max(counted, ground)
+            if rise < 1:
+                return "the wrong way up"
+            if not foot_held:
+                low = high - rise if head_held else (low + high - rise + 1) // 2
+            goal = float(rise) if short else max(long, rise)
+            if goal == long:
+                break
+            if on_from:                                       # steeper than a half in life: it is longer here
+                b = a + way * goal
+            a, long = b - way * goal, goal
+        if rise > long + 1e-6:
+            return "too steep"
+        lane = on & (s > 0) & (s <= long)
+        h = np.where(ends[0], low, np.where(ends[1], low + rise, low + self.climb(r, rise, long)(np.clip(s, 0, long))))
+        all_, zl, xl = lane | ends[0] | ends[1], z[lane], x[lane]
+        if not (g.soft[zl, xl] & (fixed[lane] == -BIG)).all():
+            return "a wall, a door or another thing in its way"
+        if any(q in self.closed and q not in self.rims for q in zip(x[all_].tolist(), z[all_].tolist())):
+            return "a rail in its way"
+        if (2 * (g.roof_over[z[all_], x[all_]] - 3) < h[all_]).any():
+            return "a roof too low over it"
+        if (g.paint[zl, xl] == POND).any():
+            return "water in its way"
+        # What is held at a height close by must be within reach of it, by half a block a block, or have a rail before it.
+        near = ~all_ & (fixed > -BIG) & (g.kind[z, x] > 0) & g.soft[z, x] & ~self.guarded[z, x]
+        r_, c_ = np.nonzero(all_ & (fixed == -BIG))[0], np.nonzero(near & (on | (s < 0) | (s > long) | (np.abs(off) < wide / 2 + 1.1) | ("rail" not in r and "steps" in r)))[0]
+        if len(r_) and len(c_) and (np.abs(h[r_][:, None] - fixed[c_]) > np.abs(x[r_][:, None] - x[c_]) + np.abs(z[r_][:, None] - z[c_])).any():
+            return "another height too close by"
+        along = (np.abs(off) > wide / 2 + .05) & (np.abs(off) < wide / 2 + 1.1) & (s >= 0) & (s <= long)
+        rail = along & (off < 0 if "sides" in r else True) & ("rail" in r or "steps" not in r)
+        beside = ~lane & (np.abs(off) < wide / 2 + 5) & (s >= 0) & (s <= long) & ~along
+        cells = lambda m: [(int(p), int(q)) for p, q in zip(x[m], z[m])]                                       # noqa: E731
+        return dict(b=b, ground=ground, half=dict(zip(cells(all_), h[all_].tolist())), lane=cells(lane), foot=cells(ends[0]), head=cells(ends[1]), beside=cells(beside),
+                    rail=dict(zip(cells(rail), h[rail].tolist())),
+                    cost=.5 * abs(counted - ground) + .3 * np.abs(2 * g.want[zl, xl] - h[lane]).mean() + 5 * (g.kind[zl, xl] == ROAD).mean())
+
+    def goes_on(self, spot):
+        """From both ends one gets to a walk, a door or the front of a building, without the steps themselves."""
+        g, ours = self.g, {*spot["half"], *spot["rail"]}
+        for end in (spot["foot"], spot["head"]):
+            seen, now, level = set(end) | ours, list(end), spot["half"][end[0]]
+            for far in range(1, 11):
+                now = [q for q in dict.fromkeys((x + a, z + b) for x, z in now for _, a, b in AROUND) if q not in seen]
+                if far == 1 and any(not g.soft[z, x] and g.other[z, x] for x, z in now) or any(g.touch[z, x] or g.pin[z, x] > -BIG and g.kind[z, x] for x, z in end):
+                    break
+                now = [(x, z) for x, z in now if g.soft[z, x] and (x, z) not in self.closed]
+                seen.update(now)
+                if any(g.kind[z, x] and abs(2 * g.want[z, x] - level) <= far + 1 for x, z in now):
+                    break
+            else:
+                return False
+        return True
+
+    def flight(self, r, moved=None):
+        """Steps, or a ramp, where PGMaps has them: by half blocks, two wide or wider, a level landing at both ends, and its
+        rail. It goes to the nearest place that is free, that suits the ground, and from where a walk goes on at both ends.
+        As many half blocks as its steps were counted, or as the ground climbs if that is more. Returns why not, or None."""
+        g = self.g
+        counted = max(int(np.rint(2 * r.get("rise", STEP * r.get("steps", 0)))), 1)
+        wide, best, why = max(int(np.rint(r["width"])), 2), None, None
+        true = 2 * (g.level1 + r["low"]) if "low" in r else None      # its foot in half blocks, where PGMaps gives it
+        shifts = sorted((float(np.hypot(i, j)), i, j) for i in range(-REACH, REACH + 1) for j in range(-REACH, REACH + 1))
+        for a, b, turned in self.lines(r, moved):
+            if not all(self.on_site(*np.floor(p + d).astype(int)) for p in (a, b) for d in (-25, 25)):
+                return "off the map"
+            bank = 2 * float(np.subtract(*(g.want[int(p[1]), int(p[0])] for p in (b, a))))      # what the ground climbs at its own place
+            for far, i, j in shifts:
+                if best and turned + far >= best[0]:
+                    break
+                for short, slim in ((0, 0), (1, 0), (0, 1), (1, 1))[:4 if wide > 2 else 2]:
+                    spot = self.place(r, a + (i, j), b + (i, j), 2 if slim else wide, counted, short, moved is not None)
+                    if isinstance(spot, str):
+                        why = why or spot
+                        continue
+                    if spot["ground"] < bank / 2 - 1:
+                        why = why or "no such climb near by"
+                        continue
+                    cost = turned + far + short + slim + spot["cost"]
+                    if true is not None:
+                        x, z = spot["foot"][0]
+                        off = abs(spot["half"][x, z] - true - 2 * (g.want[z, x] - g.true[z, x]))
+                        if off > 2.5:
+                            why = why or "ground at another height"
+                            continue
+                        cost += off
+                    if (best is None or cost < best[0]) and self.goes_on(spot):
+                        best = cost, far, spot, spot["b"] - self.spot(r["head"])
+        if best is None:
+            return why or "no walk near both its ends"
+        _, far, spot, self.at[r["id"]] = best
+        for (x, z), h in spot["half"].items():
+            if (x, z) in self.rims:                           # through the rail of a deck
+                self.blocks.pop((x, self.rims[x, z], z), None)
+                self.closed.discard((x, z))
+                self.put(x, h // 2 - 1, z, "spruce_planks")
+            elif g.pin[z, x] > -BIG:
+                continue
+            g.kind[z, x], g.pin[z, x], g.paint[z, x] = PATH, h, 0
+            self.used.add((x, z))
+        walk = lambda x, z: g.soft[z, x] and g.pin[z, x] == -BIG and not g.touch[z, x] and g.kind[z, x] in (0, PATH) and not g.paint[z, x]      # noqa: E731
+        for (x, z), h in spot["rail"].items():
+            if walk(x, z):
+                g.kind[z, x], g.pin[z, x] = 0, 2 * ((h + 1) // 2)
+                self.put(x, (h + 1) // 2, z, RAILS[r.get("rail", "grey")])
                 self.used.add((x, z))
-        cells = [(*box.cell(u, 0), h) for u, h in enumerate(half[:long])]
-        self.ramps.append(dict(name=r["id"], storey="outdoors", cells=[(x, h // 2, z) for x, z, h in cells]))
+                self.closed.add((x, z))
+                self.guarded[max(z - 1, 0):z + 2, max(x - 1, 0):x + 2] = True
+        for x, z in spot["beside"]:                           # a walk is as wide as its steps
+            if walk(x, z):
+                g.kind[z, x] = 0
+        self.steps.update(spot["lane"] if "steps" in r else ())
+        self.lanes.update(spot["lane"])
+        self.ends += [(spot["foot"], spot["lane"]), (spot["head"], spot["lane"])]
+        self.ramps.append(dict(name=r["id"], storey="outdoors", cells=[(x, spot["half"][x, z] // 2, z) for x, z in self.through(spot)]))
+        if far:
+            self.report.setdefault("flights_moved", {})[r["id"]] = round(far, 1)
+        return None
+
+    @staticmethod
+    def through(spot):
+        """From the landing at the foot to the one at the head, cell by cell."""
+        before, now = {spot["foot"][0]: None}, [spot["foot"][0]]
+        for q in now:
+            for _, a, b in AROUND:
+                p = q[0] + a, q[1] + b
+                if p in spot["half"] and p not in before:
+                    before[p] = q
+                    now.append(p)
+        out, q = [], next((q for q in reversed(now) if q in spot["head"]), None)
+        while q:
+            out.append(q)
+            q = before[q]
+        return out[::-1]
+
+    def by_the_building(self, r):
+        """A flight on the roof or a deck of a building with floor plans: its own steps may be there, as build.py made them."""
+        part = getattr(self.g, "parts", {}).get("main")
+        a, b = self.spot(r["foot"]), self.spot(r["head"])
+        if part is None or any(self.g.soft[int(p[1]), int(p[0])] for p in (a, b)):
+            return False
+        at, first, y = a, None, self.g.true[int(a[1]), int(a[0])] - part.shift[1]        # where the survey has the ground there
+        for _ in range(12):
+            x, z = np.floor(at).astype(int) - part.shift[[0, 2]]
+            if not (0 <= x < part.stands.shape[0] and 0 <= z < part.stands.shape[2]):
+                return False
+            up = np.flatnonzero(part.stands[x, :, z])
+            up = up[np.abs(up - y) <= (2 if first is None else 1)]
+            if not len(up):
+                return False
+            y = int(up[np.abs(up - y).argmin()]) if first is None else int(up.max())
+            first = y if first is None else first
+            if 2 * (y - first) >= np.rint(2 * r.get("rise", STEP * r.get("steps", 0))) > 0:
+                return True
+            at = at + self.snap(b - a)
+        return False
 
     def strip(self, a, b, wide):
         """The cells along a line, any way it runs: [(x, z, how far along, how far from its middle)]"""
@@ -191,40 +422,6 @@ class Outdoors:
         s, off = dx * way[0] + dz * way[1], dz * way[0] - dx * way[1]
         on = (s > -.5) & (s < long + .5) & (np.abs(off) < wide / 2 + 1.1)
         return [(int(p), int(q), float(u), float(v)) for p, q, u, v in zip(x[on], z[on], s[on], off[on]) if self.on_site(p, q)], long
-
-    def flight(self, r):
-        """Steps, where PGMaps has steps: half a block each, between the ground at its foot and at its head, with its
-        rail. Steeper than a half in life, it starts further out. One that is part of a building is there already."""
-        g = self.g
-        a, b = self.spot(r["foot"]), self.spot(r["head"])
-        if not all(self.on_site(*np.floor(p).astype(int)) for p in (a, b)):
-            return False
-        wide = max(r["width"], 1.8)
-        tall = lambda p: float(np.median(g.want[(q := np.floor(p).astype(int))[1] - 1:q[1] + 2, q[0] - 1:q[0] + 2]))          # noqa: E731
-        low, high = int(np.rint(2 * tall(a - (b - a) / np.hypot(*(b - a))))), int(np.rint(2 * tall(b + (b - a) / np.hypot(*(b - a)))))
-        rise = high - low
-        if rise < 2:
-            return False
-        if np.hypot(*(b - a)) < rise + 1:
-            a = b - (b - a) / np.hypot(*(b - a)) * (rise + 1)
-        cells, long = self.strip(a, b, wide)
-        lane = [(x, z, s) for x, z, s, off in cells if abs(off) <= wide / 2 and 0 <= s <= long]
-        if len(lane) < 4 or not all(g.soft[z, x] and g.roof_over[z, x] == BIG and g.pin[z, x] == -BIG and not g.touch[z, x] for x, z, _ in lane):
-            return False
-        for x, z, s in lane:
-            g.kind[z, x], g.pin[z, x], g.paint[z, x] = PATH, low + int(np.clip(np.floor((rise + 1) * s / long), 0, rise)), 0
-            self.used.add((x, z))
-        lanes = {(x, z) for x, z, _ in lane}
-        if "rail" in r:
-            sides = {(x, z): s for x, z, s, off in cells if (x, z) not in lanes and 0 <= s <= long and wide / 2 < abs(off)
-                     and (off < 0 or "sides" not in r)}
-            for (x, z), s in sides.items():
-                if any((x + c, z + d) in lanes for _, c, d in AROUND) and self.free([(x, z)]):
-                    h = low + int(np.clip(np.floor((rise + 1) * s / long), 0, rise))
-                    g.pin[z, x] = 2 * ((h + 1) // 2)
-                    self.put(x, (h + 1) // 2, z, RAILS[r["rail"]])
-                    self.used.add((x, z))
-        return True
 
     def bridge(self, r):
         """A footbridge of planks: its deck rises to the middle by half blocks, and the ground goes on beside it."""
@@ -342,7 +539,8 @@ class Outdoors:
         return self.shed(s, at, ahead, "white_terracotta", "smooth_stone")
 
     def pavilion(self, s, at, ahead):
-        """The garden's way in: a closed hut, a lower one behind it, and a deck ahead of it half a block up."""
+        """The garden's way in: a closed hut, a lower one behind it, and a deck ahead of it half a block up, or a whole one if
+        that many steps go up to it."""
         long, wide, deck = int(np.ceil(s["length"])), int(np.ceil(s["width"])), 5
         box = self.box(at, ahead, long, wide, more=lambda b: [b.cell(u, v) for v in range(wide) for u in (-1, *range(long, long + deck + 1))])
         if box is None:
@@ -352,21 +550,31 @@ class Outdoors:
         self.hut(box, range(long - 2), range(wide), heights, y, "gray_concrete", "polished_deepslate")
         self.hut(box, [-1], range(wide), lambda u, v: 6, y, "spruce_planks", "polished_deepslate")
         self.roof(box, {(u, v): heights(u, v) for u in (long - 2, long - 1) for v in range(wide)}, "polished_deepslate", y)
+        up = max([1, *(min(int(np.rint(2 * STEP * r["steps"])), 2) for r in self.pieces.get("stairs", []) if np.hypot(*(self.spot(r["head"]) - at)) < long)])
         middle = range(1, wide - 1)
         boards = [box.cell(u, v) for u in range(long - 2, long + deck) for v in middle]
         for x, z in boards:
-            self.g.pin[z, x] += 1
+            self.g.pin[z, x] += up
             self.put(x, y - 1, z, "spruce_planks")
-            self.put(x, y, z, "spruce_slab[type=bottom,waterlogged=false]")
+            self.put(x, y, z, "spruce_planks" if up > 1 else "spruce_slab[type=bottom,waterlogged=false]")
         self.floor(boards)
-        self.floor([box.cell(long + deck, v) for v in middle])
+        front = [box.cell(long + deck, v) for v in middle]
+        self.floor(front)
+        for x, z in front:
+            self.g.pin[z, x] += up - 1
         for v in (0, wide - 1):
             x, z = box.cell(long - 1, v)
+            self.closed.add((x, z))
             for k in range(slab("", heights(long - 1, v))[0]):
                 self.put(x, y + k, z, "spruce_fence")
             for u in (long - 2, *range(long, long + deck)):
                 x, z = box.cell(u, v)
-                self.put(x, y, z, "spruce_fence")
+                self.put(x, y, z, "spruce_planks")
+                self.put(x, y + up // 2, z, "spruce_fence")
+                self.g.pin[z, x] += up
+                self.closed.add((x, z))
+                if u >= long:
+                    self.rims[x, z] = y + up // 2
         return True
 
     def gazebo(self, s, at, ahead):
@@ -525,6 +733,7 @@ class Outdoors:
     def build(self):
         """The blocks, thin ones joined to what they touch. Then the lights."""
         g = self.g
+        self.edges()
         for (x, y, z), name in self.blocks.items():
             if name.endswith(THIN):
                 name = self.joined(x, y, z, name)
@@ -532,6 +741,20 @@ class Outdoors:
         self.lights()
         self.small()
         self.fences()
+
+    def edges(self):
+        """A step with more than a block down beside it, now that the ground is made, and no rail there: an open iron trapdoor
+        on its own edge, as build.py has them indoors. It takes no room from the steps nor from the way below."""
+        g, n = self.g, 0
+        level = lambda x, z: g.pin[z, x] if g.pin[z, x] > -BIG else g.half[z, x] if g.kind[z, x] else 2 * g.feet[z, x]      # noqa: E731
+        for x, z in sorted(self.lanes):
+            for _, a, b in AROUND:
+                q, y = (x + a, z + b), (level(x, z) + 1) // 2
+                if q in self.lanes or q in self.closed or not g.soft[q[1], q[0]] or level(x, z) - level(*q) <= 2 or (x, y, z) in self.blocks:
+                    continue
+                self.put(x, y, z, f"iron_trapdoor[facing={next(k for k, i, j in AROUND if (i, j) == (-a, -b))},half=bottom,open=true,powered=false,waterlogged=false]")
+                n += 1
+        self.report["edges_of_steps"] = n
 
     def joined(self, x, y, z, name):
         def meets(q):
