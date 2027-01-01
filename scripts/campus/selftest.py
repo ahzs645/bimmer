@@ -269,6 +269,10 @@ def other_game(tmp):
             c = (corner + slot) * 16 - lo
             back[tuple(slice(v, v + 16) for v in c)] = np.array(cells, np.uint8).reshape(16, 16, 16)
     good = check((back == vol).all() and not told["left_out"], f"a world of Rustcraft holds the same {told['blocks']} blocks")
+    # A plate beside a wall leaves too little there, and the one on top of it goes too; beside a second block it stays.
+    plate, wall = "minecraft:iron_trapdoor[facing=east,half=bottom,open=true,powered=false,waterlogged=false]", "minecraft:stone"
+    lane = {(0, 0, 0): plate, (0, 1, 0): plate, (1, 0, 0): wall, (0, 0, 5): plate, (2, 0, 5): wall}
+    good &= check(rustcraft.tight(lane) == {(0, 0, 0), (0, 1, 0)}, "a thin plate in a way one wide stays out of Rustcraft")
     shapes = [b for b in pieces.read_blocks(out / "blocks.csv").values() if "_stairs" in b or "_door" in b]
     return good & check(all(("stairs" in b) == ("stairs" in rustcraft.translate(b)[0]) for b in shapes), "stairs are stairs there, and doors doors")
 

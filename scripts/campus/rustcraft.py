@@ -25,6 +25,7 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import audit  # noqa: E402
 from edits import parse  # noqa: E402
 from pieces import read_blocks  # noqa: E402
 from under import Earth  # noqa: E402
@@ -146,6 +147,25 @@ def region(chunks):
     return b"RCR1" + index + body
 
 
+def tight(world):
+    """Open trapdoors in a way one block wide. A player there is 0.8 blocks wide, not 0.6, and does not get past one
+    unless there is a second block beside it: these stay out. (The cells that go.)"""
+    ahead = {"north": (0, 0, -1), "south": (0, 0, 1), "east": (1, 0, 0), "west": (-1, 0, 0)}
+    plates = {q: parse(b)[1]["facing"] for q, b in world.items() if "_trapdoor[" in b and "open=true" in b}
+    out = set()
+    for q, way in plates.items():
+        n = tuple(a + b for a, b in zip(q, ahead[way]))
+        if plates.get(n) != way and (n not in world or audit.kind_of(world[n])[0] in (audit.AIR, audit.DOOR)):
+            continue
+        out.add(q)
+        for up in (1, -1):                           # and what stands on it, or under it
+            p = q[0], q[1] + up, q[2]
+            while plates.get(p) == way:
+                out.add(p)
+                p = p[0], p[1] + up, p[2]
+    return out
+
+
 def export(out, dest):
     out, dest = Path(out), Path(dest)
     world, earth = read_blocks(out / "blocks.csv"), Earth(out)
@@ -154,6 +174,8 @@ def export(out, dest):
     if not spawn:
         spawn = min(world)
     shift = np.array(SPAWN) - spawn
+    narrow = tight(world)
+    world = {q: b for q, b in world.items() if q not in narrow}
     # Numbers: 0 is air, k the k-1st of `kinds`.
     kinds, number, lost, cells = [], {}, collections.Counter(), []
 
@@ -217,8 +239,9 @@ def export(out, dest):
         for f in sorted(dest.rglob("*")):
             if f.is_file():
                 z.write(f, f"{dest.name}/{f.relative_to(dest)}")
-    told = dict(blocks=int((vol > 0).sum()), kinds=len(names), regions=len(regions), shift=shift.tolist(), left_out=dict(lost))
+    told = dict(blocks=int((vol > 0).sum()), kinds=len(names), regions=len(regions), shift=shift.tolist(), left_out=dict(lost), narrow=len(narrow))
     print(f"{dest}: {told['blocks']} blocks of {told['kinds']} kinds in {told['regions']} regions, {dest.with_suffix('.zip').stat().st_size / 1e6:.1f} MB zipped"
+          + (f"; {len(narrow)} thin plates left out where the way is one wide" if narrow else "")
           + (f"; nothing like {', '.join(f'{k} ({n})' for k, n in lost.most_common())}" if lost else ""))
     return vol, lo, names, kinds, told
 

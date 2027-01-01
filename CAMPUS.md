@@ -862,14 +862,16 @@ By hand: unzip `unbc-campus.zip` into the `saves` folder of the game (`~/.local/
 * Rustcraft has other blocks. `rustcraft.py` names the nearest one in shape and colour for each of ours (99 are listed) and stops
   if a block has none. Stairs stay stairs, doors doors. Chests are empty and spawners are missing there.
   Its trapdoors are of wood, so lockers and the thin rims at the stairs are too, and there a hand can fold them away.
+* A player there is 0.8 blocks wide, not 0.6, and does not get past a thin rim in a way one block wide. `tight()` leaves those
+  out, 12 in all: there one can step off that edge. In a wider way, keep off the plate.
 * **It does not run on our web page.** Rustcraft has a browser version, but that one only joins a running
   server. A page on GitHub Pages is files and nothing else. The Minecraft version does play in the browser, as before.
 * `make campus-keep` reads Minecraft saves only. What you build in Rustcraft stays in that world.
 * The game is young and its files change often. This was written for world format 11 (version 0.31.0, December 2026).
 
-Checked with the game's own code: its loader reads all 23,129,919 blocks as meant, 141 million cells compared and none different;
-its server opens the world; and its own movement code walks all 97 stairs and 503 routes, both ways, without a jump and
-with the doors open. With 12 stairs blocked, it fails on those 12. The released game (0.31.0) was started with `play.py` on Linux and the campus opened from its menu.
+Checked with the game's own code: its loader reads all 23,147,081 blocks as meant, 141 million cells compared and none different;
+its server opens the world; and its own movement code walks all 109 stairs and 1,089 routes, both ways, without a jump and
+with the doors open. With 12 stairs blocked, it fails on those 12. The released game (0.31.0) was started with `play.py` on Linux and the campus opened from its menu and was looked at on screen.
 Nobody has tried it on Windows or a Mac yet.
 
 ## Updating the map without losing your work
